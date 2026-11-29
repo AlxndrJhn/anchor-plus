@@ -1,0 +1,103 @@
+name: Debug videos
+
+# Copies the videos attached to an issue or comment (github.com/user-attachments
+# links, e.g. a debug package from the phone app) into the `debug-reports`
+# branch, as `issue-<number>/<asset id>.<ext>`. Attachment links sit outside
+# the repository, so tools limited to it (such as Claude Code cloud sessions)
+# can't download them; a branch they can fetch:
+#
+#   git fetch origin debug-reports && git show FETCH_HEAD:issue-216/<id>.mp4 > x.mp4
+#
+# Only for people with write access to the repository, so strangers can't fill
+# the branch.
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+concurrency:
+  group: debug-videos
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  copy:
+    if: >-
+      ${{ !github.event.issue.pull_request &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+        github.event_name == 'issues'
+          && github.event.issue.author_association
+          || github.event.comment.author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Copy attached videos
+        env:
+          # Through the environment, never inline: the text is the issue's.
+          TEXT: ${{ github.event_name == 'issues' && github.event.issue.body || github.event.comment.body }}
+          ISSUE: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ids=$(printf '%s' "${TEXT:-}" \
+            | grep -oE 'https://github\.com/user-attachments/assets/[0-9a-f-]{36}' \
+            | sed 's#.*/##' | sort -u || true)
+          if [ -z "$ids" ]; then echo "No attachments."; exit 0; fi
+
+          git init -q work && cd work
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          if git fetch -q --depth=1 origin debug-reports; then
+            git checkout -q -b debug-reports FETCH_HEAD
+          else
+            git checkout -q --orphan debug-reports
+            printf '%s\n' "Videos attached to issues, copied by .github/workflows/debug-videos.yml." > README.md
+            git add README.md
+          fi
+
+          mkdir -p "issue-$ISSUE"
+          copied=""
+          for id in $ids; do
+            if ls "issue-$ISSUE/$id".* >/dev/null 2>&1; then continue; fi
+            tmp=$(mktemp)
+            # 100 MB is GitHub's limit for a file in a repository.
+            if ! curl -fsSL --max-filesize 99000000 -o "$tmp" \
+                "https://github.com/user-attachments/assets/$id"; then
+              echo "::warning::Could not download $id"; continue
+            fi
+            case "$(file -b --mime-type "$tmp")" in
+              video/mp4) ext=mp4 ;;
+              video/quicktime) ext=mov ;;
+              video/webm) ext=webm ;;
+              *) echo "Skipping $id: not a video."; rm -f "$tmp"; continue ;;
+            esac
+            mv "$tmp" "issue-$ISSUE/$id.$ext"
+            git add "issue-$ISSUE/$id.$ext"
+            copied="$copied- \`issue-$ISSUE/$id.$ext\`"$'\n'
+            echo "Copied $id.$ext"
+          done
+
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -q -m "Videos of issue #$ISSUE"
+          git push -q origin debug-reports
+
+          # Says where the copies are, for whoever reads the issue next.
+          if [ -z "$copied" ]; then exit 0; fi
+          {
+            echo "Copied to the \`debug-reports\` branch:"
+            echo
+            printf '%s' "$copied"
+            echo
+            echo '```'
+            echo 'git fetch origin debug-reports'
+            echo "git show FETCH_HEAD:issue-$ISSUE/<file> > <file>"
+            echo '```'
+          } > comment.md
+          gh issue comment "$ISSUE" --repo "$REPO" --body-file comment.md

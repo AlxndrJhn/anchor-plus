@@ -73,6 +73,11 @@ flutter build ios --release
 
 ## Debug Reports
 
+Once you attach the saved video to the issue, the `Debug videos` workflow
+copies it to the `debug-reports` branch (`issue-<number>/<id>.mp4`) and
+comments where it is, so tools that can only reach this repository, such as
+Claude Code cloud sessions, can fetch it with git.
+
 Hold two fingers still on the screen for 3 seconds to start debug mode: the
 app films itself and notes what happens meanwhile: screen changes, touches,
 provider updates and log lines. It starts with how things stood: with a
