@@ -36,8 +36,18 @@ export interface CollabOptions {
   refreshJwt?: () => Promise<boolean>;
   /** The last saved text when the editor holds edits beyond it, else null. */
   getUnsavedBase: () => Delta | null;
+  /**
+   * The host's own save while one is on its way, else null. Joining waits for
+   * it: the text it carries would otherwise count as an edit made here and
+   * reach the server twice, once with the save and once through the session.
+   */
+  hostSave?: () => Promise<unknown> | null;
   onLive?: (isLive: boolean) => void;
-  onMeta?: (meta: { title?: string; background?: string | null }) => void;
+  /** [joined]: what the server holds as this client joins, not a change made there. */
+  onMeta?: (
+    meta: { title?: string; background?: string | null },
+    joined: boolean,
+  ) => void;
   onCanEdit?: (canEdit: boolean) => void;
   /** Everything typed so far has reached the server, or hasn't. */
   onPending?: (isPending: boolean) => void;
@@ -193,7 +203,8 @@ export class CollabSession {
 
   private connect(): void {
     const WS = this.options.webSocket ?? globalThis.WebSocket;
-    if (!WS || !this.editor) return;
+    if (!WS || !this.editor || this.ws) return;
+    if (this.afterHostSave()) return;
     const url =
       this.options.url ??
       `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/api/collab`;
@@ -228,6 +239,18 @@ export class CollabSession {
     ws.onclose = (event) => {
       if (this.ws === ws) this.dropped(event.code);
     };
+  }
+
+  // Joining while the host's save is on its way waits for it, so the server's
+  // text includes it. True when it waits.
+  private afterHostSave(): boolean {
+    const saving = this.options.hostSave?.();
+    if (!saving) return false;
+    const resume = () => {
+      if (!this.isClosed && !this.isGivenUp) this.connect();
+    };
+    saving.then(resume, resume);
+    return true;
   }
 
   private dropped(code: number): void {
@@ -312,6 +335,14 @@ export class CollabSession {
     this.scheduleRetry();
   }
 
+  private rejoinAfterHostSave(): void {
+    const ws = this.ws;
+    this.ws = null;
+    this.isOpenForEdits = false;
+    ws?.close(1000);
+    this.connect();
+  }
+
   private setLive(isLive: boolean): void {
     if (this.live === isLive) return;
     this.live = isLive;
@@ -334,6 +365,12 @@ export class CollabSession {
   private receive(message: ServerMessage): void {
     switch (message.t) {
       case "hello":
+        // A save went up while joining: its text may or may not be in this
+        // one. Join again once it has landed.
+        if (this.options.hostSave?.()) {
+          this.rejoinAfterHostSave();
+          break;
+        }
         this.hello(message);
         break;
       case "ack":
@@ -375,12 +412,15 @@ export class CollabSession {
           this.options.onCanEdit?.(message.canEdit);
         }
         if ("title" in message || "background" in message) {
-          this.options.onMeta?.({
-            ...("title" in message ? { title: message.title } : {}),
-            ...("background" in message
-              ? { background: message.background }
-              : {}),
-          });
+          this.options.onMeta?.(
+            {
+              ...("title" in message ? { title: message.title } : {}),
+              ...("background" in message
+                ? { background: message.background }
+                : {}),
+            },
+            false,
+          );
         }
         break;
       case "saved":
@@ -442,10 +482,10 @@ export class CollabSession {
     }
     this.tellPeers();
     this.setLive(true);
-    this.options.onMeta?.({
-      title: message.title,
-      background: message.background,
-    });
+    this.options.onMeta?.(
+      { title: message.title, background: message.background },
+      true,
+    );
     if (typeof message.version === "number") {
       this.options.onSaved?.(message.version);
     }
