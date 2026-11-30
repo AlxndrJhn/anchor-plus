@@ -14,7 +14,6 @@ import {
   Snowflake,
   Users,
 } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -64,6 +63,7 @@ import type { Note } from "../types";
 import { Viewer } from "./attachments/attachment-viewer";
 import { UnlockForm } from "./lock/unlock-form";
 import { NoteBody } from "./note-body";
+import { NoteLink } from "./note-link";
 import { ReminderChip } from "./reminder-chip";
 
 /** Commands a focused card runs itself; the board runs the rest. */
@@ -331,7 +331,7 @@ export const NoteCard = React.memo(function NoteCard({
       aria-label={label}
       className={cn("nc", picked && "picked", isOpen && "open")}
     >
-      <Link
+      <NoteLink
         href={noteHref}
         aria-label={label}
         aria-current={isOpen ? "page" : undefined}
