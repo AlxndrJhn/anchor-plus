@@ -94,6 +94,12 @@ class NoteCardContent extends StatelessWidget {
         ? liveImagesOf(note.content).firstOrNull
         : null;
     final hasMedia = live != null || previews.isNotEmpty;
+    // Files the card shows nothing of (a PDF, say, or pictures left out in
+    // View options) still get a paperclip, so the card is never blank.
+    final fileCount =
+        !isHidden && !hasMedia && (scan == null || scan.pages.isEmpty)
+        ? note.attachmentCount
+        : 0;
     // A note's first flowchart, small, under its text.
     final chart = !isHidden && !list ? firstFlowchartOf(note.content) : null;
     final radius = context.appStyle.corners(AnchorTokens.radiusCard);
@@ -165,6 +171,7 @@ class NoteCardContent extends StatelessWidget {
               status: status,
               showDate: true,
               tags: tags,
+              fileCount: fileCount,
             )
           else ...[
             if (tags.isNotEmpty) _Tags(tags: tags, appearance: appearance),
@@ -175,6 +182,7 @@ class NoteCardContent extends StatelessWidget {
               appearance: appearance,
               status: status,
               showDate: false,
+              fileCount: fileCount,
             ),
           ],
         ],
@@ -383,6 +391,7 @@ class _Footer extends StatelessWidget {
     required this.isHidden,
     required this.showUnsynced,
     this.tags = const [],
+    this.fileCount = 0,
   });
 
   final Note note;
@@ -392,6 +401,9 @@ class _Footer extends StatelessWidget {
   final bool isHidden;
   final bool showUnsynced;
   final List<Tag> tags;
+
+  /// Files attached that the card shows nothing of; 0 leaves out the clip.
+  final int fileCount;
 
   @override
   Widget build(BuildContext context) {
@@ -431,6 +443,28 @@ class _Footer extends StatelessWidget {
             LucideIcons.cloudOff,
             size: 13, // off-scale: card footer
             color: muted,
+          ),
+        ),
+      if (fileCount > 0)
+        Tooltip(
+          key: const ValueKey('card-files'),
+          message: context.l10n.cardAttachments(fileCount),
+          child: ExcludeSemantics(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  LucideIcons.paperclip,
+                  size: 13, // off-scale: card footer
+                  color: muted,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  '$fileCount',
+                  style: style.copyWith(fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
           ),
         ),
       if (note.reminder != null)

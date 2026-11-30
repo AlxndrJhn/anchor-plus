@@ -172,6 +172,38 @@ void main() {
     expect(find.text('+1'), findsOneWidget);
   });
 
+  testWidgets('a note with only a file shows a paperclip and how many', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpCard(
+      tester,
+      const Note(id: 'n1', title: '', content: null, attachmentCount: 2),
+      160,
+    );
+
+    expect(find.byIcon(LucideIcons.paperclip), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    final label = tester.getSemantics(find.byType(NoteCard)).label;
+    expect(label, contains('2 attachments'));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('a card with pictures counts files on them, not by a clip', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      withPicture().copyWith(attachmentCount: 2),
+      160,
+      picture: () => null,
+    );
+
+    expect(find.byIcon(LucideIcons.paperclip), findsNothing);
+    expect(find.text('+1'), findsOneWidget);
+  });
+
   testWidgets('a card picture shimmers while it loads', (tester) async {
     final never = Completer<String?>();
     await pumpCard(tester, withPicture(), 160, picture: () => never.future);

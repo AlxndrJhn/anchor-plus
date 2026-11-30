@@ -124,7 +124,9 @@ class _NoteCardState extends ConsumerState<NoteCard>
       if (note.isLocked && !isHidden) l10n.cardUnlocked,
       if (note.isFrozen) l10n.cardFrozen,
       if (note.imagePreviewData.isNotEmpty && !isHidden)
-        l10n.cardPictures(note.imagePreviewData.length),
+        l10n.cardPictures(note.imagePreviewData.length)
+      else if (note.attachmentCount > 0 && !isHidden)
+        l10n.cardAttachments(note.attachmentCount),
       for (final tag in widget.tags) l10n.tagSheetLabel(tag.name),
       if (reminder != null) reminderSpokenLabel(reminder, l10n),
       if (note.sharedBy != null) l10n.shareSharedBy(note.sharedBy!.name),

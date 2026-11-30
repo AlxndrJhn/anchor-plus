@@ -3389,6 +3389,15 @@
       }
     }
   },
+  "cardAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
+  "@cardAttachments": {
+    "description": "Beside a paperclip on a note card that shows no pictures, and read out by screen readers: how many files are attached to the note.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cardTickItem": "Tick {item}",
   "@cardTickItem": {
     "description": "Screen reader action on a note card in the list: ticks one of the checklist items shown on it.",

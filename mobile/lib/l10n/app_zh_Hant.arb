@@ -614,6 +614,7 @@
   "noteNewKinds": "新增清單或相機筆記",
   "cardNotSynced": "尚未同步",
   "cardPictures": "{count, plural, other{{count} 張圖片}}",
+  "cardAttachments": "{count, plural, other{{count} 個附件}}",
   "cardTickItem": "勾選 {item}",
   "cardUntickItem": "取消勾選 {item}",
   "cardOpenPicture": "開啟第 {number} 張圖片",
