@@ -2561,6 +2561,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String cardAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Anhänge',
+      one: '1 Anhang',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String cardTickItem(String item) {
     return '$item abhaken';
   }

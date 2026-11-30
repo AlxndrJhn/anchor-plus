@@ -618,6 +618,7 @@
   "noteNewKinds": "Nowa lista lub notatka z aparatu",
   "cardNotSynced": "Jeszcze nie zsynchronizowano",
   "cardPictures": "{count, plural, =1{1 zdjęcie} few{{count} zdjęcia} many{{count} zdjęć} other{{count} zdjęcia}}",
+  "cardAttachments": "{count, plural, =1{1 załącznik} few{{count} załączniki} many{{count} załączników} other{{count} załącznika}}",
   "cardTickItem": "Zaznacz {item}",
   "cardUntickItem": "Odznacz {item}",
   "cardOpenPicture": "Otwórz zdjęcie {number}",
