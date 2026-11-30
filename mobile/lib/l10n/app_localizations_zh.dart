@@ -2411,6 +2411,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String cardAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个附件',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String cardTickItem(String item) {
     return '勾选 $item';
   }
@@ -7288,6 +7298,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       count,
       locale: localeName,
       other: '$count 張圖片',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cardAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個附件',
     );
     return '$_temp0';
   }

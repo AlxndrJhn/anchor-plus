@@ -618,6 +618,7 @@
   "noteNewKinds": "Neue Liste oder Kameranotiz",
   "cardNotSynced": "Noch nicht synchronisiert",
   "cardPictures": "{count, plural, =1{1 Bild} other{{count} Bilder}}",
+  "cardAttachments": "{count, plural, =1{1 Anhang} other{{count} Anhänge}}",
   "cardTickItem": "{item} abhaken",
   "cardUntickItem": "Haken bei {item} entfernen",
   "cardOpenPicture": "Bild {number} öffnen",

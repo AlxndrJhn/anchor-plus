@@ -3787,6 +3787,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 picture} other{{count} pictures}}'**
   String cardPictures(int count);
 
+  /// Beside a paperclip on a note card that shows no pictures, and read out by screen readers: how many files are attached to the note.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String cardAttachments(int count);
+
   /// Screen reader action on a note card in the list: ticks one of the checklist items shown on it.
   ///
   /// In en, this message translates to:

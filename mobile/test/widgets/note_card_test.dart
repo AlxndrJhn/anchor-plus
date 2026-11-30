@@ -7,6 +7,7 @@ import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/core/widgets/check_circle.dart';
 import 'package:anchor/core/widgets/shimmer.dart';
 import 'package:anchor/features/notes/data/repository/attachment_file_provider.dart';
+import 'package:anchor/features/notes/data/repository/pdf_page_provider.dart';
 import 'package:anchor/features/notes/domain/note.dart';
 import 'package:anchor/features/notes/presentation/widgets/card_body.dart';
 import 'package:anchor/features/notes/presentation/widgets/note_card.dart';
@@ -36,6 +37,7 @@ void main() {
     bool isSelecting = false,
     List<Tag> tags = const [],
     FutureOr<String?> Function()? picture,
+    FutureOr<String?> Function()? pdfPage,
     VoidCallback? onTap,
     ValueChanged<String>? onOpenPicture,
     bool showPictures = true,
@@ -48,6 +50,8 @@ void main() {
           serverUrlProvider.overrideWithValue('https://example.test'),
           if (picture != null)
             attachmentFileProvider.overrideWith((ref, key) => picture()),
+          if (pdfPage != null)
+            pdfFirstPageProvider.overrideWith((ref, key) async => pdfPage()),
         ],
         child: MaterialApp(
           theme: AppTheme.light(),
@@ -170,6 +174,107 @@ void main() {
     );
 
     expect(find.text('+1'), findsOneWidget);
+  });
+
+  testWidgets('a note with only a file shows a paperclip and how many', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpCard(
+      tester,
+      const Note(id: 'n1', title: '', content: null, attachmentCount: 2),
+      160,
+    );
+
+    expect(find.byIcon(LucideIcons.paperclip), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    final label = tester.getSemantics(find.byType(NoteCard)).label;
+    expect(label, contains('2 attachments'));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('a card with pictures counts files on them, not by a clip', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      withPicture().copyWith(attachmentCount: 2),
+      160,
+      picture: () => null,
+    );
+
+    expect(find.byIcon(LucideIcons.paperclip), findsNothing);
+    expect(find.text('+1'), findsOneWidget);
+  });
+
+  Note withPdf() => const Note(
+    id: 'n1',
+    title: '',
+    content: null,
+    attachmentCount: 1,
+    pdfPreview: NoteImagePreview(
+      attachmentId: 'p1',
+      noteId: 'n1',
+      filename: 'lease.pdf',
+    ),
+  );
+
+  testWidgets("a note with only a PDF shows the PDF's first page", (
+    tester,
+  ) async {
+    final page = File(
+      '${Directory.systemTemp.createTempSync('pdf-page').path}/p1.png',
+    )..writeAsBytesSync(const [0]);
+    await pumpCard(tester, withPdf(), 160, pdfPage: () => page.path);
+
+    final image = tester.widget<Image>(find.byType(Image));
+    final file = (image.image as ResizeImage).imageProvider as FileImage;
+    expect(file.file.path, page.path);
+    expect(image.alignment, Alignment.topCenter);
+    expect(find.byIcon(LucideIcons.paperclip), findsNothing);
+  });
+
+  testWidgets('a PDF page that cannot be drawn shows a file icon', (
+    tester,
+  ) async {
+    await pumpCard(tester, withPdf(), 160, pdfPage: () => null);
+
+    expect(find.byIcon(LucideIcons.fileText), findsOneWidget);
+    expect(find.byIcon(LucideIcons.imageOff), findsNothing);
+  });
+
+  testWidgets('tapping a PDF page opens the note, not the pictures', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    var taps = 0;
+    await pumpCard(
+      tester,
+      withPdf(),
+      160,
+      pdfPage: () => null,
+      onTap: () => taps++,
+      onOpenPicture: opened.add,
+    );
+
+    await tester.tap(find.byIcon(LucideIcons.fileText));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+    expect(taps, 1);
+  });
+
+  testWidgets('a note with pictures shows them, not its PDF', (tester) async {
+    await pumpCard(
+      tester,
+      withPicture().copyWith(pdfPreview: withPdf().pdfPreview),
+      160,
+      picture: () => null,
+      pdfPage: () => fail('the PDF is not drawn'),
+    );
+
+    expect(find.byIcon(LucideIcons.imageOff), findsOneWidget);
+    expect(find.byIcon(LucideIcons.fileText), findsNothing);
   });
 
   testWidgets('a card picture shimmers while it loads', (tester) async {

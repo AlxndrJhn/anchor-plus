@@ -2656,6 +2656,19 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String cardAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count załącznika',
+      many: '$count załączników',
+      few: '$count załączniki',
+      one: '1 załącznik',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String cardTickItem(String item) {
     return 'Zaznacz $item';
   }
