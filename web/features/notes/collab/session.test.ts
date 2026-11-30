@@ -194,6 +194,104 @@ describe("CollabSession", () => {
     expect(textOf(server.doc)).toBe("Ahello world\n");
   });
 
+  describe("while the host's own save is on its way", () => {
+    // A pasted picture saved over REST as the session joins: the server has
+    // it already, but the host hasn't heard back, so its base is from before.
+    const joinDuringSave = (opts: { saveBeforeConnect: boolean }) => {
+      let landSave = () => {};
+      let saving: Promise<void> | null = null;
+      const startSave = () => {
+        saving = new Promise<void>((resolve) => {
+          landSave = () => {
+            saving = null;
+            base = null;
+            resolve();
+          };
+        });
+      };
+      let base: Delta | null = new Delta().insert("hello\n");
+      const onMeta = vi.fn();
+      const session = new CollabSession({
+        target: { link: "tok" },
+        getUnsavedBase: () => base,
+        hostSave: () => saving,
+        onMeta,
+        webSocket: FakeSocket as unknown as typeof WebSocket,
+        url: "ws://test/api/collab",
+      });
+      const editor = new FakeEditor(
+        new Delta().insert("Ahello\n"),
+        () => session,
+      );
+      server.doc = new Delta().insert("Ahello\n");
+      if (opts.saveBeforeConnect) startSave();
+      return { session, editor, onMeta, startSave, land: () => landSave() };
+    };
+
+    it("joins once it has landed, without adding its text again", async () => {
+      const { session, editor, land } = joinDuringSave({
+        saveBeforeConnect: true,
+      });
+      session.attachEditor(editor);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(server.sockets).toHaveLength(0);
+      expect(session.isLive).toBe(false);
+
+      land();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(session.isLive).toBe(true);
+      expect(textOf(editor.doc)).toBe("Ahello\n");
+      expect(textOf(server.doc)).toBe("Ahello\n");
+    });
+
+    it("joins again when one went up after it asked to join", async () => {
+      const { session, editor, startSave, land, onMeta } = joinDuringSave({
+        saveBeforeConnect: false,
+      });
+      FakeSocket.holdDelivery = true;
+      session.attachEditor(editor);
+      await vi.advanceTimersByTimeAsync(1);
+      const first = server.sockets[0];
+      first.pumpOut();
+      startSave();
+      first.pumpIn();
+      expect(session.isLive).toBe(false);
+      expect(onMeta).not.toHaveBeenCalled();
+      FakeSocket.holdDelivery = false;
+
+      land();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(server.sockets).toHaveLength(2);
+      expect(session.isLive).toBe(true);
+      expect(textOf(editor.doc)).toBe("Ahello\n");
+      expect(textOf(server.doc)).toBe("Ahello\n");
+      expect(onMeta).toHaveBeenCalledWith(
+        { title: "T", background: null },
+        true,
+      );
+    });
+  });
+
+  it("tells a title met on joining from one changed later", async () => {
+    const onMeta = vi.fn();
+    const session = new CollabSession({
+      target: { link: "tok" },
+      getUnsavedBase: () => null,
+      onMeta,
+      webSocket: FakeSocket as unknown as typeof WebSocket,
+      url: "ws://test/api/collab",
+    });
+    session.attachEditor(
+      new FakeEditor(new Delta().insert("hello\n"), () => session),
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    server.sockets[0].deliver({ t: "meta", title: "Renamed" });
+    expect(onMeta.mock.calls).toEqual([
+      [{ title: "T", background: null }, true],
+      [{ title: "Renamed" }, false],
+    ]);
+  });
+
   it("merges two people typing at once", async () => {
     const one = await open();
     const two = await open();

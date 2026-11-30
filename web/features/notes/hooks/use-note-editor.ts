@@ -265,14 +265,22 @@ export function useNoteEditor({
           ? new Delta(parseStoredContent(saved.content).ops as Op[])
           : null;
       },
+      hostSave: () => (queue.sendingDraft() ? queue.settled() : null),
       onLive: (isLive) => {
         collabLive.current = isLive;
         setIsCollabLive(isLive);
       },
-      onMeta: (meta) => {
+      onMeta: (meta, joined) => {
         collabMeta.current = { ...collabMeta.current, ...meta };
-        if (meta.title !== undefined) setTitle(meta.title);
-        if (meta.background !== undefined) setBackground(meta.background);
+        // Joining, what was changed here since the last save stays, and the
+        // session takes it from there.
+        const saved = lastSavedRef.current;
+        const here = latestDraft.current;
+        const keep = <K extends "title" | "background">(field: K) =>
+          joined && !!saved && here[field] !== saved[field];
+        if (meta.title !== undefined && !keep("title")) setTitle(meta.title);
+        if (meta.background !== undefined && !keep("background"))
+          setBackground(meta.background);
       },
       onSaved: (version) => {
         noteVersionRef.current = version;
@@ -652,6 +660,8 @@ export function useNoteEditor({
       useSyncStatus.getState().setWaiting(noteId, 0);
       replacesOtherEdit.current = false;
       editedOffline.current = false;
+      // Read before the next render by a session joining once this save lands.
+      lastSavedRef.current = savedDraft;
       setLastSaved(savedDraft);
       noteVersionRef.current = savedNote.version;
       if (isViewer) {
