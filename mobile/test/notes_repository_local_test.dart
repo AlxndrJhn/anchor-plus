@@ -191,6 +191,37 @@ void main() {
       ]);
       expect(note.attachmentCount, 6);
     });
+
+    test(
+      "keeps a note's first PDF for its card, apart from pictures",
+      () async {
+        await insertNote(id: 'n1');
+        Future<void> insertFile(String id, String name, String mime, int at) =>
+            db
+                .into(db.noteAttachments)
+                .insert(
+                  NoteAttachmentsCompanion.insert(
+                    id: id,
+                    noteId: 'n1',
+                    type: 'file',
+                    originalFilename: name,
+                    mimeType: mime,
+                    fileSize: 100,
+                    position: Value(at),
+                  ),
+                );
+        await insertFile('zip', 'photos.zip', 'application/zip', 0);
+        await insertFile('pdf-1', 'Lease.PDF', 'application/octet-stream', 1);
+        await insertFile('pdf-2', 'invoice.pdf', 'application/pdf', 2);
+
+        final note = (await repo.watchNotes().first).single;
+
+        expect(note.pdfPreview?.attachmentId, 'pdf-1');
+        expect(note.pdfPreview?.filename, 'Lease.PDF');
+        expect(note.imagePreviewData, isEmpty);
+        expect(note.attachmentCount, 3);
+      },
+    );
   });
 
   group('note lists with tags and pictures', () {

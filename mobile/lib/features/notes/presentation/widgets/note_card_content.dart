@@ -19,6 +19,7 @@ import '../../../tags/domain/tag.dart';
 import '../../data/live_host.dart';
 import '../../data/live_signals.dart';
 import '../../data/repository/attachment_file_provider.dart';
+import '../../data/repository/pdf_page_provider.dart';
 import '../../domain/flowchart.dart';
 import '../../domain/live_image.dart';
 import '../../domain/note.dart';
@@ -83,7 +84,7 @@ class NoteCardContent extends StatelessWidget {
         ? scansOf(note.content).firstOrNull
         : null;
     final scanPhotos = scanAttachmentIds(note.content);
-    final previews = showPictures && !isHidden
+    final pictures = showPictures && !isHidden
         ? [
             for (final p in note.imagePreviewData)
               if (!scanPhotos.contains(p.attachmentId)) p,
@@ -93,8 +94,19 @@ class NoteCardContent extends StatelessWidget {
     final live = showPictures && !isHidden
         ? liveImagesOf(note.content).firstOrNull
         : null;
+    // With no picture to show, a PDF's first page shows as one.
+    final pdf =
+        showPictures &&
+            !isHidden &&
+            live == null &&
+            pictures.isEmpty &&
+            (scan == null || scan.pages.isEmpty)
+        ? note.pdfPreview
+        : null;
+    final previews = pdf != null ? [pdf] : pictures;
+    final isPdf = pdf != null;
     final hasMedia = live != null || previews.isNotEmpty;
-    // Files the card shows nothing of (a PDF, say, or pictures left out in
+    // Files the card shows nothing of (a zip, say, or pictures left out in
     // View options) still get a paperclip, so the card is never blank.
     final fileCount =
         !isHidden && !hasMedia && (scan == null || scan.pages.isEmpty)
@@ -218,7 +230,8 @@ class NoteCardContent extends StatelessWidget {
                       _Thumbnail(
                         preview: previews.first,
                         appearance: appearance,
-                        onOpen: onOpenPicture,
+                        isPdf: isPdf,
+                        onOpen: isPdf ? null : onOpenPicture,
                       ),
                       if (note.attachmentCount > 1)
                         Positioned(
@@ -269,7 +282,9 @@ class NoteCardContent extends StatelessWidget {
               fileCount: note.attachmentCount,
               appearance: appearance,
               grid: layout == CardLayout.grid,
-              onOpen: onOpenPicture,
+              isPdf: isPdf,
+              // A PDF's page opens the note, where the file is.
+              onOpen: isPdf ? null : onOpenPicture,
             ),
           content,
         ],
@@ -535,6 +550,7 @@ class _Pictures extends StatelessWidget {
     required this.fileCount,
     required this.appearance,
     required this.grid,
+    this.isPdf = false,
     this.onOpen,
   });
 
@@ -542,6 +558,9 @@ class _Pictures extends StatelessWidget {
   final int fileCount;
   final NoteAppearance appearance;
   final bool grid;
+
+  /// The one preview is a PDF, shown by its first page.
+  final bool isPdf;
   final ValueChanged<String>? onOpen;
 
   @override
@@ -555,7 +574,12 @@ class _Pictures extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _Thumbnail(preview: shown[i], appearance: appearance, onOpen: onOpen),
+          _Thumbnail(
+            preview: shown[i],
+            appearance: appearance,
+            isPdf: isPdf,
+            onOpen: onOpen,
+          ),
           if (i == shown.length - 1 && extra > 0)
             IgnorePointer(
               child: ColoredBox(
@@ -646,30 +670,41 @@ class _Thumbnail extends ConsumerWidget {
   const _Thumbnail({
     required this.preview,
     required this.appearance,
+    this.isPdf = false,
     this.onOpen,
   });
 
   final NoteImagePreview preview;
   final NoteAppearance appearance;
+
+  /// [preview] is a PDF: shows its first page, from the top, on paper.
+  final bool isPdf;
   final ValueChanged<String>? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final loaded = ref.watch(attachmentFileProvider(previewFileKeyOf(preview)));
+    final key = previewFileKeyOf(preview);
+    final loaded = ref.watch(
+      isPdf ? pdfFirstPageProvider(key) : attachmentFileProvider(key),
+    );
     final path = loaded.value;
     final missing = Center(
       child: Icon(
-        LucideIcons.imageOff,
+        isPdf ? LucideIcons.fileText : LucideIcons.imageOff,
         size: AnchorTokens.sizeIconMedium,
         color: appearance.colors.muted,
       ),
     );
     final picture = ColoredBox(
-      color: appearance.colors.surface,
+      color: isPdf && path != null
+          ? Colors
+                .white // the page's paper, in any theme
+          : appearance.colors.surface,
       child: path != null
           ? Image.file(
               File(path),
               fit: BoxFit.cover,
+              alignment: isPdf ? Alignment.topCenter : Alignment.center,
               cacheWidth: 400,
               gaplessPlayback: true,
               frameBuilder: (context, child, frame, sync) => sync

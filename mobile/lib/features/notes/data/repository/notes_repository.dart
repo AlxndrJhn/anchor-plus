@@ -134,6 +134,8 @@ class NotesRepository {
     }
 
     final previewsOf = <String, List<NoteImagePreview>>{};
+    // Each note's first PDF.
+    final pdfOf = <String, NoteImagePreview>{};
     final fileIdsOf = <String, Set<String>>{};
     final attachedBytesOf = <String, int>{};
     // The text read from each picture, by attachment.
@@ -163,7 +165,16 @@ class NotesRepository {
       if (pictureText != null && pictureText.isNotEmpty) {
         (pictureTextsOf[file.noteId] ??= {})[attachmentId] = pictureText;
       }
-      if (!isNew || file.type != AttachmentType.image.name) continue;
+      if (!isNew) continue;
+      if (isPdfFile(file.mimeType, file.originalFilename)) {
+        pdfOf[file.noteId] ??= NoteImagePreview(
+          attachmentId: attachmentId,
+          noteId: file.noteId,
+          filename: file.originalFilename,
+          localPath: file.localPath,
+        );
+      }
+      if (file.type != AttachmentType.image.name) continue;
       final previews = previewsOf[file.noteId] ??= [];
       if (previews.length < maxImagePreviews) {
         previews.add(
@@ -183,6 +194,7 @@ class NotesRepository {
           row,
           tagIds: tagIdsOf[row.id] ?? const [],
           imagePreviews: previewsOf[row.id] ?? const [],
+          pdfPreview: pdfOf[row.id],
           attachmentCount: fileIdsOf[row.id]?.length ?? 0,
           attachedBytes: attachedBytesOf[row.id] ?? 0,
           pictureText: pictureTextsOf[row.id]?.values.join('\n\n') ?? '',
@@ -671,6 +683,7 @@ Note noteFromRow(
   NoteRow row, {
   List<String> tagIds = const [],
   List<NoteImagePreview> imagePreviews = const [],
+  NoteImagePreview? pdfPreview,
   int attachmentCount = 0,
   int attachedBytes = 0,
   String pictureText = '',
@@ -706,6 +719,7 @@ Note noteFromRow(
     isSynced: row.isSynced,
     reminderSlot: row.reminderSlot,
     imagePreviewData: imagePreviews,
+    pdfPreview: pdfPreview,
     attachmentCount: attachmentCount,
     storageSize:
         utf8.encode(row.title).length +

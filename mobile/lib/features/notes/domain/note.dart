@@ -152,6 +152,9 @@ abstract class Note with _$Note {
     // The OS notification id this note's reminder occupies.
     int? reminderSlot,
     @Default([]) List<NoteImagePreview> imagePreviewData,
+    // The note's first PDF, whose first page its card shows when it has no
+    // pictures.
+    NoteImagePreview? pdfPreview,
     @Default(0) int attachmentCount,
     // The bytes the note takes on the server: its title and text, and every
     // picture, recording and file attached to it.

@@ -3,6 +3,10 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'note_attachment.freezed.dart';
 part 'note_attachment.g.dart';
 
+/// Whether a file of [mimeType] named [name] is a PDF.
+bool isPdfFile(String? mimeType, String name) =>
+    mimeType == 'application/pdf' || name.toLowerCase().endsWith('.pdf');
+
 enum AttachmentType {
   image,
   audio,
