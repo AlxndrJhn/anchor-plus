@@ -30,6 +30,7 @@ import type { ImageText } from "@/lib/image-text";
 import { useAttachmentBlob } from "../../hooks/use-attachment-blob";
 import { usePictureZoom } from "../../hooks/use-picture-zoom";
 import type { NoteAttachment } from "../../types";
+import { NoteLink } from "../note-link";
 import { ImageTextView } from "./image-text-view";
 
 export function Viewer({
@@ -269,7 +270,7 @@ export function Viewer({
                   </button>
                 )}
                 {noteHref && (
-                  <Link
+                  <NoteLink
                     href={noteHref}
                     className="vw-open"
                     aria-label={t("openNote")}
@@ -278,7 +279,7 @@ export function Viewer({
                   >
                     <SquareArrowOutUpRight aria-hidden />
                     <span className="vw-lbl">{t("openNote")}</span>
-                  </Link>
+                  </NoteLink>
                 )}
                 <DialogPrimitive.Close
                   className="vw-x"
