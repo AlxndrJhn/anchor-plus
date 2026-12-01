@@ -574,8 +574,9 @@ void main() {
       return container;
     }
 
+    // Far enough ahead that it never slips into the past on CI's real clock.
     Note pending(String id, int slot) =>
-        note(id: id, slot: slot, remindAt: '2026-12-01T09:00');
+        note(id: id, slot: slot, remindAt: '2099-12-01T09:00');
 
     test('a launch leaves the notifications on screen alone', () async {
       final gateway = RecordingGateway();
