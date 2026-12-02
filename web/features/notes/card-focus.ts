@@ -94,6 +94,17 @@ export function focusEdgeCard(edge: "first" | "last") {
   return true;
 }
 
+/** Opens the first card's note as Enter on it would; false with no card. */
+export function openFirstCard() {
+  const link = cardLinks()[0];
+  if (!link) return false;
+  focusCard(link);
+  const id = link.closest<HTMLElement>(".nc")?.dataset.flip;
+  if (id) noteOpenedByKey(id);
+  link.click();
+  return true;
+}
+
 export type Direction = "up" | "down" | "left" | "right";
 
 /**
