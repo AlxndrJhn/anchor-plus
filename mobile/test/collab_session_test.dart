@@ -328,6 +328,61 @@ void main() {
     });
   });
 
+  test("keeps what was changed after handing saving back, when it rejoins", () {
+    fakeAsync((async) {
+      final live = <bool>[];
+      final editor = FakeEditor(Delta()..insert('a\nb\n'));
+      server.doc = Delta()..insert('a\nb\n');
+      var isDown = false;
+      final session = CollabSession(
+        connect: () async {
+          if (isDown) throw const SocketException('down');
+          return FakeSocket(server);
+        },
+        joinFields: () async => {'link': 'tok'},
+        editor: editor,
+        // As the editor answers once its own save after the hand-back ran:
+        // nothing unsaved, though the sync hasn't sent that save yet.
+        getUnsavedBase: () => null,
+        events: CollabEvents(onLive: live.add),
+        random: Random(1),
+      );
+      editor.session = session;
+      session.start();
+      async.flushMicrotasks();
+      expect(live, [true]);
+
+      isDown = true;
+      server.sockets.single.dropWith(1006);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 16));
+      expect(live, [true, false]);
+
+      // Ticked while saving is the editor's own: the session doesn't see it.
+      editor.type(
+        Delta()
+          ..retain(1)
+          ..retain(1, {'list': 'checked'}),
+      );
+
+      isDown = false;
+      async.elapse(const Duration(seconds: 70));
+      expect(live, [true, false, true]);
+
+      expect(
+        canonicalOps(editor.doc),
+        canonicalOps(
+          Delta()
+            ..insert('a')
+            ..insert('\n', {'list': 'checked'})
+            ..insert('b\n'),
+        ),
+        reason: 'the tick made while handed back must not be undone',
+      );
+      expect(canonicalOps(server.doc), canonicalOps(editor.doc));
+    });
+  });
+
   test('says when the note is gone, and stops', () {
     fakeAsync((async) {
       var gone = false;

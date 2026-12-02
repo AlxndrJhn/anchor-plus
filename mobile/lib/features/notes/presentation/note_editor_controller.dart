@@ -102,6 +102,10 @@ class NoteEditorController extends ChangeNotifier {
   String? _savedContent;
   String? _savedBackground;
   String? _contentBeforeReload;
+  // Once the session handed saving back: the last text the server and this
+  // editor both had, which a rejoin merges from. A save of our own doesn't
+  // move it, as the sync may not have sent that save yet.
+  Delta? _rejoinBase;
   List<UserSummary>? _sharedWith;
   bool _isNew = true;
   // Pinned or archived before the new note was written: it's created so.
@@ -286,6 +290,9 @@ class NoteEditorController extends ChangeNotifier {
     _isLoaded = true;
     if (isShareChanged) unawaited(_loadSharedWith(note));
     if (shouldReplaceDraft) {
+      if (note.isSynced && _rejoinBase != null) {
+        _rejoinBase = _deltaOf(note.content);
+      }
       _showTitle(note.title);
       _initialContent = note.content;
       _contentVersion++;
@@ -297,6 +304,8 @@ class NoteEditorController extends ChangeNotifier {
         _showTitle(note.title);
       }
       if (_editorMatches(_savedContent) && !_editorMatches(note.content)) {
+        // The server's copy, now on screen: a rejoin starts from it.
+        if (note.isSynced) _rejoinBase = _deltaOf(note.content);
         _contentBeforeReload = _savedContent;
         _initialContent = note.content;
         _contentVersion++;
@@ -479,7 +488,8 @@ class NoteEditorController extends ChangeNotifier {
     final session = open(
       note.id,
       editor,
-      () => _hasUnsavedChanges ? _deltaOf(_savedContent) : null,
+      () =>
+          _rejoinBase ?? (_hasUnsavedChanges ? _deltaOf(_savedContent) : null),
       CollabEvents(
         onLive: (isLive) => _collabLiveChanged(note.id, isLive),
         onPeers: (next) {
@@ -512,8 +522,10 @@ class NoteEditorController extends ChangeNotifier {
   void _collabLiveChanged(String noteId, bool isLive) {
     if (isLive) {
       LiveNotes.add(noteId);
+      _rejoinBase = null;
     } else {
       LiveNotes.remove(noteId);
+      _rejoinBase = _collab?.handedBackFrom ?? _rejoinBase;
       scheduleAppSync(trigger: 'NoteEdit.collabEnded');
     }
     _isCollabLive = isLive;
