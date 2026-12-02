@@ -16,7 +16,7 @@ void main() {
           (file) =>
               file.path.endsWith('.dart') &&
               !file.path.endsWith('.g.dart') &&
-              !file.path.contains('/tokens/'),
+              !_slashed(file).contains('/tokens/'),
         );
     for (final file in files) {
       final source = _Source(file.path, file.readAsStringSync());
@@ -55,8 +55,8 @@ void main() {
         .where(
           (file) =>
               file.path.endsWith('.dart') &&
-              !file.path.contains('/tokens/') &&
-              !file.path.endsWith('/anchor_density.dart'),
+              !_slashed(file).contains('/tokens/') &&
+              !_slashed(file).endsWith('/anchor_density.dart'),
         );
     for (final file in files) {
       final lines = file.readAsLinesSync();
@@ -71,6 +71,9 @@ void main() {
     expect(problems, isEmpty, reason: '\n${problems.join('\n')}');
   });
 }
+
+/// The file's path with `/` between folders, on Windows too.
+String _slashed(File file) => file.path.replaceAll(r'\', '/');
 
 final _fixedDensity = RegExp(
   r'AnchorTokens\.(?:sizeControlLarge|sizeButtonPhone|sizeDock|sizeRow|sizeFieldPhone|density\w+)\b|PageBar\.height\b',

@@ -99,7 +99,9 @@ void main() {
         r'value: "([a-z]+)"',
       ).allMatches(web).map((m) => m.group(1)).toList();
       expect([for (final font in TextFont.values) font.value], webFonts);
-      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final pubspec = File(
+        'pubspec.yaml',
+      ).readAsStringSync().replaceAll('\r\n', '\n');
       for (final font in TextFont.values) {
         expect(TextFont.of(font.value), font);
         expect(pubspec, contains('- family: ${font.family}\n'));
