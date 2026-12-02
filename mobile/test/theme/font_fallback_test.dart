@@ -47,7 +47,9 @@ void main() {
   });
 
   test('every fallback family is bundled', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final pubspec = File(
+      'pubspec.yaml',
+    ).readAsStringSync().replaceAll('\r\n', '\n');
     for (final family in {
       ...AppTypography.sansFallback,
       ...AppTypography.serifFallback,
