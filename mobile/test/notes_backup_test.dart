@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 /// Backups against in-memory Drift DBs and a temp folder. No network.
 void main() {
@@ -202,7 +203,10 @@ void main() {
       attachment.syncStatus,
       domain.AttachmentSyncStatus.pendingUpload.dbValue,
     );
-    expect(attachment.localPath, startsWith('${temp.path}/docs/attachments/'));
+    expect(
+      p.normalize(attachment.localPath!),
+      startsWith(p.join(temp.path, 'docs', 'attachments') + p.separator),
+    );
     expect(await File(attachment.localPath!).readAsBytes(), [1, 2, 3, 4]);
   });
 
