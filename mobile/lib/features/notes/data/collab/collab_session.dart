@@ -180,6 +180,11 @@ class CollabSession {
 
   Delta? get serverDoc => _shadow;
 
+  /// The last text both sides knew when saving was handed back: what's
+  /// changed since then is the host's, whether or not its sync has sent it.
+  Delta? get handedBackFrom => _handedBackFrom;
+  Delta? _handedBackFrom;
+
   void start() {
     if (_socket == null && !_isClosed && !_isGivenUp) unawaited(_connect());
   }
@@ -339,6 +344,7 @@ class CollabSession {
   void _fallBack() {
     _fallbackTimer?.cancel();
     _fallbackTimer = null;
+    _handedBackFrom = _shadow ?? _handedBackFrom;
     _shadow = null;
     _flight = null;
     _flightId = null;
@@ -505,7 +511,7 @@ class CollabSession {
       from = shadow;
       mine = _pendingChange();
     } else {
-      final base = getUnsavedBase();
+      final base = getUnsavedBase() ?? _handedBackFrom;
       from = base ?? here;
       mine = base == null ? Delta() : base.diff(here);
     }
@@ -521,6 +527,7 @@ class CollabSession {
       if (toApply.isNotEmpty) editor.applyRemote(toApply);
     }
     _shadow = server;
+    _handedBackFrom = null;
     _rev = rev;
     final expected = docLength(server.compose(_waiting));
     final now = editor.collabDoc;
