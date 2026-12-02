@@ -24,6 +24,7 @@ import {
   useContextKey,
   useKeysFor,
 } from "@/features/keybindings";
+import { focusEdgeCard, openFirstCard } from "@/features/notes/card-focus";
 import { tagColorStyle } from "@/features/tags";
 import { pushInPage } from "@/lib/in-page-nav";
 import { isMac } from "@/lib/platform";
@@ -288,6 +289,16 @@ export const SearchField = React.forwardRef<
               onBlur?.();
             }}
             onKeyDown={(e) => {
+              const plain = !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey);
+              // Down past the last page or tag, or with none, goes on to
+              // the notes found.
+              const isLast = !place || place === places.at(-1);
+              if (plain && e.key === "ArrowDown" && isLast) {
+                if (focusEdgeCard("first")) {
+                  e.preventDefault();
+                  return;
+                }
+              }
               if (place && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
                 e.preventDefault();
                 const step = e.key === "ArrowDown" ? 1 : -1;
@@ -297,6 +308,11 @@ export const SearchField = React.forwardRef<
               if (place && e.key === "Enter") {
                 e.preventDefault();
                 goTo(place);
+                return;
+              }
+              // With no page or tag to go to, Enter opens the first note.
+              if (plain && e.key === "Enter" && value.trim()) {
+                if (openFirstCard()) e.preventDefault();
                 return;
               }
               if (e.key !== "Escape") return;
