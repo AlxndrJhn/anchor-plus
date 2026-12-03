@@ -13,7 +13,6 @@ import 'package:anchor/features/notes/presentation/editor/rich_text_editor.dart'
 import 'package:anchor/features/notes/presentation/editor/slash_hint.dart';
 import 'package:anchor/features/notes/presentation/editor/text_formats.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -25,6 +24,7 @@ import 'package:flutter_quill/src/editor/widgets/text/text_block.dart'
 import 'package:flutter_quill/src/editor/widgets/text/text_line.dart'
     show RenderEditableTextLine;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _shortNote = '{"ops":[{"insert":"hi\\n"}]}';
 const _boldNote =

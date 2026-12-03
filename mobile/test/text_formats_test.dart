@@ -10,9 +10,9 @@ import 'package:anchor/features/notes/presentation/editor/text_formats.dart';
 import 'package:anchor/features/notes/presentation/editor/text_style_sheet.dart';
 import 'package:anchor/features/notes/presentation/widgets/note_surface.dart';
 import 'package:anchor/features/notes/presentation/widgets/note_text.dart';
-import 'package:anchor/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:anchor/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _red = Color(0xFFE03131);
 
@@ -189,7 +189,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -239,7 +239,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(

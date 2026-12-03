@@ -9,8 +9,8 @@ import 'package:anchor/core/theme/tokens/app_schemes.dart';
 import 'package:anchor/core/theme/tokens/app_style.dart';
 import 'package:anchor/features/share_target/domain/share_context.dart';
 import 'package:anchor/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'style_themes.dart';
 

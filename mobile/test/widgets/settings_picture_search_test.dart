@@ -9,10 +9,10 @@ import 'package:anchor/features/picture_search/picture_search.dart';
 import 'package:anchor/features/server/data/server_info_provider.dart';
 import 'package:anchor/features/settings/presentation/settings_screen.dart';
 import 'package:anchor/features/sync/data/sync_compatibility.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 

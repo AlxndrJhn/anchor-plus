@@ -1,6 +1,7 @@
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'legacy_material_bridge.dart';
 import 'tokens/anchor_tokens.dart';
 import 'tokens/app_schemes.dart';
 import 'tokens/app_style.dart';
@@ -36,8 +37,10 @@ class MaterialYou {
       final palette = await DynamicColorPlugin.getCorePalette();
       if (palette != null) {
         return MaterialYou(
-          light: palette.toColorScheme(),
-          dark: palette.toColorScheme(brightness: Brightness.dark),
+          light: colorSchemeOfLegacy(palette.toColorScheme()),
+          dark: colorSchemeOfLegacy(
+            palette.toColorScheme(brightness: Brightness.dark),
+          ),
         );
       }
       final accent = await DynamicColorPlugin.getAccentColor();

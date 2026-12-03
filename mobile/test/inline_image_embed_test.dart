@@ -9,11 +9,11 @@ import 'package:anchor/features/notes/domain/note_attachment.dart';
 import 'package:anchor/features/notes/presentation/editor/editor_palette.dart';
 import 'package:anchor/features/notes/presentation/editor/inline_image_embed.dart';
 import 'package:anchor/features/notes/presentation/editor/rich_text_editor.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAttachmentsRepository extends Mock

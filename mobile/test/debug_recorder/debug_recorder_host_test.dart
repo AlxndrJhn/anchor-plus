@@ -2,12 +2,12 @@ import 'package:anchor/app/router/app_router.dart';
 import 'package:anchor/core/session/active_user_id_provider.dart';
 import 'package:anchor/features/debug_recorder/data/debug_recorder_controller.dart';
 import 'package:anchor/features/debug_recorder/presentation/debug_recorder_host.dart';
-import 'package:anchor/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:anchor/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   late GoRouter router;
@@ -37,7 +37,7 @@ void main() {
         ],
         child: MaterialApp.router(
           routerConfig: router,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           builder: (context, child) => DebugRecorderHost(child: child),
         ),
       ),

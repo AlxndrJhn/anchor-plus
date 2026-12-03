@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 // ignore: experimental_member_use
 import 'package:flutter_quill/internal.dart' show ClipboardServiceProvider;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/motion/haptics.dart';
 import '../../../../core/motion/springs.dart';

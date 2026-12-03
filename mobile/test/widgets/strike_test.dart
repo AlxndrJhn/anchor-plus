@@ -1,9 +1,9 @@
 import 'package:anchor/core/motion/reorder_animation.dart';
 import 'package:anchor/core/widgets/destruction/strike.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   tearDown(() {

@@ -4,8 +4,8 @@ import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/features/notes/domain/flowchart.dart';
 import 'package:anchor/features/notes/presentation/editor/flowchart_editor_screen.dart';
 import 'package:anchor/features/notes/presentation/editor/flowchart_painter.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The chart the web app's tests use (web/features/notes/flowcharts.test.ts),
 /// as the web writes it.

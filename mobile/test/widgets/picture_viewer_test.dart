@@ -10,11 +10,11 @@ import 'package:anchor/features/notes/presentation/widgets/image_text_view.dart'
 import 'package:anchor/features/notes/presentation/widgets/picture_viewer.dart';
 import 'package:anchor/features/picture_search/picture_search.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAttachmentsRepository extends Mock
