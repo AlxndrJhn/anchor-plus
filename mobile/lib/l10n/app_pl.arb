@@ -571,6 +571,7 @@
   "itemsSortedByName": "{count, plural, =1{Posortowano 1 pozycję od A do Z} few{Posortowano {count} pozycje od A do Z} many{Posortowano {count} pozycji od A do Z} other{Posortowano {count} pozycji od A do Z}}",
   "itemsAlreadySorted": "Już w kolejności od A do Z",
   "checkedItemsDeleted": "{count, plural, =1{Usunięto 1 zaznaczoną pozycję} few{Usunięto {count} zaznaczone pozycje} many{Usunięto {count} zaznaczonych pozycji} other{Usunięto {count} zaznaczonych pozycji}}",
+  "itemChecked": "Zaznaczono „{item}”",
   "notesRestored": "{count, plural, =1{Notatka przywrócona} few{{count} notatki przywrócone} many{{count} notatek przywróconych} other{{count} notatki przywrócone}}",
   "noteRestoredFollow": "Przejdź do niej",
   "notesDeletedForever": "{count, plural, =1{Notatka usunięta na zawsze} few{{count} notatki usunięte na zawsze} many{{count} notatek usuniętych na zawsze} other{{count} notatki usunięte na zawsze}}",

@@ -126,8 +126,8 @@ class ChecklistSorter {
     return null;
   }
 
-  _Sort? _sortOf(int newlineOffset) {
-    final lines = parseDocumentLines(_controller.document);
+  _Sort? _sortOf(int newlineOffset, [Document? document]) {
+    final lines = parseDocumentLines(document ?? _controller.document);
     final lineIndex = lineIndexAt(lines, newlineOffset);
     if (lineIndex == -1 || !lines[lineIndex].isChecklist) return null;
 
@@ -142,20 +142,57 @@ class ChecklistSorter {
     );
   }
 
+  /// The change that ticks or unticks the item whose line break is at
+  /// [newlineOffset] and, when sorting is on, moves it to its place in the
+  /// same step, with [selection] carried along.
+  ({Delta change, TextSelection selection}) toggleNow(
+    int newlineOffset, {
+    required bool checked,
+    required TextSelection selection,
+  }) {
+    final check = Delta()
+      ..retain(newlineOffset)
+      ..retain(1, {
+        Attribute.list.key: checked
+            ? Attribute.checked.value
+            : Attribute.unchecked.value,
+      });
+    if (!_isEnabled()) return (change: check, selection: selection);
+    final document = Document.fromDelta(_controller.document.toDelta())
+      ..compose(check, ChangeSource.local);
+    final sort = _sortOf(newlineOffset, document);
+    if (sort == null) return (change: check, selection: selection);
+    final (move, kept) = _moveOf(document, sort, selection);
+    return (change: check.compose(move), selection: kept);
+  }
+
   void _sortToggledLine(int newlineOffset) {
     final sort = _sortOf(newlineOffset);
     if (sort == null) {
       _onSettled?.call();
       return;
     }
-    final (:lines, :lineIndex, :groupStart, :order) = sort;
+    final selection = _controller.selection;
+    final (move, kept) = _moveOf(_controller.document, sort, selection);
+    final compose = _compose;
+    if (compose != null) {
+      compose(move, kept);
+    } else {
+      _controller
+        ..compose(move, selection, ChangeSource.local)
+        ..updateSelection(kept, ChangeSource.local);
+    }
+  }
 
-    final move = buildGroupReorderDelta(
-      _controller.document,
-      lines,
-      groupStart,
-      order,
-    );
+  /// The move that puts [sort]'s line in its place in [document], and
+  /// [selection] following the lines it was in.
+  (Delta, TextSelection) _moveOf(
+    Document document,
+    _Sort sort,
+    TextSelection selection,
+  ) {
+    final (:lines, :lineIndex, :groupStart, :order) = sort;
+    final move = buildGroupReorderDelta(document, lines, groupStart, order);
     int follow(int offset) {
       final index = lineIndexAt(lines, offset);
       final position = order.indexOf(index);
@@ -167,19 +204,13 @@ class ChecklistSorter {
       return start + offset - lines[index].startOffset;
     }
 
-    final selection = _controller.selection;
-    final kept = selection.copyWith(
-      baseOffset: follow(selection.baseOffset),
-      extentOffset: follow(selection.extentOffset),
+    return (
+      move,
+      selection.copyWith(
+        baseOffset: follow(selection.baseOffset),
+        extentOffset: follow(selection.extentOffset),
+      ),
     );
-    final compose = _compose;
-    if (compose != null) {
-      compose(move, kept);
-    } else {
-      _controller
-        ..compose(move, selection, ChangeSource.local)
-        ..updateSelection(kept, ChangeSource.local);
-    }
   }
 }
 

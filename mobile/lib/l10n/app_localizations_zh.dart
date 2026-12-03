@@ -2165,6 +2165,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String itemChecked(String item) {
+    return '已勾选“$item”';
+  }
+
+  @override
   String notesRestored(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7183,6 +7188,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       other: '已刪除 $count 個已勾選項目',
     );
     return '$_temp0';
+  }
+
+  @override
+  String itemChecked(String item) {
+    return '已勾選「$item」';
   }
 
   @override

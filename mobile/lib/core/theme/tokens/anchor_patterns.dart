@@ -119,8 +119,7 @@ abstract final class AnchorPatterns {
     ..lineTo(15.5, 20.3)
     ..cubicTo(15.8, 20.7, 16.3, 20.8, 16.8, 20.6)
     ..lineTo(17.3, 20.4)
-    ..cubicTo(17.7, 20.1, 17.9, 19.7, 17.8, 19.2)
-    ..close();
+    ..cubicTo(17.7, 20.1, 17.9, 19.7, 17.8, 19.2);
 
   static final Path _code = Path()
     ..moveTo(16.0, 18.0)

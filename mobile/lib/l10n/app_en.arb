@@ -3084,6 +3084,16 @@
       }
     }
   },
+  "itemChecked": "Checked “{item}”",
+  "@itemChecked": {
+    "description": "Toast after a checklist item was ticked in a note, with an Undo button that unticks it. {item} is the item's text.",
+    "placeholders": {
+      "item": {
+        "type": "String",
+        "example": "Milk"
+      }
+    }
+  },
   "notesRestored": "{count, plural, =1{Note restored} other{{count} notes restored}}",
   "@notesRestored": {
     "description": "Toast after notes were brought back from the trash, with an Undo button.",
