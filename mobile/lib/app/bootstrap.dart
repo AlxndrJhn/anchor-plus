@@ -24,7 +24,7 @@ import '../core/theme/display_density.dart';
 import '../core/theme/material_you.dart';
 import '../core/theme/note_typography.dart';
 import '../core/theme/tokens/app_style.dart';
-import '../features/home_widget/data/home_widget_payload.dart';
+import '../features/home_widget/domain/widget_links.dart';
 import '../features/notes/data/live_signals.dart';
 import '../features/notes/domain/quick_action.dart';
 import '../features/notes/presentation/editor/note_zoom.dart';
@@ -272,10 +272,10 @@ Future<String?> _notificationLaunchRoute() async {
 }
 
 Future<String?> _widgetLaunchRoute() async {
-  if (!Platform.isAndroid) return null;
+  if (!Platform.isAndroid && !Platform.isIOS) return null;
   try {
     final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
-    return homeWidgetRouteForUri(uri);
+    return widgetRouteFor(uri, nonce: DateTime.now().microsecondsSinceEpoch);
   } catch (_) {
     return null;
   }

@@ -3,6 +3,8 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
+    // The home screen widgets are written with Glance, which uses Compose.
+    id("org.jetbrains.kotlin.plugin.compose")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -26,6 +28,10 @@ android {
     namespace = "com.alxndrjhn.anchorplus"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
+    buildFeatures {
+        compose = true
+    }
 
     compileOptions {
         // flutter_local_notifications needs java.time on minSdk 24.
@@ -97,4 +103,6 @@ dependencies {
     // An AppCompat theme, which the fingerprint prompt needs on Android 8
     // and older (local_auth).
     implementation("androidx.appcompat:appcompat:1.7.1")
+    // Glance, for the home screen widgets.
+    implementation("androidx.glance:glance-appwidget:1.2.0")
 }

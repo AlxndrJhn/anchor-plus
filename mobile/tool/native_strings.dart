@@ -1,6 +1,7 @@
 // Writes the text that lives outside Flutter from the app's ARB files:
 //   dart run tool/native_strings.dart
 // - the iPhone share extension's strings (ios/ShareExtension/Localizable.xcstrings)
+// - the iPhone home screen widgets' strings (ios/AnchorWidgets/Localizable.xcstrings)
 // - the iPhone permission prompts (ios/Runner/InfoPlist.xcstrings, and their
 //   English in ios/Runner/Info.plist)
 // - Android's widget, shortcut and notification strings (res/values*/strings.xml)
@@ -10,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 
 const shareExtensionStringsPath = 'ios/ShareExtension/Localizable.xcstrings';
+const widgetExtensionStringsPath = 'ios/AnchorWidgets/Localizable.xcstrings';
 const infoPlistStringsPath = 'ios/Runner/InfoPlist.xcstrings';
 const infoPlistPath = 'ios/Runner/Info.plist';
 const androidResPath = 'android/app/src/main/res';
@@ -31,6 +33,57 @@ const shareExtensionKeys = [
   'shareTag',
 ];
 
+const widgetExtensionKeys = [
+  'widgetNotesName',
+  'widgetNotesDescription',
+  'widgetNoteName',
+  'widgetNoteDescription',
+  'widgetCaptureName',
+  'widgetCaptureDescription',
+  'widgetRemindersName',
+  'widgetRemindersDescription',
+  'widgetCaptureNote',
+  'widgetCapturePhoto',
+  'widgetCaptureVoice',
+  'widgetItemsLeft',
+  'widgetItemsChecked',
+  'widgetMore',
+  'widgetSignedOut',
+  'widgetEmpty',
+  'widgetEmptyHint',
+  'widgetNoteGone',
+  'widgetPickAnotherIos',
+  'widgetViewOnly',
+  'widgetNoReminders',
+  'widgetAddItem',
+  'widgetShow',
+  'widgetShowAll',
+  'widgetShowPinned',
+  'widgetShowTag',
+  'widgetTag',
+  'widgetChooseNotes',
+  'widgetChooseNote',
+  'widgetTickItem',
+  'widgetNewChecklist',
+  'widgetRecordVoiceNote',
+  'navNotes',
+  'groupPinned',
+  'noteNew',
+  'lineChecklist',
+  'voiceNote',
+  'noteUntitled',
+  'shareOpenApp',
+  'commonToday',
+  'commonTomorrow',
+  'widgetNotLoaded',
+  'widgetNoPinned',
+  'widgetNoPinnedHint',
+  'widgetNoTagged',
+  'tagEmptyHelp',
+  'widgetChecked',
+  'widgetNotChecked',
+];
+
 /// Info.plist key → ARB key.
 const infoPlistKeys = {
   'NSAppleMusicUsageDescription': 'nativeMusicUse',
@@ -44,13 +97,45 @@ const infoPlistKeys = {
 
 /// Android string name → ARB key.
 const androidKeys = {
-  'widget_label': 'nativeWidgetLabel',
-  'widget_description': 'nativeWidgetDescription',
+  'widget_notes_name': 'widgetNotesName',
+  'widget_notes_description': 'widgetNotesDescription',
+  'widget_note_name': 'widgetNoteName',
+  'widget_note_description': 'widgetNoteDescription',
+  'widget_capture_name': 'widgetCaptureName',
+  'widget_capture_description': 'widgetCaptureDescription',
+  'widget_reminders_name': 'widgetRemindersName',
+  'widget_reminders_description': 'widgetRemindersDescription',
+  'widget_capture_note': 'widgetCaptureNote',
+  'widget_capture_photo': 'widgetCapturePhoto',
+  'widget_capture_voice': 'widgetCaptureVoice',
+  'widget_items_left': 'widgetItemsLeft',
+  'widget_items_checked': 'widgetItemsChecked',
+  'widget_more': 'widgetMore',
+  'widget_signed_out': 'widgetSignedOut',
+  'widget_empty': 'widgetEmpty',
+  'widget_empty_hint': 'widgetEmptyHint',
+  'widget_note_gone': 'widgetNoteGone',
+  'widget_pick_another': 'widgetPickAnother',
+  'widget_view_only': 'widgetViewOnly',
+  'widget_no_reminders': 'widgetNoReminders',
+  'widget_add_item': 'widgetAddItem',
+  'widget_notes': 'navNotes',
+  'widget_pinned': 'groupPinned',
   'widget_new_note': 'nativeNewNote',
+  'widget_checklist': 'lineChecklist',
+  'widget_untitled': 'noteUntitled',
+  'widget_open_app': 'shareOpenApp',
+  'widget_today': 'commonToday',
+  'widget_tomorrow': 'commonTomorrow',
+  'widget_not_loaded': 'widgetNotLoaded',
+  'widget_no_pinned': 'widgetNoPinned',
+  'widget_no_pinned_hint': 'widgetNoPinnedHint',
+  'widget_no_tagged': 'widgetNoTagged',
+  'widget_tag_hint': 'tagEmptyHelp',
+  'widget_checked': 'widgetChecked',
+  'widget_not_checked': 'widgetNotChecked',
   'shortcut_new_note': 'nativeNewNote',
   'shortcut_new_checklist': 'nativeNewChecklist',
-  'widget_empty': 'nativeWidgetEmpty',
-  'widget_logged_out': 'nativeWidgetSignedOut',
   'live_channel_name': 'nativeLiveChannel',
   'live_transmitting': 'nativeLiveTransmitting',
   'live_transmitting_text': 'nativeLiveTransmittingText',
@@ -74,10 +159,14 @@ typedef Arbs = Map<String, Map<String, Object?>>;
 /// Every file this tool writes, by path, for [arbs] from [readArbs].
 Map<String, String> nativeStringFiles(Arbs arbs) => {
   shareExtensionStringsPath: shareExtensionStrings(arbs),
+  widgetExtensionStringsPath: _catalog(arbs, {
+    for (final key in widgetExtensionKeys) key: key,
+  }),
   infoPlistStringsPath: infoPlistStrings(arbs),
   for (final tag in arbs.keys.toList()..sort())
     '$androidResPath/${androidFolderOf(tag)}/strings.xml': androidStrings(
       arbs[tag]!,
+      source: arbs['en']!,
       isSource: tag == 'en',
     ),
 };
@@ -120,6 +209,15 @@ String _catalog(Arbs arbs, Map<String, String> keys) {
 
 final _plural = RegExp(r'^\{(\w+), plural, (.*)\}$', dotAll: true);
 final _placeholder = RegExp(r'\{(\w+)\}');
+
+/// The placeholders of [message], in the order they first show.
+List<String> _placeholderOrder(String message) {
+  final plural = _plural.firstMatch(message);
+  if (plural != null) return [plural[1]!];
+  return {
+    for (final match in _placeholder.allMatches(message)) match[1]!,
+  }.toList();
+}
 
 Map<String, Object?> _localization(String message) {
   final plural = _plural.firstMatch(message);
@@ -173,7 +271,27 @@ String androidFolderOf(String tag) => switch (tag) {
   _ => 'values-$tag',
 };
 
-String androidStrings(Map<String, Object?> arb, {required bool isSource}) {
+/// Placeholders become numbered Android arguments: `%1$d` for numbers,
+/// `%1$s` for the rest, in the English message's order.
+String androidStrings(
+  Map<String, Object?> arb, {
+  required Map<String, Object?> source,
+  required bool isSource,
+}) {
+  String withArguments(String arbKey, String text) {
+    final meta = source['@$arbKey'];
+    final placeholders = meta is Map ? meta['placeholders'] : null;
+    final order = _placeholderOrder(source[arbKey]! as String);
+    return text.replaceAllMapped(_placeholder, (match) {
+      final index = order.indexOf(match[1]!);
+      if (index < 0) return match[0]!;
+      final type = placeholders is Map ? placeholders[match[1]] : null;
+      final isNumber =
+          type is Map && const ['int', 'num'].contains(type['type']);
+      return '%${index + 1}\$${isNumber ? 'd' : 's'}';
+    });
+  }
+
   final lines = <String>[
     '<?xml version="1.0" encoding="utf-8"?>',
     _generatedMark,
@@ -183,7 +301,7 @@ String androidStrings(Map<String, Object?> arb, {required bool isSource}) {
         '    <string name="$key" translatable="false">${_androidText(value)}</string>',
     for (final MapEntry(key: name, value: arbKey) in androidKeys.entries)
       if (arb[arbKey] case final String text)
-        '    <string name="$name">${_androidText(text)}</string>'
+        '    <string name="$name">${_androidText(withArguments(arbKey, text))}</string>'
       else if (isSource)
         throw StateError('No $arbKey in app_en.arb'),
     '</resources>',

@@ -24,6 +24,25 @@ void main() {
     }
   });
 
+  test('the widget extension carries every string its code reads', () {
+    final used = {
+      for (final file in File(widgetExtensionStringsPath).parent.listSync())
+        if (file is File && file.path.endsWith('.swift'))
+          for (final match in RegExp(
+            r'L\.text\("(\w+)"',
+          ).allMatches(file.readAsStringSync()))
+            match.group(1)!,
+    };
+    expect(used, isNotEmpty);
+    expect(
+      used.difference(widgetExtensionKeys.toSet()),
+      isEmpty,
+      reason:
+          'Add them to widgetExtensionKeys, then run dart run '
+          'tool/native_strings.dart',
+    );
+  });
+
   test('Info.plist asks for permissions in the app’s English', () {
     final plist = File(infoPlistPath).readAsStringSync();
     expect(
@@ -49,22 +68,48 @@ void main() {
 
   test('Android keeps line breaks and quotes, and only English names the '
       'brand', () {
-    final english = androidStrings({
+    final source = {
       for (final key in androidKeys.values) key: 'x',
-      'nativeWidgetEmpty': 'No notes yet.\nTap + to write one.',
+      'widgetEmptyHint': 'No notes yet.\nTap + to write one.',
       'nativeRecordingText': 'Open "Anchor" & stop it.',
-    }, isSource: true);
+    };
+    final english = androidStrings(source, source: source, isSource: true);
     expect(english, contains(r'No notes yet.\nTap + to write one.'));
     expect(english, contains(r'Open \"Anchor\" &amp; stop it.'));
     expect(english, contains('name="app_name" translatable="false"'));
 
-    final german = androidStrings({
-      'nativeNewNote': 'Neue Notiz',
-    }, isSource: false);
+    final german = androidStrings(
+      {'nativeNewNote': 'Neue Notiz'},
+      source: source,
+      isSource: false,
+    );
     expect(german, isNot(contains('app_name')));
     expect(
       german,
       contains('<string name="widget_new_note">Neue Notiz</string>'),
+    );
+  });
+
+  test('Android numbers placeholders in the English order', () {
+    final source = {
+      'widgetItemsLeft': '{count} left',
+      '@widgetItemsLeft': {
+        'placeholders': {
+          'count': {'type': 'int'},
+        },
+      },
+    };
+    expect(
+      androidStrings(source, source: source, isSource: false),
+      contains(r'<string name="widget_items_left">%1$d left</string>'),
+    );
+    expect(
+      androidStrings(
+        {'widgetItemsLeft': 'noch {count}'},
+        source: source,
+        isSource: false,
+      ),
+      contains(r'<string name="widget_items_left">noch %1$d</string>'),
     );
   });
 

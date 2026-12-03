@@ -13,6 +13,7 @@ import 'features/auth/presentation/magic_link_handler.dart';
 import 'features/debug_recorder/data/debug_state_observer.dart';
 import 'features/debug_recorder/presentation/debug_recorder_host.dart';
 import 'features/home_widget/data/home_widget_service.dart';
+import 'features/home_widget/presentation/widget_setup_app.dart';
 import 'features/note_locks/data/note_lock_secrets.dart';
 import 'features/note_locks/presentation/note_lock_session.dart';
 import 'features/reminders/data/reminder_background_check.dart';
@@ -40,6 +41,10 @@ void main() async {
 /// The sheet Android shows when another app shares to Anchor.
 @pragma('vm:entry-point')
 Future<void> shareMain() => runShareSheet();
+
+/// The sheet Android shows to pick what a home screen widget shows.
+@pragma('vm:entry-point')
+Future<void> widgetSetupMain() => runWidgetSetup();
 
 class AnchorApp extends ConsumerStatefulWidget {
   const AnchorApp({super.key});
@@ -83,6 +88,7 @@ class _AnchorAppState extends ConsumerState<AnchorApp>
 
     ref.watch(syncManagerProvider);
     ref.watch(homeWidgetSyncProvider);
+    ref.watch(homeWidgetActionsProvider);
     ref.watch(homeWidgetLaunchHandlerProvider);
     ref.watch(magicLinkHandlerProvider);
     // Look for a newer release when the app starts.

@@ -6,12 +6,14 @@ name: TestFlight
 # workflow, on main (`gh workflow run testflight.yml --ref main`).
 #
 # Signed by hand, not by Xcode's cloud signing (whose login from xcodebuild
-# was turned down with a valid key): the Release builds of the app and the
-# share extension name the "Apple Distribution" certificate and their App
-# Store profiles ("Anchor Plus App Store", "Anchor Plus Share Extension App
-# Store"), which come from the secrets:
+# was turned down with a valid key): the Release builds of the app, the
+# share extension and the home screen widgets name the "Apple Distribution"
+# certificate and their App Store profiles ("Anchor Plus App Store", "Anchor
+# Plus Share Extension App Store", "Anchor Plus Widgets App Store"), which
+# come from the secrets:
 #   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD  the certificate, as .p12
-#   IOS_PROFILE_APP_BASE64, IOS_PROFILE_SHARE_BASE64  the two profiles
+#   IOS_PROFILE_APP_BASE64, IOS_PROFILE_SHARE_BASE64,
+#   IOS_PROFILE_WIDGETS_BASE64                        the three profiles
 # The certificate and the profiles run out after a year (next 2027-11-19).
 # The upload uses an App Store Connect team key, ASC_ADMIN_KEY_P8 (the .p8
 # file's text) and ASC_ADMIN_KEY_ID, with the issuer APPLE_API_ISSUER that
@@ -54,13 +56,14 @@ jobs:
           CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
           PROFILE_APP: ${{ secrets.IOS_PROFILE_APP_BASE64 }}
           PROFILE_SHARE: ${{ secrets.IOS_PROFILE_SHARE_BASE64 }}
+          PROFILE_WIDGETS: ${{ secrets.IOS_PROFILE_WIDGETS_BASE64 }}
           KEY_P8: ${{ secrets.ASC_ADMIN_KEY_P8 }}
           KEY_ID: ${{ secrets.ASC_ADMIN_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
-          for v in CERT_P12 CERT_PASSWORD PROFILE_APP PROFILE_SHARE KEY_P8 KEY_ID ISSUER; do
+          for v in CERT_P12 CERT_PASSWORD PROFILE_APP PROFILE_SHARE PROFILE_WIDGETS KEY_P8 KEY_ID ISSUER; do
             if [ -z "${!v}" ]; then
-              echo "::error::Set the IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, IOS_PROFILE_APP_BASE64, IOS_PROFILE_SHARE_BASE64, ASC_ADMIN_KEY_P8, ASC_ADMIN_KEY_ID and APPLE_API_ISSUER secrets to sign and upload the app."
+              echo "::error::Set the IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, IOS_PROFILE_APP_BASE64, IOS_PROFILE_SHARE_BASE64, IOS_PROFILE_WIDGETS_BASE64, ASC_ADMIN_KEY_P8, ASC_ADMIN_KEY_ID and APPLE_API_ISSUER secrets to sign and upload the app."
               exit 1
             fi
           done
@@ -87,6 +90,7 @@ jobs:
             mkdir -p "$dir"
             echo "$PROFILE_APP" | base64 --decode > "$dir/anchor-plus-app.mobileprovision"
             echo "$PROFILE_SHARE" | base64 --decode > "$dir/anchor-plus-share.mobileprovision"
+            echo "$PROFILE_WIDGETS" | base64 --decode > "$dir/anchor-plus-widgets.mobileprovision"
           done
 
           # altool finds the key by its ID in this folder.
@@ -140,6 +144,8 @@ jobs:
               <string>Anchor Plus App Store</string>
               <key>com.alxndrjhn.anchorplus.ShareExtension</key>
               <string>Anchor Plus Share Extension App Store</string>
+              <key>com.alxndrjhn.anchorplus.AnchorWidgets</key>
+              <string>Anchor Plus Widgets App Store</string>
             </dict>
             <key>uploadSymbols</key>
             <true/>

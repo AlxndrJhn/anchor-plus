@@ -15,3 +15,7 @@
 # R8 must keep it whole.
 -keep class org.webrtc.** { *; }
 -keep class com.cloudwebrtc.webrtc.** { *; }
+
+# Glance makes action callbacks by reflection and tells widgets apart by class name.
+-keep class * extends androidx.glance.appwidget.action.ActionCallback { <init>(); }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget

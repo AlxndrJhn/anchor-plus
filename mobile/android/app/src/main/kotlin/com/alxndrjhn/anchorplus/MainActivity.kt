@@ -1,8 +1,10 @@
 package com.alxndrjhn.anchorplus
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -15,7 +17,8 @@ import com.alxndrjhn.anchorplus.lock.ScreenOffPlugin
 import com.alxndrjhn.anchorplus.photos.PhotoConverterPlugin
 import com.alxndrjhn.anchorplus.share.ShareFolderPlugin
 import com.alxndrjhn.anchorplus.update.UpdateInstallerPlugin
-import com.alxndrjhn.anchorplus.widget.NotesWidgetProvider
+import com.alxndrjhn.anchorplus.widget.WidgetStore
+import com.alxndrjhn.anchorplus.widget.WidgetsPlugin
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -34,12 +37,14 @@ class MainActivity : FlutterFragmentActivity() {
     /** The magic link the app was opened with, until Flutter takes it. */
     private var pendingMagicLink: String? = null
 
+    private var lastConfiguration: Configuration? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (savedInstanceState != null) forgetHandledLaunch()
-        attachWidgetNoteUri(intent)
+        if (savedInstanceState != null || isFromRecents(intent)) forgetHandledLaunch()
         // Not again when Android brings back the screen it was opened with.
         if (savedInstanceState == null) pendingMagicLink = magicLinkOf(intent)
         super.onCreate(savedInstanceState)
+        lastConfiguration = Configuration(resources.configuration)
         preferFastestRefreshRate()
         // Talks to the launcher, which takes a moment: not while starting up.
         Thread(::publishShortcuts).start()
@@ -67,18 +72,25 @@ class MainActivity : FlutterFragmentActivity() {
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
                     )
                     .build()
-            val scheme = NotesWidgetProvider.URI_SCHEME
+            val scheme = WIDGET_URI_SCHEME
             manager.setDynamicShortcuts(listOf(
                 shortcut("new_note", getString(R.string.shortcut_new_note), "$scheme://note/new", R.drawable.ic_shortcut_note),
-                shortcut("new_checklist", getString(R.string.shortcut_new_checklist), "$scheme://note/new?checklist=1", R.drawable.ic_shortcut_checklist),
+                shortcut("new_checklist", getString(R.string.shortcut_new_checklist), "$scheme://note/new?start=checklist", R.drawable.ic_shortcut_checklist),
             ))
         } catch (e: Exception) {
             android.util.Log.w("AnchorShortcuts", "Couldn't publish app shortcuts", e)
         }
     }
 
+    // Widgets draw their words and, before Android 12, their colors when they update.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        val changes = lastConfiguration?.diff(newConfig) ?: 0
+        lastConfiguration = Configuration(newConfig)
+        super.onConfigurationChanged(newConfig)
+        if (changes and (ActivityInfo.CONFIG_LOCALE or ActivityInfo.CONFIG_UI_MODE) != 0) WidgetStore.reload(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
-        attachWidgetNoteUri(intent)
         super.onNewIntent(intent)
         magicLinkOf(intent)?.let {
             pendingMagicLink = it
@@ -92,7 +104,8 @@ class MainActivity : FlutterFragmentActivity() {
      * widget tap that already opened its note (flutter_local_notifications
      * keeps the latest tap as the activity's intent). The plugins would read
      * that as a fresh tap and open the note again, even one deleted since.
-     * Open as a plain launch instead.
+     * Open as a plain launch instead. Reopened from Recents, Android hands
+     * back the intent that first started the app the same way.
      */
     private fun forgetHandledLaunch() {
         val action = intent?.action ?: return
@@ -101,6 +114,9 @@ class MainActivity : FlutterFragmentActivity() {
             .setAction(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
     }
+
+    private fun isFromRecents(intent: Intent?) =
+        intent != null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
 
     private fun magicLinkOf(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_VIEW) return null
@@ -142,6 +158,7 @@ class MainActivity : FlutterFragmentActivity() {
         flutterEngine.plugins.add(DebugVideoPlugin())
         flutterEngine.plugins.add(LiveTransmissionPlugin())
         flutterEngine.plugins.add(VoiceRecordingPlugin())
+        flutterEngine.plugins.add(WidgetsPlugin())
         magicLinkChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MAGIC_LINK_CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 if (call.method != "takeLink") return@setMethodCallHandler result.notImplemented()
@@ -168,19 +185,14 @@ class MainActivity : FlutterFragmentActivity() {
             .maxByOrNull { it.refreshRate } ?: return
         window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
-
-    // home_widget reads the launch target only from the intent's data URI.
-    private fun attachWidgetNoteUri(intent: Intent?) {
-        if (intent?.action != HomeWidgetLaunchIntent.HOME_WIDGET_LAUNCH_ACTION) return
-        if (intent.data != null) return
-        val noteId = intent.getStringExtra(NotesWidgetProvider.EXTRA_NOTE_ID) ?: return
-        intent.data = Uri.parse("${NotesWidgetProvider.URI_SCHEME}://note/$noteId")
-    }
 }
 
 private const val MAGIC_LINK_CHANNEL = "anchor/magic_link"
 private const val MAGIC_LINK_SCHEME = "anchorplus"
 private const val MAGIC_LINK_HOST = "magic-login"
+
+/** Links the widgets and shortcuts open; see lib/features/home_widget/domain/widget_links.dart. */
+private const val WIDGET_URI_SCHEME = "anchorwidget"
 
 /** Launches that open a note, which must not open it again on a restore. */
 private val REPLAYED_LAUNCH_ACTIONS = setOf(
