@@ -82,6 +82,7 @@ class RichTextEditor extends StatefulWidget {
     this.searchTerm,
     this.searchOptions = const SearchOptions(),
     this.embedBuilders,
+    this.onItemChecked,
   });
 
   final String? initialContent;
@@ -121,6 +122,10 @@ class RichTextEditor extends StatefulWidget {
   final ValueChanged<String>? onBackspaceAtStart;
 
   final bool isCheckedFolded;
+
+  /// A tap ticked the item reading `label`; [UndoableEdit.undo] unticks it
+  /// and puts it back where it was.
+  final void Function(UndoableEdit edit, String label)? onItemChecked;
 
   final ValueChanged<bool>? onCheckedFoldChanged;
 
@@ -930,8 +935,9 @@ class RichTextEditorState extends State<RichTextEditor>
   /// the change is about, for the edit's count.
   UndoableEdit? _editLines(
     Delta? Function(List<ParsedLine> lines) build,
-    bool Function(ParsedLine line) counts,
-  ) {
+    bool Function(ParsedLine line) counts, {
+    TextSelection? selection,
+  }) {
     final lines = parseDocumentLines(_controller.document);
     final change = build(lines);
     if (change == null) return null;
@@ -943,7 +949,11 @@ class RichTextEditorState extends State<RichTextEditor>
       _controller.document.toDelta(),
     );
     _ownUndoStep(() {
-      _composeWithoutFocus(change);
+      if (selection == null) {
+        _composeWithoutFocus(change);
+      } else {
+        _composeMove(change, selection);
+      }
       return true;
     });
     edit._steps = _controller.document.history.stack.undo.length;
@@ -1155,13 +1165,20 @@ class RichTextEditorState extends State<RichTextEditor>
       );
     }
     _consumeNextEditorTap();
-    _editWithoutFocus(
-      () => _controller.formatText(
-        line.documentOffset,
-        0,
-        checked ? Attribute.checked : Attribute.unchecked,
-      ),
+    final label = line.toPlainText().trimRight();
+    // Ticked and moved to its place in one step, so it goes at once and one
+    // Undo brings it back.
+    final toggle = _sorter.toggleNow(
+      line.documentOffset + line.length - 1,
+      checked: checked,
+      selection: _controller.selection,
     );
+    final edit = _editLines(
+      (_) => toggle.change,
+      (line) => false,
+      selection: toggle.selection,
+    );
+    if (checked && edit != null) widget.onItemChecked?.call(edit, label);
   }
 
   /// Quill's own tap recognizer gets a tap on a control in the text too;
