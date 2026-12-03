@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/motion/springs.dart';
 import '../../../../core/search/search_pattern.dart';
+import '../../../../core/text_menu/text_menu_builder.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/context_extensions.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
@@ -141,6 +142,7 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
                               ? TextField(
                                   controller: _text,
                                   focusNode: _focus,
+                                  contextMenuBuilder: textMenuBuilder,
                                   onChanged: widget.onQuery,
                                   textInputAction: TextInputAction.search,
                                   onSubmitted: (_) => _focus.unfocus(),

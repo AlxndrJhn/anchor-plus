@@ -7,6 +7,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import com.alxndrjhn.anchorplus.appearance.AppearancePlugin
 import com.alxndrjhn.anchorplus.debug.DebugVideoPlugin
 import com.alxndrjhn.anchorplus.files.DeviceFilesPlugin
 import com.alxndrjhn.anchorplus.live.LiveTransmissionPlugin
@@ -14,6 +16,7 @@ import com.alxndrjhn.anchorplus.recording.VoiceRecordingPlugin
 import com.alxndrjhn.anchorplus.lock.ScreenOffPlugin
 import com.alxndrjhn.anchorplus.photos.PhotoConverterPlugin
 import com.alxndrjhn.anchorplus.share.ShareFolderPlugin
+import com.alxndrjhn.anchorplus.textmenu.TextMenuHost
 import com.alxndrjhn.anchorplus.update.UpdateInstallerPlugin
 import com.alxndrjhn.anchorplus.widget.NotesWidgetProvider
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -30,6 +33,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
 
     private var magicLinkChannel: MethodChannel? = null
+    private val textMenu = TextMenuHost(this)
 
     /** The magic link the app was opened with, until Flutter takes it. */
     private var pendingMagicLink: String? = null
@@ -75,6 +79,15 @@ class MainActivity : FlutterFragmentActivity() {
         } catch (e: Exception) {
             android.util.Log.w("AnchorShortcuts", "Couldn't publish app shortcuts", e)
         }
+    }
+
+    override fun setContentView(view: View) {
+        super.setContentView(textMenu.wrap(view))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppearancePlugin.restore(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -134,7 +147,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        textMenu.attach(flutterEngine)
         flutterEngine.plugins.add(PhotoConverterPlugin())
+        flutterEngine.plugins.add(AppearancePlugin())
         flutterEngine.plugins.add(ShareFolderPlugin(listens = true))
         flutterEngine.plugins.add(UpdateInstallerPlugin())
         flutterEngine.plugins.add(ScreenOffPlugin())
@@ -152,6 +167,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        textMenu.detach()
         magicLinkChannel?.setMethodCallHandler(null)
         magicLinkChannel = null
         super.cleanUpFlutterEngine(flutterEngine)

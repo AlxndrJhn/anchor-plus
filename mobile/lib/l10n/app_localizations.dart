@@ -3506,6 +3506,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Checked item deleted} other{{count} checked items deleted}}'**
   String checkedItemsDeleted(int count);
 
+  /// Toast after a checklist item was ticked in a note, with an Undo button that unticks it. {item} is the item's text.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked “{item}”'**
+  String itemChecked(String item);
+
   /// Toast after notes were brought back from the trash, with an Undo button.
   ///
   /// In en, this message translates to:

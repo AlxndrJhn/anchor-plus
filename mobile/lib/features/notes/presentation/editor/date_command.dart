@@ -45,7 +45,8 @@ int? finishedDateCommandAt(Document document, Delta change) {
   }
   if (end == null) return null;
   final start = end - dateCommand.length - 1;
-  if (start < 0) return null;
+  // A keyboard that rewrites the whole note can send more than is left.
+  if (start < 0 || end > document.length) return null;
   final typed = document.getPlainText(start, dateCommand.length + 1);
   if (typed.length != dateCommand.length + 1) return null;
   if (!_space.hasMatch(typed[dateCommand.length])) return null;

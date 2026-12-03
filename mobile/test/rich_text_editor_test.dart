@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:anchor/core/search/search_pattern.dart';
+import 'package:anchor/core/theme/legacy_material_bridge.dart';
 import 'package:anchor/core/theme/tokens/anchor_tokens.dart';
 import 'package:anchor/features/notes/presentation/editor/date_command.dart';
 import 'package:anchor/features/notes/presentation/editor/document_lines.dart';
@@ -12,6 +13,7 @@ import 'package:anchor/features/notes/presentation/editor/line_kind.dart';
 import 'package:anchor/features/notes/presentation/editor/rich_text_editor.dart';
 import 'package:anchor/features/notes/presentation/editor/slash_hint.dart';
 import 'package:anchor/features/notes/presentation/editor/text_formats.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +47,10 @@ final palette = EditorPalette(
 
 Widget wrap(Widget Function(ScrollController scroll) builder) {
   return MaterialApp(
+    // Without it, the fallback theme keeps the first test's platform.
+    theme: ThemeData(platform: defaultTargetPlatform),
+    // Quill reads the SDK's theme, as in the app.
+    builder: (context, child) => LegacyMaterialBridge(child: child!),
     localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
     home: Scaffold(body: _Scroller(builder: builder)),
   );
@@ -115,6 +121,7 @@ void main() {
     ValueChanged<String>? onBackspaceAtStart,
     bool isCheckedFolded = false,
     ValueChanged<bool>? onCheckedFoldChanged,
+    void Function(UndoableEdit edit, String label)? onItemChecked,
   }) async {
     final focusNode = FocusNode();
     addTearDown(focusNode.dispose);
@@ -134,6 +141,7 @@ void main() {
           onBackspaceAtStart: onBackspaceAtStart,
           isCheckedFolded: isCheckedFolded,
           onCheckedFoldChanged: onCheckedFoldChanged,
+          onItemChecked: onItemChecked,
           scrollController: scroll,
           palette: palette,
         ),
@@ -451,13 +459,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(state.getPlainText(), 'a\nb\nc');
+    // Ticked and moved to the end at once, not after a pause.
+    expect(state.getPlainText(), 'b\nc\na');
     expect(state.getContent(), contains('"list":"checked"'));
     expect(lateNotifications, 0);
-
-    await tester.pump(AnchorTokens.motionDurationSinkDelay);
-    await tester.pump();
-    expect(state.getPlainText(), 'b\nc\na');
     expect(focusNode.hasFocus, isFalse);
     expect(state.controller.selection, selectionBefore);
     expect(state.controller.skipRequestKeyboard, isFalse);
@@ -538,52 +543,38 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  group('while a toggled item waits to sink, the list holds still', () {
-    String items(List<bool> checked) => jsonEncode({
-      'ops': [
-        for (var i = 0; i < checked.length; i++) ...[
-          {'insert': 'item $i'},
-          {
-            'insert': '\n',
-            'attributes': {'list': checked[i] ? 'checked' : 'unchecked'},
-          },
-        ],
-      ],
-    });
+  testWidgets('a ticked item goes to its place at once, as one Undo step, '
+      'and reports itself', (tester) async {
+    const checklist =
+        '{"ops":[{"insert":"a"},{"insert":"\\n","attributes":{"list":"unchecked"}},'
+        '{"insert":"b"},{"insert":"\\n","attributes":{"list":"unchecked"}},'
+        '{"insert":"c"},{"insert":"\\n","attributes":{"list":"unchecked"}}]}';
+    final checked = <(UndoableEdit, String)>[];
+    final (state, _) = await pumpEditor(
+      tester,
+      content: checklist,
+      onItemChecked: (edit, label) => checked.add((edit, label)),
+    );
 
-    Future<void> expectStill(
-      WidgetTester tester,
-      List<bool> checked,
-      int tapped,
-    ) async {
-      final (state, _) = await pumpEditor(tester, content: items(checked));
-      Map<String, double> tops() => {
-        for (var i = 0; i < checked.length; i++)
-          if (find.text('item $i', findRichText: true).evaluate().isNotEmpty)
-            'item $i': tester
-                .getTopLeft(find.text('item $i', findRichText: true))
-                .dy
-                .roundToDouble(),
-      };
-      final before = tops();
+    await tester.tap(checkboxSlot(1));
+    await tester.pump();
+    expect(state.getPlainText(), 'a\nc\nb');
+    expect(checked.map((c) => c.$2), ['b']);
 
-      await tester.tap(checkboxSlot(tapped));
-      await tester.pump();
-      expect(tops(), before);
+    expect(checked.single.$1.undo(), isTrue);
+    await tester.pump();
+    expect(state.getPlainText(), 'a\nb\nc');
+    expect(state.getContent(), isNot(contains('"list":"checked"')));
 
-      await tester.pump(AnchorTokens.motionDurationSinkDelay);
-      await tester.pump();
-      expect(state.getContent(), isNot(items(checked)));
-      await tester.pump(const Duration(seconds: 1));
-    }
-
-    testWidgets('unchecking an item amid the checked ones', (tester) async {
-      await expectStill(tester, [for (var i = 0; i < 12; i++) i >= 4], 8);
-    });
-
-    testWidgets('checking the last open item', (tester) async {
-      await expectStill(tester, [for (var i = 0; i < 12; i++) i >= 6], 5);
-    });
+    // Unticking moves at once too, without offering an Undo.
+    await tester.tap(checkboxSlot(0));
+    await tester.pump();
+    await tester.tap(checkboxSlot(2));
+    await tester.pump();
+    expect(state.getPlainText(), 'b\nc\na');
+    expect(state.getContent(), isNot(contains('"list":"checked"')));
+    expect(checked, hasLength(2));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('checking the first item leaves the other boxes as they were', (
@@ -608,9 +599,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
 
-    // The open items' boxes stay empty instead of fading from a fill.
+    // The open items, now first, keep empty boxes instead of fading from a
+    // fill.
     final filled = [
-      for (var i = 1; i < 5; i++)
+      for (var i = 0; i < 4; i++)
         if (tester
             .widgetList<DecoratedBox>(
               find.descendant(
@@ -641,16 +633,14 @@ void main() {
 
     await tester.tap(checkboxSlot(0));
     await tester.pump();
-    expect(renderedChecks(), [true, false, false]);
-    await tester.pump(AnchorTokens.motionDurationSinkDelay);
     expect(renderedChecks(), [false, false, true]);
 
     await tester.tap(checkboxSlot(2));
     await tester.pump();
-    await tester.pump(AnchorTokens.motionDurationSinkDelay);
     expect(renderedChecks(), [false, false, false]);
     expect(state.getPlainText(), 'b\nc\na');
     expect(state.getContent(), isNot(contains('"list":"checked"')));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('checkbox tap preserves scroll position in a long list', (
@@ -1548,6 +1538,134 @@ void main() {
 
       expect(state.getContent(), isNot(contains('link')));
     });
+
+    /// What Gboard's proofreading sends: the whole text selected up to the
+    /// very end, then the corrected text in its place, caret at its end.
+    Future<void> rewriteAll(WidgetTester tester, String text) async {
+      final editor = tester.state<RichTextEditorState>(
+        find.byType(RichTextEditor),
+      );
+      final value = editor.controller.plainTextEditingValue;
+      tester.testTextInput.updateEditingValue(
+        value.copyWith(
+          selection: TextSelection(
+            baseOffset: 0,
+            extentOffset: value.text.length,
+          ),
+        ),
+      );
+      await tester.pump();
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('a keyboard that rewrites the whole note keeps its last line '
+        'break', (tester) async {
+      final state = await startTyping(
+        tester,
+        content: '{"ops":[{"insert":"He go home.\\n"}]}',
+      );
+
+      await rewriteAll(tester, 'He went home.');
+
+      expect(state.controller.document.toPlainText(), 'He went home.\n');
+      expect(state.selection, const TextSelection.collapsed(offset: 13));
+      expect(
+        tester.testTextInput.editingState?['text'],
+        'He went home.\n',
+        reason: 'the keyboard is told the line break is still there',
+      );
+
+      await rewriteAll(tester, 'He went home now.\n');
+
+      expect(state.controller.document.toPlainText(), 'He went home now.\n');
+    });
+
+    testWidgets('a keyboard that rewrites the whole note changes only the '
+        'words it corrects', (tester) async {
+      List<Map<String, dynamic>> note(String verb) => [
+        {'insert': 'He $verb to the '},
+        {
+          'insert': 'park',
+          'attributes': {'bold': true},
+        },
+        {'insert': '. She $verb home.\nMilk'},
+        {
+          'insert': '\n',
+          'attributes': {'list': 'checked'},
+        },
+      ];
+      final state = await startTyping(
+        tester,
+        content: jsonEncode({'ops': note('go')}),
+      );
+
+      await rewriteAll(tester, 'He went to the park. She went home.\nMilk');
+
+      expect(opsOf(state), note('went'));
+      expect(state.selection, const TextSelection.collapsed(offset: 40));
+
+      state.controller.undo();
+      await tester.pump();
+
+      expect(opsOf(state), note('go'), reason: 'one Undo takes it all back');
+    });
+
+    testWidgets('a keyboard that sends the whole note back unchanged leaves '
+        'its formatting and caret', (tester) async {
+      final state = await startTyping(
+        tester,
+        content:
+            '{"ops":[{"insert":"Pack the "},'
+            '{"insert":"blue","attributes":{"bold":true}},'
+            '{"insert":" umbrella\\n"}]}',
+      );
+      final before = opsOf(state);
+
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'Pack the blue umbrella',
+          selection: TextSelection.collapsed(offset: 4),
+        ),
+      );
+      await tester.pump();
+
+      expect(opsOf(state), before);
+      expect(state.selection, const TextSelection.collapsed(offset: 4));
+    });
+
+    testWidgets('a paste over selected words goes in the way Quill puts it '
+        'in', (tester) async {
+      const content =
+          '{"ops":[{"insert":"Pack the "},'
+          '{"insert":"blue","attributes":{"bold":true}},'
+          '{"insert":" umbrella\\n"}]}';
+      final state = await startTyping(tester, content: content);
+      final quill = QuillController(
+        document: Document.fromJson(
+          (jsonDecode(content) as Map<String, dynamic>)['ops'] as List,
+        ),
+        selection: const TextSelection.collapsed(offset: 0),
+      );
+      addTearDown(quill.dispose);
+
+      for (final controller in [state.controller, quill]) {
+        controller.replaceText(
+          5,
+          8,
+          'the red',
+          const TextSelection.collapsed(offset: 12),
+        );
+      }
+      await tester.pump();
+
+      expect(state.controller.document.toDelta(), quill.document.toDelta());
+    });
   });
 
   group('the first line', () {
@@ -1820,6 +1938,76 @@ void main() {
         'Fox Jumps',
       );
     });
+  });
+
+  group('a long-press on iOS', () {
+    const iOS = TargetPlatformVariant({TargetPlatform.iOS});
+    const words = 'The Quick Brown Fox Jumps';
+
+    Offset charAt(WidgetTester tester, int offset) {
+      final editor = tester.allRenderObjects.whereType<RenderEditor>().first;
+      final left = editor.getLocalRectForCaret(TextPosition(offset: offset));
+      final right = editor.getLocalRectForCaret(
+        TextPosition(offset: offset + 1),
+      );
+      return editor.localToGlobal(
+        Offset((left.left + right.left) / 2, left.center.dy),
+      );
+    }
+
+    /// Presses "Fox", then drags to "Jumps"; returns what each selected.
+    Future<(String, String)> pressFox(
+      WidgetTester tester, {
+      bool canEdit = true,
+      bool isEditing = false,
+    }) async {
+      final (state, focusNode) = await pumpEditor(
+        tester,
+        canEdit: canEdit,
+        content: jsonEncode({
+          'ops': [
+            {'insert': '$words\n'},
+          ],
+        }),
+      );
+      if (isEditing) {
+        focusNode.requestFocus();
+        await tester.pump();
+      }
+      final gesture = await tester.startGesture(
+        charAt(tester, words.indexOf('Fox') + 1),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      final pressed = state.textIn(state.selection);
+      await gesture.moveTo(charAt(tester, words.indexOf('Jumps') + 1));
+      await tester.pump();
+      final dragged = state.textIn(state.selection);
+      await gesture.up();
+      await tester.pump();
+      return (pressed, dragged);
+    }
+
+    testWidgets(
+      'on a note not being edited selects the word, then whole words',
+      (tester) async {
+        expect(await pressFox(tester), ('Fox', 'Fox Jumps'));
+      },
+      variant: iOS,
+    );
+
+    testWidgets(
+      'on a note you can only view selects the word, then whole words',
+      (tester) async {
+        expect(await pressFox(tester, canEdit: false), ('Fox', 'Fox Jumps'));
+      },
+      variant: iOS,
+    );
+
+    testWidgets('in a note being edited moves the caret with the finger', (
+      tester,
+    ) async {
+      expect(await pressFox(tester, isEditing: true), ('', ''));
+    }, variant: iOS);
   });
 
   group('Backspace at the start of a later line', () {

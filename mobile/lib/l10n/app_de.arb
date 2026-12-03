@@ -571,6 +571,7 @@
   "itemsSortedByName": "{count, plural, =1{Eintrag von A bis Z sortiert} other{{count} Einträge von A bis Z sortiert}}",
   "itemsAlreadySorted": "Bereits von A bis Z sortiert",
   "checkedItemsDeleted": "{count, plural, =1{Erledigter Eintrag gelöscht} other{{count} erledigte Einträge gelöscht}}",
+  "itemChecked": "„{item}“ erledigt",
   "notesRestored": "{count, plural, =1{Notiz wiederhergestellt} other{{count} Notizen wiederhergestellt}}",
   "noteRestoredFollow": "Hinfolgen",
   "notesDeletedForever": "{count, plural, =1{Notiz endgültig gelöscht} other{{count} Notizen endgültig gelöscht}}",
