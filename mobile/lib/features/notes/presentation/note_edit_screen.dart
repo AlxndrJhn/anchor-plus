@@ -1655,6 +1655,12 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
                         : (isFolded) => ref
                               .read(checkedFoldsProvider.notifier)
                               .setFolded(note.id, isFolded: isFolded),
+                    onItemChecked: (edit, label) => _offerUndo(
+                      edit,
+                      (_) => context.l10n.itemChecked(
+                        label.isEmpty ? context.l10n.editorEmptyItem : label,
+                      ),
+                    ),
                     visibleArea: _visibleArea,
                     onImageInserted: _onImageInserted,
                     hasSlashHint: _openedAsNew,

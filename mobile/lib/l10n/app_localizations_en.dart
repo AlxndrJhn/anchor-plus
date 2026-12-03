@@ -2252,6 +2252,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String itemChecked(String item) {
+    return 'Checked “$item”';
+  }
+
+  @override
   String notesRestored(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

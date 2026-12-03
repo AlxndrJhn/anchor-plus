@@ -567,6 +567,7 @@
   "itemsSortedByName": "{count, plural, =1{已依 A 到 Z 排序項目} other{已依 A 到 Z 排序 {count} 個項目}}",
   "itemsAlreadySorted": "已經是 A 到 Z 的順序",
   "checkedItemsDeleted": "{count, plural, other{已刪除 {count} 個已勾選項目}}",
+  "itemChecked": "已勾選「{item}」",
   "notesRestored": "{count, plural, other{已還原 {count} 則筆記}}",
   "noteRestoredFollow": "前往查看",
   "notesDeletedForever": "{count, plural, other{已永久刪除 {count} 則筆記}}",
