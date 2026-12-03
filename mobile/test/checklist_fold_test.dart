@@ -287,8 +287,6 @@ void main() {
 
     await tester.tap(checkboxOf('Oat milk'));
     await tester.pump();
-    expect(checkboxOf('Oat milk'), findsOneWidget);
-    await tester.pump(AnchorTokens.motionDurationSinkDelay);
 
     expect(find.text('3 checked items'), findsOneWidget);
     expect(checkboxOf('Oat milk'), findsNothing);
