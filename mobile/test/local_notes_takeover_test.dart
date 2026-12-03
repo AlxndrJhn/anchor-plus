@@ -43,9 +43,7 @@ void main() {
             isPinSynced: const Value(false),
           ),
         );
-    await db
-        .into(db.tags)
-        .insert(TagsCompanion.insert(id: 't1', name: 'home'));
+    await db.into(db.tags).insert(TagsCompanion.insert(id: 't1', name: 'home'));
     await db
         .into(db.noteTags)
         .insert(NoteTagsCompanion.insert(noteId: 'n1', tagId: 't1'));

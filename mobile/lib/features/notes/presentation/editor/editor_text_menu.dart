@@ -1,12 +1,12 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 // Reads pictures from the clipboard; flutter_quill exports it for this.
 // ignore: experimental_member_use
 import 'package:flutter_quill/internal.dart' show ClipboardServiceProvider;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/text_menu/android_text_menu.dart';
 import '../../../../core/text_menu/ios_text_menu.dart';

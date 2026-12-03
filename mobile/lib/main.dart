@@ -1,12 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app/app_bootstrap.dart';
 import 'app/bootstrap.dart';
 import 'app/router/app_router.dart';
 import 'core/motion/springs.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/legacy_material_bridge.dart';
 import 'core/theme/style_typography.dart';
 import 'core/update/app_updater.dart';
 import 'features/auth/presentation/magic_link_handler.dart';
@@ -28,6 +30,8 @@ import 'features/sync/data/sync_manager.dart';
 import 'l10n/l10n.dart';
 
 void main() async {
+  // Release builds shrink every Lucide font, not only the ones drawn.
+  LucideIcons.forceCompileTimeTreeShaking();
   final bootstrap = await initializeApp();
   runApp(
     ProviderScope(
@@ -133,10 +137,12 @@ class _AnchorAppState extends ConsumerState<AnchorApp>
       builder: (context, child) => StyleTypography(
         style: AppTheme.styleOf(customTheme, materialYou),
         // Debug mode: hold two fingers still for 3 s to film the app.
-        child: DebugRecorderHost(child: BackdropGroup(child: child!)),
+        child: LegacyMaterialBridge(
+          child: DebugRecorderHost(child: BackdropGroup(child: child!)),
+        ),
       ),
       localizationsDelegates: const [
-        ...AppLocalizations.localizationsDelegates,
+        ...appLocalizationsDelegates,
         FlutterQuillLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,

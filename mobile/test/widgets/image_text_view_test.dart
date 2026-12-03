@@ -4,9 +4,9 @@ import 'package:anchor/core/files/image_text.dart';
 import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/features/notes/presentation/widgets/image_text_view.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A 1 × 1 transparent PNG: the picture itself doesn't matter here.
 final _pixel = Uint8List.fromList([

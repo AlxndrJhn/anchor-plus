@@ -5,9 +5,9 @@ import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/core/update/app_release.dart';
 import 'package:anchor/core/update/app_updater.dart';
 import 'package:anchor/core/update/update_sheet.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockPreferences extends Mock implements PreferencesRepository {}

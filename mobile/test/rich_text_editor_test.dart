@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:anchor/core/search/search_pattern.dart';
+import 'package:anchor/core/theme/legacy_material_bridge.dart';
 import 'package:anchor/core/theme/tokens/anchor_tokens.dart';
 import 'package:anchor/features/notes/presentation/editor/date_command.dart';
 import 'package:anchor/features/notes/presentation/editor/document_lines.dart';
@@ -14,7 +15,6 @@ import 'package:anchor/features/notes/presentation/editor/slash_hint.dart';
 import 'package:anchor/features/notes/presentation/editor/text_formats.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -26,6 +26,7 @@ import 'package:flutter_quill/src/editor/widgets/text/text_block.dart'
 import 'package:flutter_quill/src/editor/widgets/text/text_line.dart'
     show RenderEditableTextLine;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _shortNote = '{"ops":[{"insert":"hi\\n"}]}';
 const _boldNote =
@@ -48,6 +49,8 @@ Widget wrap(Widget Function(ScrollController scroll) builder) {
   return MaterialApp(
     // Without it, the fallback theme keeps the first test's platform.
     theme: ThemeData(platform: defaultTargetPlatform),
+    // Quill reads the SDK's theme, as in the app.
+    builder: (context, child) => LegacyMaterialBridge(child: child!),
     localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
     home: Scaffold(body: _Scroller(builder: builder)),
   );

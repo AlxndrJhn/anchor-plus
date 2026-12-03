@@ -1,8 +1,8 @@
 import 'package:anchor/features/debug_recorder/data/debug_recorder_controller.dart';
 import 'package:anchor/features/debug_recorder/data/debug_route_observer.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   late GoRouter router;

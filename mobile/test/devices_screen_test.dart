@@ -4,10 +4,10 @@ import 'package:anchor/features/auth/data/repository/auth_repository.dart';
 import 'package:anchor/features/auth/domain/device_session.dart';
 import 'package:anchor/features/settings/presentation/devices_screen.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _Devices extends AuthRepository {
   _Devices(this.sessions)

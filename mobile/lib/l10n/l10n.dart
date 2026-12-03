@@ -1,10 +1,18 @@
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import 'app_localizations.dart';
 
 export 'app_localizations.dart';
+
+/// The app's texts plus the Material widgets' own (dialogs, pickers, text
+/// selection), in the app's languages.
+const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  AppLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
 
 extension L10n on BuildContext {
   /// English when the app's localizations aren't set up.

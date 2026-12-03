@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Theme, kMinInteractiveDimension;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart'
+    show Theme, kMinInteractiveDimension;
 
 /// Taps within [padding] around the child land on the nearest point inside it.
 /// The layout keeps the child's size.

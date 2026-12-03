@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:anchor/core/files/page_scan.dart';
 import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/features/notes/presentation/multi_shot_camera_screen.dart';
-import 'package:anchor/l10n/app_localizations.dart';
+import 'package:anchor/l10n/l10n.dart';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
 
 /// A back camera that shows a grey box, streams the frames it's given, and
 /// takes the picture at [shot].
@@ -141,7 +141,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: MultiShotCameraScreen(
           findsPages: findsPages,

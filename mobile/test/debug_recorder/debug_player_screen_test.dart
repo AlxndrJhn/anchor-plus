@@ -4,9 +4,9 @@ import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/features/debug_recorder/data/debug_report.dart';
 import 'package:anchor/features/debug_recorder/data/mp4_muxer.dart';
 import 'package:anchor/features/debug_recorder/presentation/debug_player_screen.dart';
-import 'package:anchor/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:anchor/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   final jpeg = encodeFrameJpeg(Uint8List(8 * 8 * 4), 8, 8);
@@ -28,7 +28,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         home: DebugPlayerScreen(recording: recording),
       ),
     );

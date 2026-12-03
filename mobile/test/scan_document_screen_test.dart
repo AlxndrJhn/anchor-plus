@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/features/notes/domain/scan_document.dart';
 import 'package:anchor/features/notes/presentation/widgets/scan_document_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Future<List<ScanResult?>> pumpScreen(

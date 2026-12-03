@@ -1,9 +1,9 @@
 import 'package:anchor/core/text_menu/android_text_menu.dart';
 import 'package:anchor/core/text_menu/text_menu_builder.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _channel = MethodChannel('anchor/text_menu');
 const _text = 'Call +1 650 253 0000 today';
