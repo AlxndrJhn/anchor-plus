@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import com.alxndrjhn.anchorplus.appearance.AppearancePlugin
+import com.alxndrjhn.anchorplus.textmenu.TextMenuHost
 import dev.fluttercommunity.workmanager.WorkmanagerPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
@@ -16,8 +19,11 @@ class ShareActivity : FlutterActivity() {
     private var intake: ShareIntake? = null
     private var channel: MethodChannel? = null
     private var isSaved = false
+    private val textMenu = TextMenuHost(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Drawn over another app, so in the phone's light or dark.
+        AppearancePlugin.followSystem(this)
         // After the process was killed the share's files are gone.
         val shared = if (savedInstanceState == null) SharedIntent.read(intent) else null
         if (shared != null) {
@@ -30,12 +36,17 @@ class ShareActivity : FlutterActivity() {
         if (intake == null) finish()
     }
 
+    override fun setContentView(view: View) {
+        super.setContentView(textMenu.wrap(view))
+    }
+
     override fun getDartEntrypointFunctionName() = "shareMain"
 
     override fun getBackgroundMode() = BackgroundMode.transparent
 
     // Only the plugins the sheet uses.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        textMenu.attach(flutterEngine)
         flutterEngine.plugins.add(ShareFolderPlugin(listens = false))
         // Queues the upload when the app isn't open to take the share in.
         flutterEngine.plugins.add(WorkmanagerPlugin())
@@ -60,6 +71,11 @@ class ShareActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        textMenu.detach()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
