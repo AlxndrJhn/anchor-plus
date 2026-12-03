@@ -1086,3 +1086,21 @@ This project is licensed under the GNU Affero General Public License v3.0 (AGPL 
 Anchor+ is a modified version of [Anchor](https://github.com/ZhFahim/anchor) by
 ZhFahim and its contributors, also AGPL v3, and has been developed separately
 from it since November 2026.
+
+## Big Thanks to
+
+Anchor+ builds on work these people shared first. Commits that carry their
+work start with "(thanks to …)", so `git log --grep "thanks to"` finds them.
+
+- **[ZhFahim](https://github.com/ZhFahim)** (Zahidul Hoque Fahim), who created
+  Anchor: the apps, the redesign, the icon, account deletion, home screen
+  widgets, the platform text menus, translations support and much more.
+  [Buy them a coffee](https://www.buymeacoffee.com/zahid)
+- **[GitGitro](https://github.com/GitGitro)**: extra headers for an access
+  proxy in front of the server. [Buy them a coffee](https://buymeacoffee.com/gitro)
+- **[bl4ckh4nd](https://github.com/bl4ckh4nd)**: the Columns layout, and the
+  ideas behind encrypted authenticator keys and signing out other devices.
+- **[assuse](https://github.com/assuse)**: the Simplified and Traditional
+  Chinese translations.
+- **[monsterlag](https://github.com/monsterlag)**: the guide to OIDC providers
+  with a private CA.
