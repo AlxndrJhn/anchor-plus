@@ -4800,22 +4800,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get nativeWidgetLabel => '笔记';
-
-  @override
-  String get nativeWidgetDescription => '在主屏幕查看笔记并新建笔记。';
-
-  @override
   String get nativeNewNote => '新建笔记';
 
   @override
   String get nativeNewChecklist => '新建清单';
-
-  @override
-  String get nativeWidgetEmpty => '还没有笔记。\n点按 + 写下第一条。';
-
-  @override
-  String get nativeWidgetSignedOut => '登录 Anchor\n即可在此查看笔记。';
 
   @override
   String get nativeLiveChannel => '实时图像';
@@ -4898,6 +4886,147 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsDeleteAccount => '删除账户';
+
+  @override
+  String get widgetNotesName => '笔记';
+
+  @override
+  String get widgetNotesDescription => '以卡片显示你的笔记：全部、已置顶的或某个标签下的。';
+
+  @override
+  String get widgetNoteName => '笔记';
+
+  @override
+  String get widgetNoteDescription => '把一条笔记放在主屏幕上，清单可以直接勾选。';
+
+  @override
+  String get widgetCaptureName => '快速记录';
+
+  @override
+  String get widgetCaptureDescription => '一键写笔记、新建清单、拍照或录制语音笔记。';
+
+  @override
+  String get widgetRemindersName => '提醒';
+
+  @override
+  String get widgetRemindersDescription => '你接下来的提醒，各自显示为所属笔记的颜色。';
+
+  @override
+  String get widgetCaptureNote => '笔记';
+
+  @override
+  String get widgetCapturePhoto => '照片';
+
+  @override
+  String get widgetCaptureVoice => '语音';
+
+  @override
+  String widgetItemsLeft(int count) {
+    return '剩余 $count 项';
+  }
+
+  @override
+  String widgetItemsChecked(int count) {
+    return '已勾选 $count 项';
+  }
+
+  @override
+  String widgetMore(int count) {
+    return '还有 $count 项';
+  }
+
+  @override
+  String get widgetSignedOut => '登录后即可查看你的笔记';
+
+  @override
+  String get widgetEmpty => '还没有笔记';
+
+  @override
+  String get widgetEmptyHint => '点按 + 写下第一条。';
+
+  @override
+  String get widgetNoteGone => '此笔记已不可用';
+
+  @override
+  String get widgetPickAnotherIos => '长按以选择其他笔记。';
+
+  @override
+  String get widgetPickAnother => '点按以选择其他笔记。';
+
+  @override
+  String get widgetViewOnly => '仅查看';
+
+  @override
+  String get widgetNoReminders => '近期没有提醒';
+
+  @override
+  String get widgetAddItem => '添加项目';
+
+  @override
+  String get widgetShow => '显示';
+
+  @override
+  String get widgetShowAll => '全部笔记';
+
+  @override
+  String get widgetShowPinned => '已置顶的笔记';
+
+  @override
+  String get widgetShowTag => '带标签的笔记';
+
+  @override
+  String get widgetTag => '标签';
+
+  @override
+  String get widgetChooseNotes => '选择小组件显示的内容';
+
+  @override
+  String get widgetChooseNote => '选择笔记';
+
+  @override
+  String get widgetTickItem => '勾选项目';
+
+  @override
+  String get widgetNewChecklist => '新建清单';
+
+  @override
+  String get widgetRecordVoiceNote => '录制语音笔记';
+
+  @override
+  String get widgetSetupNoteHint => '它会显示在你的主屏幕上。';
+
+  @override
+  String get widgetSetupNotesTitle => '笔记小组件';
+
+  @override
+  String get widgetShowAllHint => '与你的列表顺序相同';
+
+  @override
+  String get widgetShowPinnedHint => '只显示你置顶的笔记';
+
+  @override
+  String get widgetShowTagHint => '只显示带该标签的笔记';
+
+  @override
+  String get widgetNoTags => '你还没有标签。';
+
+  @override
+  String get widgetNotLoaded => '你的笔记将显示在这里';
+
+  @override
+  String get widgetNoPinned => '没有已置顶的笔记';
+
+  @override
+  String get widgetNoPinnedHint => '置顶一条笔记即可在这里看到它。';
+
+  @override
+  String get widgetNoTagged => '没有带此标签的笔记';
+
+  @override
+  String get widgetChecked => '已勾选';
+
+  @override
+  String get widgetNotChecked => '未勾选';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -9698,22 +9827,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get nativeWidgetLabel => '筆記';
-
-  @override
-  String get nativeWidgetDescription => '在主畫面查看筆記並新增筆記。';
-
-  @override
   String get nativeNewNote => '新增筆記';
 
   @override
   String get nativeNewChecklist => '新增清單';
-
-  @override
-  String get nativeWidgetEmpty => '還沒有筆記。\n點按 + 寫下第一則。';
-
-  @override
-  String get nativeWidgetSignedOut => '登入 Anchor\n即可在此查看筆記。';
 
   @override
   String get nativeLiveChannel => '即時影像';
@@ -9796,4 +9913,145 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsDeleteAccount => '刪除帳號';
+
+  @override
+  String get widgetNotesName => '筆記';
+
+  @override
+  String get widgetNotesDescription => '以卡片顯示你的筆記：全部、已置頂的或某個標籤下的。';
+
+  @override
+  String get widgetNoteName => '筆記';
+
+  @override
+  String get widgetNoteDescription => '把一則筆記放在主畫面上，清單可以直接勾選。';
+
+  @override
+  String get widgetCaptureName => '快速記錄';
+
+  @override
+  String get widgetCaptureDescription => '一鍵寫筆記、新增清單、拍照或錄製語音筆記。';
+
+  @override
+  String get widgetRemindersName => '提醒';
+
+  @override
+  String get widgetRemindersDescription => '你接下來的提醒，各自顯示為所屬筆記的顏色。';
+
+  @override
+  String get widgetCaptureNote => '筆記';
+
+  @override
+  String get widgetCapturePhoto => '照片';
+
+  @override
+  String get widgetCaptureVoice => '語音';
+
+  @override
+  String widgetItemsLeft(int count) {
+    return '剩餘 $count 項';
+  }
+
+  @override
+  String widgetItemsChecked(int count) {
+    return '已勾選 $count 項';
+  }
+
+  @override
+  String widgetMore(int count) {
+    return '還有 $count 項';
+  }
+
+  @override
+  String get widgetSignedOut => '登入後即可查看你的筆記';
+
+  @override
+  String get widgetEmpty => '還沒有筆記';
+
+  @override
+  String get widgetEmptyHint => '點一下 + 寫下第一則。';
+
+  @override
+  String get widgetNoteGone => '此筆記已無法使用';
+
+  @override
+  String get widgetPickAnotherIos => '按住以選擇其他筆記。';
+
+  @override
+  String get widgetPickAnother => '點一下以選擇其他筆記。';
+
+  @override
+  String get widgetViewOnly => '僅檢視';
+
+  @override
+  String get widgetNoReminders => '近期沒有提醒';
+
+  @override
+  String get widgetAddItem => '新增項目';
+
+  @override
+  String get widgetShow => '顯示';
+
+  @override
+  String get widgetShowAll => '所有筆記';
+
+  @override
+  String get widgetShowPinned => '已置頂的筆記';
+
+  @override
+  String get widgetShowTag => '帶標籤的筆記';
+
+  @override
+  String get widgetTag => '標籤';
+
+  @override
+  String get widgetChooseNotes => '選擇小工具顯示的內容';
+
+  @override
+  String get widgetChooseNote => '選擇筆記';
+
+  @override
+  String get widgetTickItem => '勾選項目';
+
+  @override
+  String get widgetNewChecklist => '新增清單';
+
+  @override
+  String get widgetRecordVoiceNote => '錄製語音筆記';
+
+  @override
+  String get widgetSetupNoteHint => '它會顯示在你的主畫面上。';
+
+  @override
+  String get widgetSetupNotesTitle => '筆記小工具';
+
+  @override
+  String get widgetShowAllHint => '與你的列表順序相同';
+
+  @override
+  String get widgetShowPinnedHint => '只顯示你置頂的筆記';
+
+  @override
+  String get widgetShowTagHint => '只顯示帶該標籤的筆記';
+
+  @override
+  String get widgetNoTags => '你還沒有標籤。';
+
+  @override
+  String get widgetNotLoaded => '你的筆記將顯示在這裡';
+
+  @override
+  String get widgetNoPinned => '沒有已置頂的筆記';
+
+  @override
+  String get widgetNoPinnedHint => '置頂一則筆記即可在這裡看到它。';
+
+  @override
+  String get widgetNoTagged => '沒有帶此標籤的筆記';
+
+  @override
+  String get widgetChecked => '已勾選';
+
+  @override
+  String get widgetNotChecked => '未勾選';
 }

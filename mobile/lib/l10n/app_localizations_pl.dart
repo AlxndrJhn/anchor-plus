@@ -5201,25 +5201,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get nativeWidgetLabel => 'Notatki';
-
-  @override
-  String get nativeWidgetDescription =>
-      'Przeglądaj notatki i zaczynaj nowe z ekranu głównego.';
-
-  @override
   String get nativeNewNote => 'Nowa notatka';
 
   @override
   String get nativeNewChecklist => 'Nowa lista kontrolna';
-
-  @override
-  String get nativeWidgetEmpty =>
-      'Nie ma jeszcze notatek.\nDotknij +, aby napisać pierwszą.';
-
-  @override
-  String get nativeWidgetSignedOut =>
-      'Zaloguj się do Anchor,\naby zobaczyć tu swoje notatki.';
 
   @override
   String get nativeLiveChannel => 'Obrazy na żywo';
@@ -5314,4 +5299,150 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsDeleteAccount => 'Usuń konto';
+
+  @override
+  String get widgetNotesName => 'Notatki';
+
+  @override
+  String get widgetNotesDescription =>
+      'Twoje notatki jako karty: wszystkie, przypięte albo z jednym tagiem.';
+
+  @override
+  String get widgetNoteName => 'Notatka';
+
+  @override
+  String get widgetNoteDescription =>
+      'Jedna notatka na ekranie głównym, z listą kontrolną do odhaczania.';
+
+  @override
+  String get widgetCaptureName => 'Szybka notatka';
+
+  @override
+  String get widgetCaptureDescription =>
+      'Jednym dotknięciem napisz notatkę, zacznij listę kontrolną, zrób zdjęcie lub nagraj notatkę głosową.';
+
+  @override
+  String get widgetRemindersName => 'Przypomnienia';
+
+  @override
+  String get widgetRemindersDescription =>
+      'Twoje najbliższe przypomnienia, każde w kolorze swojej notatki.';
+
+  @override
+  String get widgetCaptureNote => 'Notatka';
+
+  @override
+  String get widgetCapturePhoto => 'Zdjęcie';
+
+  @override
+  String get widgetCaptureVoice => 'Głos';
+
+  @override
+  String widgetItemsLeft(int count) {
+    return 'Zostało: $count';
+  }
+
+  @override
+  String widgetItemsChecked(int count) {
+    return 'Odhaczone: $count';
+  }
+
+  @override
+  String widgetMore(int count) {
+    return 'Więcej: $count';
+  }
+
+  @override
+  String get widgetSignedOut => 'Zaloguj się, aby zobaczyć swoje notatki';
+
+  @override
+  String get widgetEmpty => 'Brak notatek';
+
+  @override
+  String get widgetEmptyHint => 'Dotknij +, aby napisać pierwszą.';
+
+  @override
+  String get widgetNoteGone => 'Ta notatka jest niedostępna';
+
+  @override
+  String get widgetPickAnotherIos =>
+      'Dotknij i przytrzymaj, aby wybrać inną notatkę.';
+
+  @override
+  String get widgetPickAnother => 'Dotknij, aby wybrać inną notatkę.';
+
+  @override
+  String get widgetViewOnly => 'Tylko do odczytu';
+
+  @override
+  String get widgetNoReminders => 'Brak nadchodzących przypomnień';
+
+  @override
+  String get widgetAddItem => 'Dodaj pozycję';
+
+  @override
+  String get widgetShow => 'Pokaż';
+
+  @override
+  String get widgetShowAll => 'Wszystkie notatki';
+
+  @override
+  String get widgetShowPinned => 'Przypięte notatki';
+
+  @override
+  String get widgetShowTag => 'Notatki z tagiem';
+
+  @override
+  String get widgetTag => 'Tag';
+
+  @override
+  String get widgetChooseNotes => 'Wybierz, co pokazuje widżet';
+
+  @override
+  String get widgetChooseNote => 'Wybierz notatkę';
+
+  @override
+  String get widgetTickItem => 'Odhacz pozycję';
+
+  @override
+  String get widgetNewChecklist => 'Nowa lista kontrolna';
+
+  @override
+  String get widgetRecordVoiceNote => 'Nagraj notatkę głosową';
+
+  @override
+  String get widgetSetupNoteHint => 'Pojawi się na ekranie głównym.';
+
+  @override
+  String get widgetSetupNotesTitle => 'Widżet notatek';
+
+  @override
+  String get widgetShowAllHint => 'W tej samej kolejności co na liście';
+
+  @override
+  String get widgetShowPinnedHint => 'Tylko przypięte notatki';
+
+  @override
+  String get widgetShowTagHint => 'Tylko notatki z tym tagiem';
+
+  @override
+  String get widgetNoTags => 'Nie masz jeszcze tagów.';
+
+  @override
+  String get widgetNotLoaded => 'Tutaj pojawią się Twoje notatki';
+
+  @override
+  String get widgetNoPinned => 'Brak przypiętych notatek';
+
+  @override
+  String get widgetNoPinnedHint => 'Przypnij notatkę, aby zobaczyć ją tutaj.';
+
+  @override
+  String get widgetNoTagged => 'Brak notatek z tym tagiem';
+
+  @override
+  String get widgetChecked => 'Odhaczone';
+
+  @override
+  String get widgetNotChecked => 'Nieodhaczone';
 }

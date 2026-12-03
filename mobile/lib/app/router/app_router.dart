@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +15,7 @@ import '../../features/auth/presentation/edit_profile_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/debug_recorder/data/debug_route_observer.dart';
+import '../../features/home_widget/domain/widget_links.dart';
 import '../../features/note_locks/presentation/note_lock_gate.dart';
 import '../../features/notes/domain/note.dart';
 import '../../features/notes/presentation/note_edit_screen.dart';
@@ -26,6 +29,7 @@ import '../../features/server/presentation/server_config_screen.dart';
 import '../../features/settings/presentation/devices_screen.dart';
 import '../../features/settings/presentation/log_viewer_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/tags/presentation/tags_controller.dart';
 import '../app_bootstrap.dart';
 import 'app_routes.dart';
 
@@ -223,7 +227,8 @@ GoRouter goRouter(Ref ref) {
           return MaterialPage(
             key: ValueKey('widget-note-new/${state.uri.query}'),
             child: NoteEditScreen(
-              startAsChecklist: state.uri.queryParameters['checklist'] == '1',
+              start: NoteStart.of(state.uri.queryParameters['start']),
+              tagId: state.uri.queryParameters['tag'],
             ),
           );
         },
@@ -233,12 +238,32 @@ GoRouter goRouter(Ref ref) {
         pageBuilder: (context, state) {
           final id = state.pathParameters['id'];
           return MaterialPage(
-            key: ValueKey('widget-note/$id'),
+            key: ValueKey('widget-note/$id/${state.uri.query}'),
             child: NoteLockGate(
               noteId: id!,
-              child: NoteEditScreen(noteId: id),
+              child: NoteEditScreen(
+                noteId: id,
+                addsChecklistItem: state.uri.queryParameters['add'] == 'item',
+              ),
             ),
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.widgetNotes,
+        redirect: (_, state) {
+          // The filter is dropped while unwatched, so it is held until the
+          // list has been built.
+          final hold = ref.listen(selectedTagFilterProvider, (_, _) {});
+          ref
+              .read(selectedTagFilterProvider.notifier)
+              .select(state.uri.queryParameters['tag']);
+          unawaited(
+            WidgetsBinding.instance.endOfFrame
+                .then((_) => WidgetsBinding.instance.endOfFrame)
+                .whenComplete(hold.close),
+          );
+          return showFolder(NoteFolder.notes);
         },
       ),
     ],

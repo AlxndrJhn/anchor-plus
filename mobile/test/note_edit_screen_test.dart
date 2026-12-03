@@ -132,6 +132,9 @@ void main() {
     bool reopens = false,
     // The tag the list is filtered by.
     String? tagFilter,
+    String? noteId,
+    bool addsChecklistItem = false,
+    String? tagId,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -206,9 +209,11 @@ void main() {
                     path: 'note',
                     builder: (_, _) => NoteEditScreen(
                       note: note,
-                      noteId: note?.id,
+                      noteId: noteId ?? note?.id,
                       startAsChecklist: startAsChecklist,
                       pasteClipboard: pasteClipboard,
+                      addsChecklistItem: addsChecklistItem,
+                      tagId: tagId,
                     ),
                   ),
                 ],
@@ -462,6 +467,25 @@ void main() {
 
     verifyNever(() => notesRepo.createNote(any()));
     verifyNever(() => notesRepo.updateNote(any()));
+  });
+
+  testWidgets('a new note from a tag widget starts with that tag', (
+    tester,
+  ) async {
+    const work = Tag(id: 'tag-work', name: 'Work');
+    when(
+      () => tagsRepo.watchTags(),
+    ).thenAnswer((_) => Stream.value(const [work]));
+    await pumpScreen(tester, tagId: work.id);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Work'), findsOneWidget);
+
+    await tester.enterText(titleField, 'Tagged');
+    await tester.pump(const Duration(seconds: 3));
+    final saved =
+        verify(() => notesRepo.createNote(captureAny())).captured.single
+            as Note;
+    expect(saved.tagIds, [work.id]);
   });
 
   testWidgets('typing a title autosaves a new note with that title', (
@@ -810,6 +834,83 @@ void main() {
     expect(saved.id, 'n1');
     expect(saved.title, isEmpty);
     expect(saved.content, isNot(contains('hi')));
+  });
+
+  testWidgets('a widget\'s new item waits however long the note takes to '
+      'load', (tester) async {
+    const note = Note(
+      id: 'n1',
+      title: 'Groceries',
+      content:
+          '{"ops":[{"insert":"Milk"},{"insert":"\\n","attributes":'
+          '{"list":"unchecked"}}]}',
+    );
+    final loaded = Completer<Note?>();
+    when(() => notesRepo.getNote('n1')).thenAnswer((_) => loaded.future);
+    await pumpScreen(tester, noteId: 'n1', addsChecklistItem: true);
+    for (var frame = 0; frame < 150; frame++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+
+    loaded.complete(note);
+    await tester.pump();
+    await tester.pump();
+
+    final document = editorController(tester).document;
+    expect(document.toPlainText(), 'Milk\n\n');
+    expect(parseDocumentLines(document).last.listType, 'unchecked');
+  });
+
+  testWidgets('a widget\'s new item left empty changes nothing', (
+    tester,
+  ) async {
+    const note = Note(
+      id: 'n1',
+      title: 'Groceries',
+      content:
+          '{"ops":[{"insert":"Milk"},{"insert":"\\n","attributes":'
+          '{"list":"unchecked"}}]}',
+    );
+    when(() => notesRepo.getNote('n1')).thenAnswer((_) async => note);
+    await pumpScreen(tester, noteId: 'n1', addsChecklistItem: true);
+    for (var frame = 0; frame < 4; frame++) {
+      await tester.pump();
+    }
+    expect(editorController(tester).document.toPlainText(), 'Milk\n\n');
+
+    await tester.pump(const Duration(seconds: 3));
+    await leaveNote(tester);
+
+    verifyNever(() => notesRepo.updateNote(any()));
+  });
+
+  testWidgets('a widget\'s new item keeps a tick that came in meanwhile', (
+    tester,
+  ) async {
+    String groceries(String milk) =>
+        '{"ops":[{"insert":"Milk"},{"insert":"\\n","attributes":'
+        '{"list":"$milk"}},{"insert":"Eggs"},{"insert":"\\n",'
+        '"attributes":{"list":"unchecked"}}]}';
+    var reads = 0;
+    when(() => notesRepo.getNote('n1')).thenAnswer(
+      (_) async => Note(
+        id: 'n1',
+        title: 'Groceries',
+        content: groceries(reads++ == 0 ? 'unchecked' : 'checked'),
+      ),
+    );
+    await pumpScreen(tester, noteId: 'n1', addsChecklistItem: true);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    final document = editorController(tester).document;
+    expect(document.toPlainText(), 'Milk\nEggs\n\n');
+    expect(parseDocumentLines(document).map((line) => line.listType), [
+      'checked',
+      'unchecked',
+      'unchecked',
+    ]);
   });
 
   testWidgets('editing an existing note autosaves an update', (tester) async {

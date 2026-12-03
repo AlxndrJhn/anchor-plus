@@ -38,11 +38,15 @@ import 'page_scan_screen.dart';
 
 typedef AddedFile = ({String path, String mime, String name});
 
+/// What the sheet does as soon as it opens.
+enum AddStart { camera, recording }
+
 /// What was picked, recorded or taken, once the sheet has closed; null when
 /// nothing was. Take several closes the sheet and calls [onTakeSeveral]
-/// (null leaves it out).
+/// (null leaves it out). [start] takes a photo or starts recording at once.
 Future<List<AddedFile>?> showAddSheet(
   BuildContext context, {
+  AddStart? start,
   VoidCallback? onTakeSeveral,
   VoidCallback? onLiveCamera,
   VoidCallback? onFlowchart,
@@ -52,6 +56,7 @@ Future<List<AddedFile>?> showAddSheet(
     context,
     semanticLabel: context.l10n.addToNote,
     builder: (_) => _AddSheet(
+      start: start,
       onTakeSeveral: onTakeSeveral,
       onLiveCamera: onLiveCamera,
       onFlowchart: onFlowchart,
@@ -106,11 +111,14 @@ Future<void> _keepMicOn(bool on) async {
 
 class _AddSheet extends StatefulWidget {
   const _AddSheet({
+    this.start,
     this.onTakeSeveral,
     this.onLiveCamera,
     this.onFlowchart,
     this.onScanDocument,
   });
+
+  final AddStart? start;
 
   final VoidCallback? onTakeSeveral;
 
@@ -145,6 +153,22 @@ class _AddSheetState extends State<_AddSheet> {
 
   /// Levels from 0 to 1, newest last.
   final List<double> _amplitudes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final start = widget.start;
+    if (start == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (start) {
+        case AddStart.camera:
+          unawaited(_takePhoto());
+        case AddStart.recording:
+          unawaited(_record());
+      }
+    });
+  }
 
   @override
   void dispose() {
