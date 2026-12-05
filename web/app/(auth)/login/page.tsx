@@ -327,7 +327,8 @@ export default function LoginPage() {
       )}
       {!isProviderOnly &&
         !needsCode &&
-        registrationMode.data?.mode !== "disabled" && (
+        registrationMode.data &&
+        registrationMode.data.mode !== "disabled" && (
           <p className="m-0 text-center text-muted-foreground text-ui">
             {t.rich("newToAnchor", {
               link: (chunks) => (

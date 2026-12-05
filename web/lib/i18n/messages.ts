@@ -1,8 +1,29 @@
 import { createTranslator, type useTranslations } from "next-intl";
-import en from "@/messages/en";
+import type en from "@/messages/en";
+import { coreMessages } from "./core-messages";
 import type { Locale } from "./locales";
 
 export type Messages = typeof en;
+
+/**
+ * What the app starts with: only the core namespaces (./core-messages),
+ * until all of English has loaded.
+ */
+export const startingMessages = coreMessages as unknown as Messages;
+
+let english: Promise<Messages> | null = null;
+
+/** All of English, fetched once (and asked for again after a failure). */
+export function loadEnglish(): Promise<Messages> {
+  english ??= import("@/messages/en").then(
+    (module) => module.default,
+    (error: unknown) => {
+      english = null;
+      throw error;
+    },
+  );
+  return english;
+}
 
 type Tree = { [key: string]: string | Tree };
 
@@ -20,10 +41,11 @@ function overEnglish(base: Tree, translated: Tree): Tree {
 }
 
 /**
- * A language's messages. English is in the app; the others load when
- * chosen (the service worker keeps them, so they work offline).
+ * A language's messages, all of them. They load when needed (the service
+ * worker keeps them, so they work offline).
  */
 export async function loadMessages(locale: Locale): Promise<Messages> {
+  const en = await loadEnglish();
   if (locale === "en") return en;
   const translated =
     locale === "de"
@@ -38,7 +60,7 @@ export async function loadMessages(locale: Locale): Promise<Messages> {
 /** The language on screen, for code outside React (toasts, menus built once). */
 const current: { locale: Locale; messages: Messages } = {
   locale: "en",
-  messages: en,
+  messages: startingMessages,
 };
 
 export function setCurrentMessages(locale: Locale, messages: Messages) {

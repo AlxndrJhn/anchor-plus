@@ -1,7 +1,7 @@
 "use client";
 
 import { HTTPError } from "ky";
-import { ArrowLeft, KeyRound } from "lucide-react";
+import { ArrowLeft, KeyRound, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -43,6 +43,7 @@ type Errors = {
 export default function RegisterPage() {
   const t = useTranslations("auth.register");
   const tAuth = useTranslations("auth");
+  const tSplash = useTranslations("layout.splash");
   useDocumentTitle(t("documentTitle"));
   const register = useRegister();
   const oidc = useOidcConfig();
@@ -100,6 +101,18 @@ export default function RegisterPage() {
         });
     }
   };
+
+  // Whether sign-ups are open, and how, decides what this page offers.
+  if (!oidc.isFetched || !registrationMode.isFetched)
+    return (
+      <p
+        role="status"
+        className="m-0 mt-3.5 flex items-center gap-2.5 text-lead text-muted-foreground [&_svg]:size-4.5"
+      >
+        <LoaderCircle aria-hidden className="animate-spin" />
+        {tSplash("connecting")}
+      </p>
+    );
 
   if (registrationMode.data?.mode === "disabled")
     return (

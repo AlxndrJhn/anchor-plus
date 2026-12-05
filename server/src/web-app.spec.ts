@@ -1,12 +1,20 @@
 import * as fs from 'fs';
+import * as http from 'http';
+import type { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
+import * as zlib from 'zlib';
 import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type SharePreviewer, resolveWebFile, serveWebApp } from './web-app';
+import {
+  type SharePreviewer,
+  pickEncoding,
+  resolveWebFile,
+  serveWebApp,
+} from './web-app';
 
 @Controller('api')
 class HealthController {
@@ -27,6 +35,17 @@ const BUILD: Record<string, string> = {
   's/none.html': 'shared page',
   'missing.html': 'missing page',
   '_next/static/chunks/app.js': 'code',
+  '_next/static/chunks/big.js': 'compressible code '.repeat(100),
+};
+
+/** The compressed copies web/scripts/precompress.mjs writes. */
+const COMPRESSED: Record<string, Buffer> = {
+  '_next/static/chunks/big.js.br': zlib.brotliCompressSync(
+    BUILD['_next/static/chunks/big.js'],
+  ),
+  '_next/static/chunks/big.js.gz': zlib.gzipSync(
+    BUILD['_next/static/chunks/big.js'],
+  ),
 };
 
 async function appWith(webDir: string | undefined, previewer?: SharePreviewer) {
@@ -63,6 +82,50 @@ describe('resolveWebFile', () => {
   });
 });
 
+describe('pickEncoding', () => {
+  const files = new Set([
+    '/a.js',
+    '/a.js.br',
+    '/a.js.gz',
+    '/b.js',
+    '/c.js',
+    '/c.js.gz',
+  ]);
+  const taking =
+    (...taken: string[]) =>
+    (encoding: string) =>
+      taken.includes(encoding);
+
+  it('prefers brotli, then gzip, then the file itself', () => {
+    expect(pickEncoding(files, '/a.js', taking('gzip', 'br'))).toEqual({
+      path: '/a.js.br',
+      encoding: 'br',
+      varies: true,
+    });
+    expect(pickEncoding(files, '/a.js', taking('gzip'))).toEqual({
+      path: '/a.js.gz',
+      encoding: 'gzip',
+      varies: true,
+    });
+    expect(pickEncoding(files, '/a.js', taking('identity'))).toEqual({
+      path: '/a.js',
+      encoding: null,
+      varies: true,
+    });
+  });
+
+  it('uses only the copies the build has', () => {
+    expect(pickEncoding(files, '/c.js', taking('br', 'gzip')).path).toBe(
+      '/c.js.gz',
+    );
+    expect(pickEncoding(files, '/b.js', taking('br'))).toEqual({
+      path: '/b.js',
+      encoding: null,
+      varies: false,
+    });
+  });
+});
+
 describe('serveWebApp', () => {
   let root: string;
   let app: NestExpressApplication;
@@ -73,6 +136,8 @@ describe('serveWebApp', () => {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), body);
     }
+    for (const [file, body] of Object.entries(COMPRESSED))
+      fs.writeFileSync(path.join(root, file), body);
     app = await appWith(root);
   });
 
@@ -110,6 +175,64 @@ describe('serveWebApp', () => {
     expect(res.headers['cache-control']).toBe(
       'public, max-age=31536000, immutable',
     );
+  });
+
+  it('sends the compressed copy a browser takes', async () => {
+    // Read as sent, not decompressed on the way as supertest does.
+    const server = app.getHttpServer();
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, r));
+    const { port } = server.address() as AddressInfo;
+    const raw = (encoding: string) =>
+      new Promise<{ headers: http.IncomingHttpHeaders; body: Buffer }>(
+        (resolve, reject) => {
+          http
+            .get(
+              `http://127.0.0.1:${port}/_next/static/chunks/big.js`,
+              { headers: { 'Accept-Encoding': encoding } },
+              (res) => {
+                const chunks: Buffer[] = [];
+                res.on('data', (chunk: Buffer) => chunks.push(chunk));
+                res.on('end', () =>
+                  resolve({
+                    headers: res.headers,
+                    body: Buffer.concat(chunks),
+                  }),
+                );
+              },
+            )
+            .on('error', reject);
+        },
+      );
+
+    const br = await raw('gzip, deflate, br');
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(br.headers['content-type']).toMatch(/javascript/);
+    expect(br.headers.vary).toMatch(/Accept-Encoding/);
+    expect(br.headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
+    expect(zlib.brotliDecompressSync(br.body).toString()).toBe(
+      BUILD['_next/static/chunks/big.js'],
+    );
+
+    const gz = await raw('gzip');
+    expect(gz.headers['content-encoding']).toBe('gzip');
+    expect(zlib.gunzipSync(gz.body).toString()).toBe(
+      BUILD['_next/static/chunks/big.js'],
+    );
+
+    const plain = await raw('identity');
+    expect(plain.headers).not.toHaveProperty('content-encoding');
+    expect(plain.headers.vary).toMatch(/Accept-Encoding/);
+    expect(plain.body.toString()).toBe(BUILD['_next/static/chunks/big.js']);
+  });
+
+  it('sends a file without compressed copies as it is', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/_next/static/chunks/app.js')
+      .set('Accept-Encoding', 'br')
+      .expect(200, 'code');
+    expect(res.headers).not.toHaveProperty('content-encoding');
   });
 
   it('shows the missing page for an unknown page', async () => {

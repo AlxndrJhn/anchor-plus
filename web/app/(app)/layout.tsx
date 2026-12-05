@@ -1,17 +1,21 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { AllMessages } from "@/components/layout/all-messages";
 import { AppShell } from "@/components/layout/app-shell";
 import { AuthGuard, SecondFactorGate, useAuthStore } from "@/features/auth";
 import { LocalNotesMove } from "@/features/import-export";
 import { useLockSession } from "@/features/notes/hooks/use-note-lock";
 import { OfflineSupport } from "@/lib/offline/offline-support";
+import "../note-styles.css";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <AuthGuard>
-      <SignedIn>{children}</SignedIn>
-    </AuthGuard>
+    <AllMessages>
+      <AuthGuard>
+        <SignedIn>{children}</SignedIn>
+      </AuthGuard>
+    </AllMessages>
   );
 }
 

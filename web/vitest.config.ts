@@ -10,5 +10,6 @@ export default defineConfig({
   test: {
     include: ["**/*.test.{ts,tsx}"],
     environment: "node",
+    setupFiles: ["./lib/i18n/test-setup.ts"],
   },
 });

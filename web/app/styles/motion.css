@@ -257,6 +257,11 @@
   }
 }
 
+/* The splash's "Connecting…", shown once starting takes 3 s. */
+[data-splash-slow] {
+  animation: fade-in var(--duration-fade) var(--ease-standard) 3s backwards;
+}
+
 /* biome-ignore-start lint/complexity/noImportantStyles: reduced motion beats every animation. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -271,6 +276,10 @@
   }
   [data-toast-bar] {
     animation-duration: var(--toast-time, 6s) !important;
+  }
+  /* A wait, not a motion: it still waits its 3 s. */
+  [data-splash-slow] {
+    animation-delay: 3s !important;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),
