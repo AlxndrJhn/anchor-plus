@@ -2,9 +2,9 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
+import dynamic from "next/dynamic";
 import { ThemeProvider } from "next-themes";
 import { type ReactNode, useEffect, useState } from "react";
-import { DemoPlayer } from "@/components/demo/demo-player";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppearance } from "@/lib/appearance";
 import { useThemeColor } from "@/lib/hooks/use-theme-color";
@@ -14,6 +14,12 @@ import { installLocalBackend } from "@/lib/local-backend/install";
 import { isDemo } from "@/lib/local-backend/mode";
 
 installLocalBackend();
+
+// Only the demo build plays demos: the others never fetch the player.
+const DemoPlayer = dynamic(
+  () => import("@/components/demo/demo-player").then((m) => m.DemoPlayer),
+  { ssr: false },
+);
 
 interface ProvidersProps {
   children: ReactNode;
