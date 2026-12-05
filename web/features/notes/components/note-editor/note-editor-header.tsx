@@ -73,7 +73,13 @@ import type {
 import { BackgroundPicker } from "../background-picker";
 import { ReminderPopoverContent } from "../reminder-picker";
 
-export type SaveState = "new" | "saving" | "saved" | "offline" | "failed";
+export type SaveState =
+  | "new"
+  | "saving"
+  | "saved"
+  | "unsaved"
+  | "offline"
+  | "failed";
 
 interface NoteEditorHeaderProps {
   saveState: SaveState;
@@ -597,6 +603,12 @@ function SaveStatus({
         <span data-s>
           <LoaderCircle aria-hidden className="animate-spin" />
           <span className={labelClass}>{t("saving")}</span>
+        </span>
+      )}
+      {state === "unsaved" && (
+        <span data-s className="font-medium text-late">
+          <CircleAlert aria-hidden />
+          <span className={labelClass}>{t("notSaved")}</span>
         </span>
       )}
       {state === "offline" && (

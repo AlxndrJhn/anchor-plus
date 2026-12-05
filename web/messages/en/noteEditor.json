@@ -63,6 +63,7 @@
       "offlineHint": "You’re offline. Your changes are kept on this device and saved when you’re back online.",
       "saved": "Saved",
       "saving": "Saving…",
+      "notSaved": "Not saved",
       "waiting": "Waiting to save",
       "failed": "Couldn’t save",
       "tryAgain": "Try again"
