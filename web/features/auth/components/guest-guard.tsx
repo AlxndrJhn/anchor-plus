@@ -2,8 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { useRegistrationMode } from "../hooks/use-auth";
-import { useOidcConfig } from "../hooks/use-oidc";
 import { useAuthStore } from "../store";
 import { getSafeRedirectUrl } from "../utils/redirect";
 import { SessionCheck } from "./session-check";
@@ -26,8 +24,6 @@ export function GuestGuard({ children }: GuestGuardProps) {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isInitialized = useAuthStore((state) => state.isInitialized);
-  const oidc = useOidcConfig();
-  const registrationMode = useRegistrationMode();
 
   useEffect(() => {
     if (isInitialized && isAuthenticated) {
@@ -36,8 +32,9 @@ export function GuestGuard({ children }: GuestGuardProps) {
   }, [isInitialized, isAuthenticated, router]);
 
   return (
-    <SessionCheck isWaiting={!oidc.isFetched || !registrationMode.isFetched}>
-      {isAuthenticated ? null : children}
-    </SessionCheck>
+    // Not held for the server's sign-in options: the sign-in form shows at
+    // once, and its other ways in join it when they arrive. The register
+    // page, which can't start without them, waits for them itself.
+    <SessionCheck>{isAuthenticated ? null : children}</SessionCheck>
   );
 }
