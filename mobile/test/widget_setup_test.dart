@@ -4,8 +4,8 @@ import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/core/widgets/pill.dart';
 import 'package:anchor/features/home_widget/data/widget_setup_channel.dart';
 import 'package:anchor/features/home_widget/presentation/widget_setup_sheet.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 String _snapshot({bool isSignedIn = true}) => jsonEncode({
   'version': 1,
