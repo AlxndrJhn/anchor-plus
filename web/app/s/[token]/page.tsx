@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SharedNotePage from "./shared-note-page";
+import "../../note-styles.css";
 
 // The token in the address is the key to the note: search engines leave the
 // page out, and links in the note don't pass the address on.

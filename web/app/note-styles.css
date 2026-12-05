@@ -1,0 +1,21 @@
+/*
+ * The styles of notes shown, edited and printed: note cards and bodies, the
+ * editor (and Quill's own), attachments, history and locks. Only what shows
+ * notes loads them (app/(app)/layout.tsx, app/s, the sign-in pages' collage),
+ * so a first visit to the sign-in page doesn't wait for them. The note
+ * colours (notes.css) stay in globals.css: illustrations use them too.
+ */
+@import "react-quill-new/dist/quill.snow.css";
+@import "./styles/note-body.css";
+@import "./styles/note-cards.css";
+@import "./styles/note-editor.css";
+@import "./styles/attachments.css";
+@import "./styles/editor-tools.css";
+@import "./styles/history.css";
+@import "./styles/note-locks.css";
+@import "./styles/editor.css";
+@import "./styles/note-fonts.css";
+@import "./styles/print.css";
+/* The theme, variants and functions (--spacing()) of globals.css, for these
+   files, without a second copy of its rules. */
+@reference "./globals.css";
