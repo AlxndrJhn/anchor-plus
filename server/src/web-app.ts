@@ -50,6 +50,34 @@ export type SharePreviewer = (
 /** File names carry a hash of their content, so they never change. */
 const IMMUTABLE_PREFIX = '/_next/static/';
 
+/**
+ * The compressed copies the build may hold next to a file (see
+ * web/scripts/precompress.mjs), best first.
+ */
+const ENCODINGS = [
+  { name: 'br', suffix: '.br' },
+  { name: 'gzip', suffix: '.gz' },
+] as const;
+
+/**
+ * The copy of a file to send: its best compressed one the browser takes, by
+ * our order rather than the browser's (Chrome lists gzip before br),
+ * otherwise the file itself.
+ */
+export function pickEncoding(
+  files: ReadonlySet<string>,
+  file: string,
+  takes: (encoding: string) => boolean,
+): { path: string; encoding: string | null; varies: boolean } {
+  const available = ENCODINGS.filter(({ suffix }) => files.has(file + suffix));
+  if (available.length === 0)
+    return { path: file, encoding: null, varies: false };
+  const match = available.find(({ name }) => takes(name));
+  return match
+    ? { path: file + match.suffix, encoding: match.name, varies: true }
+    : { path: file, encoding: null, varies: true };
+}
+
 function listFiles(root: string, dir = root): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
@@ -152,8 +180,23 @@ export function serveWebApp(
         ? 'public, max-age=31536000, immutable'
         : 'no-cache',
     );
-    return res.sendFile(file.slice(1), { root, dotfiles: 'allow' }, (err) => {
-      if (err && !res.headersSent) next(err);
-    });
+    const copy = pickEncoding(
+      files,
+      file,
+      (encoding) => req.acceptsEncodings(encoding) === encoding,
+    );
+    if (copy.varies) res.vary('Accept-Encoding');
+    if (copy.encoding) {
+      // Typed by the original's name, not the copy's (.br, .gz).
+      res.type(path.extname(file));
+      res.setHeader('Content-Encoding', copy.encoding);
+    }
+    return res.sendFile(
+      copy.path.slice(1),
+      { root, dotfiles: 'allow' },
+      (err) => {
+        if (err && !res.headersSent) next(err);
+      },
+    );
   });
 }
