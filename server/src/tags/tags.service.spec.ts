@@ -226,6 +226,28 @@ describe('TagsService', () => {
       );
     });
 
+    it('creates a tag under the id the client chose, once', async () => {
+      const first = await service.create(USER, {
+        id: '6f1c2a52-3b6e-4f43-9b7d-2b8f1d1e9a10',
+        name: 'Offline',
+      });
+      expect(first.id).toBe('6f1c2a52-3b6e-4f43-9b7d-2b8f1d1e9a10');
+      // Sent again because the first answer never arrived.
+      const again = await service.create(USER, {
+        id: '6f1c2a52-3b6e-4f43-9b7d-2b8f1d1e9a10',
+        name: 'Offline',
+      });
+      expect(again.id).toBe(first.id);
+      expect(tagCreate).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses an id another user's tag has", async () => {
+      makeTag({ id: 'taken', userId: OTHER, name: 'Theirs' });
+      await expect(
+        service.create(USER, { id: 'taken', name: 'Mine' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
     it('allows reusing the name of a deleted tag', async () => {
       makeTag({ id: 'tag-1', name: 'Work', isDeleted: true });
       const created = await service.create(USER, { name: 'Work' });

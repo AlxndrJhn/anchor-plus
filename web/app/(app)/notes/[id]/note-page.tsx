@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HTTPError } from "ky";
 import {
   useParams,
@@ -37,7 +37,8 @@ import {
   useNoteActions,
   useNoteEditor,
 } from "@/features/notes";
-import { bulkPinNotes, copyNote } from "@/features/notes/api";
+import { queueNewTag, queueNoteAction } from "@/features/notes/action-queue";
+import { copyNote } from "@/features/notes/api";
 import {
   forgetOpenedByKey,
   noteLeft,
@@ -68,7 +69,7 @@ import { parseStoredContent } from "@/features/notes/quill";
 import { checkboxesAction } from "@/features/notes/quill-checklist";
 import { hasTitle } from "@/features/notes/title";
 import type { NoteAttachment } from "@/features/notes/types";
-import { createTag, nextTagColor, type Tag, useTags } from "@/features/tags";
+import { nextTagColor, type Tag, useTags } from "@/features/tags";
 import { useDelayedFlag } from "@/lib/hooks/use-delayed-flag";
 import { useDocumentTitle } from "@/lib/hooks/use-document-title";
 import { hasOverlay, isTypingTarget } from "@/lib/hooks/use-shortcuts";
@@ -157,6 +158,7 @@ function NoteEditor({
   const actions = useNoteActions({
     noteId,
     note,
+    isArchived: editor.isArchived,
     isOwner,
     save,
     refetchNote: editor.refetchNote,
@@ -201,18 +203,12 @@ function NoteEditor({
     enabled: !isNew && isOwner && shareCount > 0,
   });
 
-  const createTagMutation = useMutation({
-    mutationFn: (name: string) =>
-      createTag({ name, color: nextTagColor(allTags.length) }),
-    onSuccess: (tag) => {
-      queryClient.setQueryData<Tag[]>(["tags"], (list = []) => [
-        ...list.filter((t) => t.id !== tag.id),
-        tag,
-      ]);
-      queryClient.invalidateQueries({ queryKey: ["tags"] });
-    },
-    onError: () => toast.error(t("couldNotCreateTag")),
-  });
+  // Usable at once, offline too; the server gets it when it can.
+  const createNewTag = (name: string) => {
+    const made = queueNewTag(name, nextTagColor(allTags.length));
+    made.outcome.catch(() => toast.error(t("couldNotCreateTag")));
+    return Promise.resolve<Tag>(made.tag);
+  };
 
   const showHistory = (open: boolean) => {
     if (open === editor.historyOpen) return;
@@ -253,7 +249,9 @@ function NoteEditor({
   const refreshNotes = useRefreshNotes();
   const togglePinLocked = async (pin = !note?.isPinned, undoable = true) => {
     try {
-      await bulkPinNotes([noteId], pin);
+      // Kept on the device and sent when it can: see action-queue.ts.
+      await queueNoteAction({ kind: "pin", noteIds: [noteId], isPinned: pin })
+        .outcome;
     } catch {
       toast.error(pin ? t("couldNotPin") : t("couldNotUnpin"));
       return;
@@ -723,9 +721,7 @@ function NoteEditor({
             onContentChange={editor.setContent}
             collab={editor.collab}
             onTagsChange={editor.setSelectedTagIds}
-            onCreateTag={(name) =>
-              createTagMutation.mutateAsync(name).catch(() => undefined)
-            }
+            onCreateTag={createNewTag}
             onReminder={editor.changeReminder}
             onReadOnlyAttempt={() => setNudge((n) => n + 1)}
             pictureActionsRef={pictureActions}

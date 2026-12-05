@@ -5,6 +5,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { useSyncStatus } from "@/features/sync/status";
 import { translate } from "@/lib/i18n";
 import { newId } from "@/lib/id";
+import { drainActions, hasPendingActions, pendingTagIds } from "./action-queue";
 import { createNote, isRetryableError, saveNote } from "./api";
 import { type OutboxEntry, readOutbox, writeOutboxEntry } from "./outbox";
 import {
@@ -21,6 +22,7 @@ import {
   toReminderInput,
 } from "./save-queue";
 import type { Note, UpdateNoteDto } from "./types";
+import { hasPendingUploads } from "./upload-queue";
 
 interface EditorLink {
   buildUpdate: (draft: NoteDraft, baseVersion?: number) => UpdateNoteDto;
@@ -245,13 +247,19 @@ export function noteSaveQueue(noteId: string) {
     const live = { current: unlinkedEditor(noteId) };
     const queue = createNoteSaveQueue({
       // Offline nothing is sent; it all goes once the server is back.
-      save: (draft, baseVersion) => {
-        if (!useSyncStatus.getState().online)
-          return Promise.resolve<SaveOutcome>({
-            status: "failed",
-            httpStatus: null,
-            retryable: true,
-          });
+      save: async (draft, baseVersion) => {
+        const waitLater: SaveOutcome = {
+          status: "failed",
+          httpStatus: null,
+          retryable: true,
+        };
+        if (!useSyncStatus.getState().online) return waitLater;
+        // A tag made offline goes up first, or the server would drop it.
+        if (draft.tagIds.some((id) => pendingTagIds().has(id))) {
+          await drainActions();
+          if (draft.tagIds.some((id) => pendingTagIds().has(id)))
+            return waitLater;
+        }
         return readOutbox()[noteId]?.create
           ? createThenSave(noteId, draft)
           : saveNote(noteId, live.current.buildUpdate(draft, baseVersion));
@@ -281,6 +289,13 @@ export function noteSaveQueue(noteId: string) {
     saveQueues.set(noteId, entry);
   }
   return entry;
+}
+
+/** Whether note [noteId] has text or other fields not on the server yet. */
+export function hasUnsavedEdits(noteId: string): boolean {
+  return (
+    !!saveQueues.get(noteId)?.queue.newestDraft() || !!readOutbox()[noteId]
+  );
 }
 
 export function savesSettled(noteId: string): Promise<void> {
@@ -375,13 +390,18 @@ export function retryAllSaves() {
   }
 }
 
-/** Whether every edit, made here or kept from before a reload, is saved. */
+/**
+ * Whether every edit, made here or kept from before a reload, is saved: text,
+ * note actions (action-queue.ts) and attachments (upload-queue.ts).
+ */
 export async function allSaved(): Promise<boolean> {
   const entries = Array.from(saveQueues.values());
   await Promise.all(entries.map(({ queue }) => queue.settled()));
   return (
     entries.every(({ queue }) => !queue.newestDraft()) &&
-    Object.keys(readOutbox()).length === 0
+    Object.keys(readOutbox()).length === 0 &&
+    !hasPendingActions() &&
+    !hasPendingUploads()
   );
 }
 

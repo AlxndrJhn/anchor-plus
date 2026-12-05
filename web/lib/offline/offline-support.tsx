@@ -4,11 +4,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { useAuthStore } from "@/features/auth/store";
+import { drainActions, restoreActions } from "@/features/notes/action-queue";
 import {
   allSaved,
   restoreOutbox,
   retryAllSaves,
 } from "@/features/notes/save-queues";
+import { restoreUploads, retryAllUploads } from "@/features/notes/upload-queue";
 import { useSyncStatus } from "@/features/sync/status";
 import { translate } from "@/lib/i18n";
 import { isServerless } from "@/lib/local-backend/mode";
@@ -27,8 +29,14 @@ export function OfflineSupport() {
   const userId = useAuthStore((s) => s.user?.id);
 
   useEffect(() => {
-    // Without a server the notes are already on the device.
-    if (!userId || isServerless) return;
+    if (!userId) return;
+    // Without a server the notes are already on the device; only actions
+    // and files waiting from before need sending.
+    if (isServerless) {
+      restoreActions(queryClient);
+      void restoreUploads(queryClient);
+      return;
+    }
     let stop: (() => void) | undefined;
     let cancelled = false;
     void persistQueries(queryClient, userId).then((cleanup) => {
@@ -38,6 +46,8 @@ export function OfflineSupport() {
       }
       stop = cleanup;
       restoreOutbox(queryClient, userId);
+      restoreActions(queryClient);
+      void restoreUploads(queryClient);
     });
     return () => {
       cancelled = true;
@@ -54,7 +64,12 @@ export function OfflineSupport() {
       if (!state.online) return;
       // Back: send what waited, then say so once it is all on the server.
       retryAllSaves();
-      void queryClient.invalidateQueries({ queryKey: ["notes"] });
+      retryAllUploads();
+      // Lists come back once the actions made offline are in, so the
+      // server's answer already has them.
+      void drainActions().finally(() =>
+        queryClient.invalidateQueries({ queryKey: ["notes"] }),
+      );
       const since = Date.now();
       const check = async () => {
         if (!useSyncStatus.getState().online) return;

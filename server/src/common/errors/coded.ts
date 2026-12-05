@@ -115,6 +115,7 @@ export const ErrorCode = {
 
   // Tags
   TAG_CHANGED: 'TAG_CHANGED',
+  TAG_ID_EXISTS: 'TAG_ID_EXISTS',
   TAG_NAME_EXISTS: 'TAG_NAME_EXISTS',
   TAG_NOT_FOUND: 'TAG_NOT_FOUND',
 
