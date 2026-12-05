@@ -63,6 +63,7 @@
       "offlineHint": "Brak połączenia. Zmiany są zapisane na tym urządzeniu i zostaną zapisane po powrocie online.",
       "saved": "Zapisano",
       "saving": "Zapisywanie…",
+      "notSaved": "Nie zapisano",
       "waiting": "Czeka na zapis",
       "failed": "Nie udało się zapisać",
       "tryAgain": "Spróbuj ponownie"

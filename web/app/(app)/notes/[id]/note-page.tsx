@@ -515,15 +515,18 @@ function NoteEditor({
   const saveState: SaveState =
     saveFailure && !saveFailure.retryable && !saveRefused
       ? "failed"
-      : editor.isSaveStuck
-        ? "offline"
-        : isNew && !editor.isCreating
-          ? "new"
-          : editor.isSavingDraft ||
-              editor.isCreating ||
-              editor.hasUnsavedChanges
-            ? "saving"
-            : "saved";
+      : editor.isCollabRejected
+        ? "unsaved"
+        : editor.isSaveStuck
+          ? "offline"
+          : isNew && !editor.isCreating
+            ? "new"
+            : editor.isSavingDraft ||
+                editor.isCreating ||
+                editor.hasUnsavedChanges ||
+                editor.isCollabPending
+              ? "saving"
+              : "saved";
 
   const readOnlyBar = editor.isOfflineCopy ? (
     <ReadOnlyBar kind="offline" nudge={nudge} />
