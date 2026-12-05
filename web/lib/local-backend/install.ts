@@ -2,20 +2,15 @@
 // builds served without a server (see ./mode).
 
 import { setAccessToken, setRefreshToken } from "@/features/auth/store";
-import { welcome } from "@/lib/demo/demos";
-import { buildData } from "@/lib/demo/seed";
-import { browserStorage, memoryStorage } from "./db";
-import { basePath, isDemo, isServerless } from "./mode";
-import { LocalServer } from "./server";
+import { basePath, isServerless } from "./mode";
+import type { LocalServer } from "./server";
 
-let server: LocalServer | null = null;
-
-/** The backend in the browser; only in the serverless builds. */
-export function localServer(): LocalServer {
-  server ??= new LocalServer(
-    isDemo ? memoryStorage(() => buildData(welcome)) : browserStorage(),
-  );
-  return server;
+/**
+ * The backend in the browser; only in the serverless builds. Loaded when
+ * first asked for, so the server build's pages never fetch its code.
+ */
+export async function localServer(): Promise<LocalServer> {
+  return (await import("./backend")).localServer();
 }
 
 function isApiRequest(url: URL) {
@@ -56,7 +51,8 @@ export function installLocalBackend() {
     // Nothing else changes the notes, so there is nothing to push.
     if (url.pathname.endsWith("/api/sync/events"))
       return Promise.resolve(new Response(null, { status: 404 }));
-    return localServer().handle(new Request(input, init));
+    const request = new Request(input, init);
+    return localServer().then((server) => server.handle(request));
   };
   // Signed in from the start: this browser holds one person's notes.
   setAccessToken("local");
