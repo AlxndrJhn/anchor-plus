@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AllMessages } from "@/components/layout/all-messages";
 import SharedNotePage from "./shared-note-page";
 import "../../note-styles.css";
 
@@ -17,5 +18,9 @@ export function generateStaticParams() {
 }
 
 export default function Page() {
-  return <SharedNotePage />;
+  return (
+    <AllMessages>
+      <SharedNotePage />
+    </AllMessages>
+  );
 }
