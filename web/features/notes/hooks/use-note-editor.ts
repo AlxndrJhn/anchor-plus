@@ -243,6 +243,9 @@ export function useNoteEditor({
   // session; whatever else changes here still goes the usual way.
   const [collab, setCollab] = useState<CollabSession | null>(null);
   const [isCollabLive, setIsCollabLive] = useState(false);
+  // Typed text the server doesn't have yet, or turned down.
+  const [isCollabPending, setIsCollabPending] = useState(false);
+  const [isCollabRejected, setIsCollabRejected] = useState(false);
   const collabLive = useRef(false);
   const collabMeta = useRef<{ title?: string; background?: string | null }>({});
   const lastSavedRef = useRef(lastSaved);
@@ -270,6 +273,8 @@ export function useNoteEditor({
         collabLive.current = isLive;
         setIsCollabLive(isLive);
       },
+      onPending: setIsCollabPending,
+      onRejected: setIsCollabRejected,
       onMeta: (meta, joined) => {
         collabMeta.current = { ...collabMeta.current, ...meta };
         // Joining, what was changed here since the last save stays, and the
@@ -310,6 +315,8 @@ export function useNoteEditor({
       collabLive.current = false;
       collabMeta.current = {};
       setIsCollabLive(false);
+      setIsCollabPending(false);
+      setIsCollabRejected(false);
       setCollab(null);
     };
   }, [canCollab, noteId, queue]);
@@ -956,6 +963,8 @@ export function useNoteEditor({
     hasUnsavedChanges,
     isSavingDraft,
     isSaveStuck,
+    isCollabPending,
+    isCollabRejected,
     saveFailure,
     isCreating: createMutation.isPending,
     save,

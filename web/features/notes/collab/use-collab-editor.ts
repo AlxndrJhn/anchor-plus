@@ -196,9 +196,17 @@ export function useCollabEditor(
       const layer = new CursorLayer(quill);
       const stopPeers = session.listenToPeers((peers) => layer.setPeers(peers));
       let isApplying = false;
+      // Straight from Quill, not through React: what's typed reaches the
+      // session whatever the components make of it.
       const onText = (change: { ops: Op[] }) => {
         if (!isApplying) session.localChange(new Delta(change.ops));
-        layer.draw();
+        try {
+          layer.draw();
+        } catch (error) {
+          setTimeout(() => {
+            throw error;
+          });
+        }
       };
       const onSelection = (range: { index: number; length: number } | null) =>
         session.setCursor(

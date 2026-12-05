@@ -260,6 +260,17 @@ export const RichTextEditor = forwardRef<
       useState<HTMLDivElement | null>(null);
     const [isFocused, setIsFocused] = useState(false);
     const [toolbarUpdateKey, setToolbarUpdateKey] = useState(0);
+    // The toolbar shows the formats at the caret: once a frame is enough, and
+    // a burst of keystrokes doesn't render it once per key.
+    const toolbarFrame = useRef(0);
+    const bumpToolbar = useCallback(() => {
+      if (toolbarFrame.current) return;
+      toolbarFrame.current = requestAnimationFrame(() => {
+        toolbarFrame.current = 0;
+        setToolbarUpdateKey((k) => k + 1);
+      });
+    }, []);
+    useEffect(() => () => cancelAnimationFrame(toolbarFrame.current), []);
     const [linkDialogState, setLinkDialogState] = useState<{
       open: boolean;
       version: number;
@@ -366,11 +377,13 @@ export const RichTextEditor = forwardRef<
       const content = parseStoredContent(value);
       return isLongNote(content) ? content : null;
     });
-    // Quill gets its own contents back, or some stored notes reload on every render.
-    const [editorValue, setEditorValue] = useState<QuillDelta>(() =>
+    // What Quill opens with. It's uncontrolled after that: handing it its own
+    // contents back on every keystroke let a render that ran behind put older
+    // text back, and set off one render per keystroke inside Quill's events.
+    const [initialContents, setInitialContents] = useState<QuillDelta>(() =>
       parseStoredContent(longContent ? "" : value),
     );
-    const previousContents = useRef(editorValue);
+    const previousContents = useRef(initialContents);
     const checklistEdits = useChecklistEdits({
       getQuill,
       readOnly,
@@ -380,27 +393,24 @@ export const RichTextEditor = forwardRef<
     });
     const onRemoteContentRef = useRef(onRemoteContent);
     onRemoteContentRef.current = onRemoteContent;
-    const [appliedValue, setAppliedValue] = useState(value);
-    const [incomingValue, setIncomingValue] = useState<string | null>(null);
-    if (value !== appliedValue) {
-      setAppliedValue(value);
-      setIncomingValue(value);
-    }
+    // The text last handed up or put in: [value] coming back as that is the
+    // editor's own, and only text from elsewhere goes in.
+    const knownValue = useRef(value);
     // Text from elsewhere goes in as a diff, so the caret and undo history stay.
     useLayoutEffect(() => {
-      if (incomingValue === null) return;
-      setIncomingValue(null);
+      if (value === knownValue.current) return;
+      knownValue.current = value;
       // The session decides the text now; it knows what's merged.
       if (collab?.isTracking) return;
-      const next = parseStoredContent(incomingValue);
+      const next = parseStoredContent(value);
       const quill = getQuill();
       if (!quill || quill.getLength() <= 1) {
         const isLong = isLongNote(next);
         setLongContent(isLong ? next : null);
         if (isLong) {
-          if (!quill) setEditorValue(parseStoredContent(""));
+          if (!quill) setInitialContents(parseStoredContent(""));
         } else if (quill) quill.setContents(next, "api");
-        else setEditorValue(next);
+        else setInitialContents(next);
         return;
       }
       const change = new Delta(quill.getContents().ops as never).diff(
@@ -408,12 +418,12 @@ export const RichTextEditor = forwardRef<
       );
       if (change.ops.length)
         quill.updateContents(change as unknown as QuillDelta, "api");
-    }, [incomingValue, getQuill, collab]);
+    }, [value, getQuill, collab]);
     const remoteChanged = useCallback(() => {
       const quill = getQuill();
       if (!quill) return;
       const current = stringifyDelta(quill.getContents());
-      setAppliedValue(current);
+      knownValue.current = current;
       onRemoteContentRef.current?.(current);
     }, [getQuill]);
     useCollabEditor(collab, getQuill, !longContent, remoteChanged);
@@ -454,34 +464,46 @@ export const RichTextEditor = forwardRef<
         source: "user" | "api" | "silent" | string,
         editor: QuillInstance,
       ) => {
-        checkedFolds.refresh();
         const currentDelta = editor.getContents() as QuillDelta;
         const before = previousContents.current;
         previousContents.current = currentDelta;
-        setEditorValue(currentDelta);
-        checklistEdits.follow(changeDelta as QuillDelta);
+        const isUserEdit = source === "user" && !readOnly;
+        // This runs inside Quill's own event: a throw here would also keep
+        // the change from the listeners after it, the collab session's
+        // among them. Errors are reported, and Quill carries on.
+        try {
+          // The text goes up first: nothing below may keep it from the host.
+          if (isUserEdit) {
+            const currentStr = stringifyDelta(currentDelta);
+            knownValue.current = currentStr;
+            onChange(currentStr);
+          }
+          checkedFolds.refresh();
+          checklistEdits.follow(changeDelta as QuillDelta);
 
-        // Ignore non-user changes (hydration, API updates)
-        if (source !== "user" || readOnly) return;
+          // Ignore non-user changes (hydration, API updates)
+          if (!isUserEdit) return;
 
-        const currentStr = stringifyDelta(currentDelta);
-        setAppliedValue(currentStr);
-        const quill = getQuill();
-        // Quill sets ignoreChange while it applies Undo or Redo.
-        if (quill?.history.ignoreChange) checklistSort.cancel();
-        else if (
-          quill &&
-          !checklistSort.isSorting() &&
-          !checklistEdits.isApplying()
-        ) {
-          checklistSort.noteChange(changeDelta as QuillDelta, before);
-          queueMicrotask(() => {
-            startTypedBlock(quill, changeDelta as QuillDelta);
-            linkTypedAddress(quill, changeDelta as QuillDelta);
+          const quill = getQuill();
+          // Quill sets ignoreChange while it applies Undo or Redo.
+          if (quill?.history.ignoreChange) checklistSort.cancel();
+          else if (
+            quill &&
+            !checklistSort.isSorting() &&
+            !checklistEdits.isApplying()
+          ) {
+            checklistSort.noteChange(changeDelta as QuillDelta, before);
+            queueMicrotask(() => {
+              startTypedBlock(quill, changeDelta as QuillDelta);
+              linkTypedAddress(quill, changeDelta as QuillDelta);
+            });
+          }
+          bumpToolbar();
+        } catch (error) {
+          setTimeout(() => {
+            throw error;
           });
         }
-        onChange(currentStr);
-        setToolbarUpdateKey((k) => k + 1);
       },
       [
         checkedFolds.refresh,
@@ -490,6 +512,7 @@ export const RichTextEditor = forwardRef<
         getQuill,
         onChange,
         readOnly,
+        bumpToolbar,
       ],
     );
     // A format set at a bare caret changes neither the text nor the selection.
@@ -526,11 +549,9 @@ export const RichTextEditor = forwardRef<
       (range: { index: number; length: number } | null, source?: string) => {
         if (range && !range.length && source !== "silent")
           revealSelection(range.index);
-        if (isFocused) {
-          setToolbarUpdateKey((k) => k + 1);
-        }
+        if (isFocused) bumpToolbar();
       },
-      [isFocused, revealSelection],
+      [isFocused, revealSelection, bumpToolbar],
     );
 
     // A selection must not grow out of a pending format's placeholder.
@@ -1103,7 +1124,7 @@ export const RichTextEditor = forwardRef<
           <ReactQuill
             ref={quillRef}
             theme="snow"
-            value={editorValue}
+            defaultValue={initialContents}
             onChange={handleChange}
             onChangeSelection={handleSelectionChange}
             onFocus={handleFocus}

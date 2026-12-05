@@ -11,6 +11,9 @@ class FakeServer {
   epoch = "e1";
   history: { rev: number; ops: Op[]; sid: string; id: number }[] = [];
   sockets: FakeSocket[] = [];
+  /** How many changes to turn down before taking them again. */
+  rejectOps = 0;
+  opsReceived = 0;
 
   receive(socket: FakeSocket, message: Record<string, any>) {
     if (message.t === "join") {
@@ -31,6 +34,7 @@ class FakeServer {
         ...(catchup ? { catchup } : { doc: this.doc.ops }),
       });
     } else if (message.t === "op") {
+      this.opsReceived += 1;
       const earlier = this.history.find(
         (entry) => entry.sid === socket.sid && entry.id === message.id,
       );
@@ -41,6 +45,17 @@ class FakeServer {
       let change = new Delta(message.ops);
       for (const entry of this.history.filter((e) => e.rev > message.rev)) {
         change = new Delta(entry.ops).transform(change, true);
+      }
+      // As the real server: a change can't reach past the end of the text.
+      const reads = change.ops.reduce(
+        (n, op) =>
+          n + ((op.retain as number | undefined) ?? 0) + (op.delete ?? 0),
+        0,
+      );
+      if (reads > this.doc.length() || this.rejectOps > 0) {
+        this.rejectOps = Math.max(this.rejectOps - 1, 0);
+        socket.close(4422);
+        return;
       }
       this.doc = this.doc.compose(change);
       this.rev += 1;
@@ -128,6 +143,10 @@ class FakeEditor implements CollabEditor {
     this.doc = this.doc.compose(change);
     this.session().localChange(change);
   }
+  /** A change Quill made whose text-change never reached the session. */
+  typeUnheard(change: Delta) {
+    this.doc = this.doc.compose(change);
+  }
 }
 
 const textOf = (doc: Delta) =>
@@ -141,11 +160,13 @@ describe("CollabSession", () => {
   const open = async (doc = new Delta().insert("hello\n")) => {
     const onLive = vi.fn();
     const onPending = vi.fn();
+    const onRejected = vi.fn();
     const session = new CollabSession({
       target: { link: "tok" },
       getUnsavedBase: () => null,
       onLive,
       onPending,
+      onRejected,
       webSocket: FakeSocket as unknown as typeof WebSocket,
       url: "ws://test/api/collab",
       random: () => 0.5,
@@ -153,7 +174,7 @@ describe("CollabSession", () => {
     const editor = new FakeEditor(doc, () => session);
     session.attachEditor(editor);
     await vi.advanceTimersByTimeAsync(1);
-    return { session, editor, onLive, onPending };
+    return { session, editor, onLive, onPending, onRejected };
   };
 
   beforeEach(() => {
@@ -417,6 +438,89 @@ describe("CollabSession", () => {
     expect(onGone).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(70_000);
     expect(server.sockets).toHaveLength(1);
+  });
+
+  describe("a burst of typing the session didn't hear all of", () => {
+    // Typed with no pause between keys, React once threw inside Quill's
+    // change event: that keystroke never reached the session, the next change
+    // reached past the server's end, and everything after it was lost.
+    it("sends what's on screen, not the changes it heard", async () => {
+      const { editor, onRejected } = await open(new Delta().insert("\n"));
+      server.doc = new Delta().insert("\n");
+      FakeSocket.holdDelivery = true;
+      const socket = server.sockets[0];
+      editor.type(new Delta().insert("a"));
+      editor.typeUnheard(new Delta().retain(1).insert("b"));
+      for (const [i, key] of [..."cdefgh"].entries()) {
+        editor.type(new Delta().retain(i + 2).insert(key));
+      }
+      FakeSocket.holdDelivery = false;
+      socket.pumpOut();
+      socket.pumpIn();
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(textOf(server.doc)).toBe("abcdefgh\n");
+      expect(socket.readyState).toBe(1);
+      expect(onRejected).not.toHaveBeenCalled();
+    });
+
+    it("keeps up with 200 keys, a few of them unheard", async () => {
+      const { editor } = await open(new Delta().insert("\n"));
+      server.doc = new Delta().insert("\n");
+      const socket = server.sockets[0];
+      FakeSocket.holdDelivery = true;
+      let typed = "";
+      for (let i = 0; i < 200; i++) {
+        const key = String.fromCharCode(97 + (i % 26));
+        const change = new Delta().retain(typed.length).insert(key);
+        if (i % 53 === 52) editor.typeUnheard(change);
+        else editor.type(change);
+        typed += key;
+        // Answers arrive now and then, as over a real connection.
+        if (i % 7 === 0) {
+          socket.pumpOut();
+          socket.pumpIn();
+        }
+      }
+      FakeSocket.holdDelivery = false;
+      socket.pumpOut();
+      socket.pumpIn();
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(textOf(server.doc)).toBe(`${typed}\n`);
+      expect(server.sockets).toHaveLength(1);
+    });
+  });
+
+  it("catches up from the editor when the server turns a change down", async () => {
+    const { editor, onRejected, onPending } = await open();
+    server.rejectOps = 1;
+    editor.type(new Delta().insert("a"));
+    expect(onRejected).toHaveBeenLastCalledWith(true);
+    // Typed while it's away: still kept.
+    editor.type(new Delta().retain(1).insert("b"));
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(textOf(server.doc)).toBe("abhello\n");
+    expect(textOf(editor.doc)).toBe("abhello\n");
+    expect(onRejected).toHaveBeenLastCalledWith(false);
+    expect(onPending).toHaveBeenLastCalledWith(false);
+    // The turned-down change isn't sent again and again.
+    const sent = server.opsReceived;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.opsReceived).toBe(sent);
+  });
+
+  it("hands saving back when the server keeps turning changes down", async () => {
+    const { session, editor, onLive } = await open();
+    server.rejectOps = 100;
+    editor.type(new Delta().insert("a"));
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(server.opsReceived).toBeLessThanOrEqual(4);
+    expect(onLive).toHaveBeenLastCalledWith(false);
+    expect(session.isTracking).toBe(false);
+    await session.close();
   });
 
   it("moves others' carets over text that changes", async () => {
