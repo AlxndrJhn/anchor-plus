@@ -1,6 +1,6 @@
 import { HTTPError } from "ky";
 import { translate } from "@/lib/i18n";
-import en from "@/messages/en";
+import { coreMessages } from "@/lib/i18n/core-messages";
 
 /** What the server adds to an error: see server/src/common/errors/coded.ts. */
 type ErrorBody = {
@@ -8,7 +8,7 @@ type ErrorBody = {
   params?: Record<string, string | number>;
 };
 
-export type ErrorCode = keyof typeof en.errors & string;
+export type ErrorCode = keyof typeof coreMessages.errors & string;
 
 /** Plain over the errors namespace: its keys come from the server at run time. */
 const errorsT = () =>
@@ -34,7 +34,7 @@ export const errorParamsOf = (
 ): Record<string, string | number> => bodyOf(error).params ?? {};
 
 const isKnown = (code: string | undefined): code is ErrorCode =>
-  !!code && Object.hasOwn(en.errors, code);
+  !!code && Object.hasOwn(coreMessages.errors, code);
 
 /**
  * The error in the language on screen, or undefined for a code this app

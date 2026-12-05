@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { AllMessages } from "@/components/layout/all-messages";
 import { AppShell } from "@/components/layout/app-shell";
 import { AuthGuard, SecondFactorGate, useAuthStore } from "@/features/auth";
 import { LocalNotesMove } from "@/features/import-export";
@@ -10,9 +11,11 @@ import "../note-styles.css";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <AuthGuard>
-      <SignedIn>{children}</SignedIn>
-    </AuthGuard>
+    <AllMessages>
+      <AuthGuard>
+        <SignedIn>{children}</SignedIn>
+      </AuthGuard>
+    </AllMessages>
   );
 }
 
