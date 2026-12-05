@@ -7,13 +7,8 @@ import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { canGoBackInApp } from "@/lib/app-history";
 import { announceNotesWillChange, burnNoteCardWhenShown } from "@/lib/destroy";
-import {
-  archiveNote,
-  deleteNote,
-  permanentDeleteNote,
-  restoreNote,
-  unarchiveNote,
-} from "../api";
+import { queueNoteAction, showNoteAction } from "../action-queue";
+import { deleteNote, permanentDeleteNote } from "../api";
 import { followCard } from "../card-focus";
 import { closeLiveImages } from "../live-hub";
 import { type NoteCaret, returnCaretTo } from "../note-caret";
@@ -23,6 +18,7 @@ import { useRefreshNotes } from "./use-refresh-notes";
 export function useNoteActions({
   noteId,
   note,
+  isArchived,
   isOwner,
   save,
   refetchNote,
@@ -31,6 +27,8 @@ export function useNoteActions({
 }: {
   noteId: string;
   note: Note | null;
+  /** Whether the note is archived now, as the editor shows it. */
+  isArchived: boolean;
   isOwner: boolean;
   save: () => void;
   refetchNote: () => Promise<unknown>;
@@ -47,10 +45,11 @@ export function useNoteActions({
 
   const goBack = () => {
     if (!canGoBackInApp()) {
+      // Archived or not as it is now: `note` can be from before an unarchive.
       router.push(
         note?.state === "trashed"
           ? "/trash"
-          : note?.isArchived
+          : isArchived
             ? "/archive"
             : "/notes",
       );
@@ -61,14 +60,20 @@ export function useNoteActions({
     goBack();
   };
 
+  // Kept on the device and sent when it can: see action-queue.ts.
+  const queue = queueNoteAction;
+
+  const setArchived = (archived: boolean) =>
+    queue({ kind: "archive", noteIds: [noteId], isArchived: archived }).outcome;
+
   const archiveMutation = useMutation({
-    mutationFn: () => archiveNote(noteId),
+    mutationFn: () => setArchived(true),
     onSuccess: () => {
       refreshLists();
       leave();
       toast.success(t("archived"), {
         undo: () =>
-          unarchiveNote(noteId).then(refreshLists, () =>
+          setArchived(false).then(refreshLists, () =>
             toast.error(tc("couldNotUndo")),
           ),
       });
@@ -80,16 +85,14 @@ export function useNoteActions({
   });
 
   const unarchiveMutation = useMutation({
-    mutationFn: () => unarchiveNote(noteId),
+    mutationFn: () => setArchived(false),
     onSuccess: async () => {
       refreshLists();
       setIsArchived(false);
       await refetchNote();
       toast.success(t("unarchived"), {
         undo: async () => {
-          await archiveNote(noteId).catch(() =>
-            toast.error(tc("couldNotUndo")),
-          );
+          await setArchived(true).catch(() => toast.error(tc("couldNotUndo")));
           setIsArchived(true);
           refreshLists();
           refetchNote();
@@ -104,26 +107,48 @@ export function useNoteActions({
 
   /**
    * The note closes at once; its card burns away in the list it went back
-   * to, then [remove] runs and the cards after it move up.
+   * to, and the cards after it move up. [send] starts before the burn, so a
+   * reload or a closed tab during it doesn't lose it.
    */
   const closeBurnThen = async (
+    send: () => { show: () => void; done: Promise<unknown> },
     close: () => void,
-    remove: () => Promise<unknown>,
   ) => {
     // Its live images stop now, not once the card has burnt away.
     closeLiveImages(noteId);
+    // Closing saves the note's last edits first, which [send] waits for.
     close();
+    const sending = send();
+    // Read here: a failure shows once the card has burnt, not before.
+    const failure = sending.done.then(
+      () => null,
+      (error: unknown) => ({ error }),
+    );
     const burn = await burnNoteCardWhenShown(noteId);
     await burn.done;
     announceNotesWillChange();
-    await remove().catch((error: unknown) => {
+    sending.show();
+    const failed = await failure;
+    if (failed) {
       burn.restore();
-      throw error;
-    });
+      throw failed.error;
+    }
+    return sending.done;
   };
 
   const trashMutation = useMutation({
-    mutationFn: () => closeBurnThen(leave, () => deleteNote(noteId)),
+    mutationFn: () =>
+      closeBurnThen(() => {
+        const queued = queue(
+          { kind: "trash", noteIds: [noteId] },
+          // The lists keep the card until it has burnt away.
+          { hidden: true },
+        );
+        return {
+          show: () => showNoteAction(queued.id),
+          done: queued.outcome,
+        };
+      }, leave),
     onMutate: () => {
       setConfirmLeaveShare(false);
       // Read before the note closes, for Undo to bring it back.
@@ -135,7 +160,7 @@ export function useNoteActions({
         toast.success(t("movedToTrash"), {
           // Undo opens the note again, the caret where it was.
           undo: () =>
-            restoreNote(noteId).then(
+            queue({ kind: "restore", noteIds: [noteId] }).outcome.then(
               () => {
                 refreshLists();
                 if (context?.caret) returnCaretTo(noteId, context.caret);
@@ -154,7 +179,7 @@ export function useNoteActions({
   });
 
   const restoreMutation = useMutation({
-    mutationFn: () => restoreNote(noteId),
+    mutationFn: () => queue({ kind: "restore", noteIds: [noteId] }).outcome,
     onSuccess: async () => {
       const trashedAt = note?.stateChangedAt;
       refreshLists();
@@ -173,7 +198,7 @@ export function useNoteActions({
           onClick: () => {
             save();
             followCard(noteId);
-            router.push(note?.isArchived ? "/archive" : "/notes");
+            router.push(isArchived ? "/archive" : "/notes");
           },
         },
       });
@@ -185,7 +210,11 @@ export function useNoteActions({
   });
 
   const permanentDeleteMutation = useMutation({
-    mutationFn: () => closeBurnThen(goBack, () => permanentDeleteNote(noteId)),
+    mutationFn: () =>
+      closeBurnThen(
+        () => ({ show: () => {}, done: permanentDeleteNote(noteId) }),
+        goBack,
+      ),
     onMutate: () => setConfirmPermanentDelete(false),
     onSuccess: () => {
       refreshLists();

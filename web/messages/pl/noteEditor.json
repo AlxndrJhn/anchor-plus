@@ -113,7 +113,8 @@
       "deleted": "Usunięto plik {name}",
       "deleteFailed": "Nie udało się usunąć pliku {name}",
       "moveFailed": "Nie udało się przenieść pliku",
-      "moved": "Przeniesiono na pozycję {place} z {size}"
+      "moved": "Przeniesiono na pozycję {place} z {size}",
+      "waitingToUpload": "{count, plural, one {Plik zostanie wysłany, gdy wrócisz do sieci} few {# pliki zostaną wysłane, gdy wrócisz do sieci} many {# plików zostanie wysłanych, gdy wrócisz do sieci} other {# pliku zostanie wysłane, gdy wrócisz do sieci}}"
     },
     "tiles": {
       "openViewer": "{name}, otwórz podgląd",
@@ -132,7 +133,8 @@
       "download": "Pobierz {name}",
       "downloadTitle": "Pobierz",
       "uploading": "Przesyłanie…",
-      "uploadingName": "Przesyłanie pliku {name}"
+      "uploadingName": "Przesyłanie pliku {name}",
+      "waiting": "Czeka na połączenie"
     },
     "viewer": {
       "noText": "Nie znaleziono tekstu na tym obrazie",
