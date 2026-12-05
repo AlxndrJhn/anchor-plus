@@ -11,11 +11,11 @@ import { EmptyState, LoadFailedState } from "@/components/ui/empty-state";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { toast } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
+import { queueNoteAction } from "@/features/notes/action-queue";
 import {
   deleteNote,
   getTrashedNotes,
   permanentDeleteNote,
-  restoreNote,
 } from "@/features/notes/api";
 import {
   NoSearchResults,
@@ -58,7 +58,9 @@ export default function TrashPage() {
   const list = useNoteList(notes);
 
   const restore = useMutation({
-    mutationFn: (ids: string[]) => eachLimited(ids, restoreNote),
+    // Kept on the device and sent when it can: see action-queue.ts.
+    mutationFn: (ids: string[]) =>
+      queueNoteAction({ kind: "restore", noteIds: ids }).outcome,
     onMutate: (ids) => {
       list.prepareCardMotion();
       return new Map(

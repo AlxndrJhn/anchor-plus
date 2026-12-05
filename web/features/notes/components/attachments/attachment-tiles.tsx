@@ -2,6 +2,7 @@
 
 import {
   CircleAlert,
+  CloudOff,
   Download,
   File as FileIcon,
   Pause,
@@ -26,6 +27,8 @@ export interface Upload {
   /** 0 to 1, or null while the browser can't tell. */
   progress: number | null;
   failed: boolean;
+  /** Kept on the device until the server can be reached. */
+  waiting?: boolean;
   controller: AbortController;
 }
 
@@ -34,7 +37,21 @@ const formatTime = (seconds: number) =>
     ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
     : "0:00";
 
-function Ring({ progress, label }: { progress: number | null; label: string }) {
+function Ring({
+  progress,
+  label,
+  waiting,
+}: {
+  progress: number | null;
+  label: string;
+  waiting?: boolean;
+}) {
+  if (waiting)
+    return (
+      <span className="t-ring" data-waiting role="status" aria-label={label}>
+        <CloudOff aria-hidden />
+      </span>
+    );
   return (
     <span
       className="t-ring"
@@ -412,7 +429,9 @@ export function UploadTile({
           </span>
           <div className="aa-meta">
             <span className="aa-name">{name}</span>
-            <span className="a-time">{t("uploading")}</span>
+            <span className="a-time">
+              {t(upload.waiting ? "waiting" : "uploading")}
+            </span>
           </div>
         </div>
         <div
@@ -444,7 +463,11 @@ export function UploadTile({
       {upload.preview && (
         <img className="th" src={upload.preview} alt="" draggable={false} />
       )}
-      <Ring progress={upload.progress} label={t("uploadingName", { name })} />
+      <Ring
+        progress={upload.progress}
+        label={upload.waiting ? t("waiting") : t("uploadingName", { name })}
+        waiting={upload.waiting}
+      />
       <div className="t-fail">
         <CircleAlert aria-hidden />
         <button

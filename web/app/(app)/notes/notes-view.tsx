@@ -34,16 +34,8 @@ import { SelectionBar } from "@/components/ui/selection-bar";
 import { toast } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { useCommands, useContextKey } from "@/features/keybindings";
-import {
-  bulkAddTagsToNotes,
-  bulkArchiveNotes,
-  bulkDeleteNotes,
-  bulkPinNotes,
-  getNotes,
-  restoreNote,
-  saveNote,
-  unarchiveNote,
-} from "@/features/notes/api";
+import { queueNoteAction, showNoteAction } from "@/features/notes/action-queue";
+import { bulkAddTagsToNotes, getNotes, saveNote } from "@/features/notes/api";
 import { type DropTarget, noteHref } from "@/features/notes/columns";
 import { BulkColorPicker } from "@/features/notes/components/bulk-color-picker";
 import { BulkTagPicker } from "@/features/notes/components/bulk-tag-picker";
@@ -82,29 +74,40 @@ import { isMac } from "@/lib/platform";
 const NO_NOTES: Note[] = [];
 const NO_PICKS = new Set<string>();
 
+// Kept on the device and sent when it can: see action-queue.ts.
+const queued = queueNoteAction;
+
 const UNDOABLE_ACTIONS = {
   pin: {
-    run: (ids: string[]) => bulkPinNotes(ids, true),
-    undo: (ids: string[]) => bulkPinNotes(ids, false),
+    run: (ids: string[]) =>
+      queued({ kind: "pin", noteIds: ids, isPinned: true }).outcome,
+    undo: (ids: string[]) =>
+      queued({ kind: "pin", noteIds: ids, isPinned: false }).outcome,
     done: "notesPinned",
     failed: "couldNotPin",
   },
   unpin: {
-    run: (ids: string[]) => bulkPinNotes(ids, false),
-    undo: (ids: string[]) => bulkPinNotes(ids, true),
+    run: (ids: string[]) =>
+      queued({ kind: "pin", noteIds: ids, isPinned: false }).outcome,
+    undo: (ids: string[]) =>
+      queued({ kind: "pin", noteIds: ids, isPinned: true }).outcome,
     done: "notesUnpinned",
     failed: "couldNotUnpin",
   },
   archive: {
-    run: (ids: string[]) => bulkArchiveNotes(ids),
-    undo: (ids: string[]) => eachLimited(ids, unarchiveNote),
+    run: (ids: string[]) =>
+      queued({ kind: "archive", noteIds: ids, isArchived: true }).outcome,
+    undo: (ids: string[]) =>
+      queued({ kind: "archive", noteIds: ids, isArchived: false }).outcome,
     done: "notesArchived",
     failed: "couldNotArchive",
     isArchived: true,
   },
   unarchive: {
-    run: (ids: string[]) => eachLimited(ids, unarchiveNote),
-    undo: (ids: string[]) => bulkArchiveNotes(ids),
+    run: (ids: string[]) =>
+      queued({ kind: "archive", noteIds: ids, isArchived: false }).outcome,
+    undo: (ids: string[]) =>
+      queued({ kind: "archive", noteIds: ids, isArchived: true }).outcome,
     done: "notesUnarchived",
     failed: "couldNotUnarchive",
     isArchived: false,
@@ -234,8 +237,8 @@ export function NotesView({
         );
       prepareCardMotion();
       place(isPinned);
-      bulkPinNotes([note.id], isPinned)
-        .catch(() => {
+      queued({ kind: "pin", noteIds: [note.id], isPinned })
+        .outcome.catch(() => {
           prepareCardMotion();
           place(!isPinned);
           toast.error(isPinned ? t("couldNotPinOne") : t("couldNotUnpinOne"));
@@ -254,14 +257,23 @@ export function NotesView({
       ids: string[];
     }) => {
       if (kind === "trash") {
+        // Kept on the device before the cards burn, so a reload during it
+        // loses nothing; the lists keep the cards until they have burnt.
+        const trash = queued({ kind: "trash", noteIds: ids }, { hidden: true });
+        const failure = trash.outcome.then(
+          () => null,
+          (error: unknown) => ({ error }),
+        );
         // Deleted cards burn away in place; the others strike into place after.
         const burn = burnNoteCards(ids);
         await burn.done;
         list.prepareCardMotion("strike");
-        await bulkDeleteNotes(ids).catch((error: unknown) => {
+        showNoteAction(trash.id);
+        const failed = await failure;
+        if (failed) {
           burn.restore();
-          throw error;
-        });
+          throw failed.error;
+        }
       } else await UNDOABLE_ACTIONS[kind].run(ids);
     },
     onMutate: ({ kind, ids }) => {
@@ -298,7 +310,13 @@ export function NotesView({
             shared: ids.length - ownedIds.length,
           }),
           ownedIds.length
-            ? { undo: () => undo(() => eachLimited(ownedIds, restoreNote)) }
+            ? {
+                undo: () =>
+                  undo(
+                    () =>
+                      queued({ kind: "restore", noteIds: ownedIds }).outcome,
+                  ),
+              }
             : undefined,
         );
         return;
