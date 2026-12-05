@@ -14,10 +14,37 @@ import type { OidcConfig } from "../types";
 import { getSafeRedirectUrl } from "../utils/redirect";
 import { FIRST_PROVIDER_ID } from "../utils/sign-in-providers";
 
+/**
+ * The server's sign-in options as last seen on this device: the sign-in page
+ * shows at once, before the server answers, so a server that takes only its
+ * provider shows that from the start on later visits.
+ */
+const OIDC_CONFIG_KEY = "oidc-config";
+
+function keptOidcConfig(): OidcConfig | undefined {
+  try {
+    const kept = localStorage.getItem(OIDC_CONFIG_KEY);
+    return kept ? (JSON.parse(kept) as OidcConfig) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchOidcConfig(): Promise<OidcConfig> {
+  const config = await getOidcConfig();
+  try {
+    localStorage.setItem(OIDC_CONFIG_KEY, JSON.stringify(config));
+  } catch {
+    // Only for showing the right options before the server answers.
+  }
+  return config;
+}
+
 export function useOidcConfig() {
   return useQuery<OidcConfig>({
     queryKey: ["oidc-config"],
-    queryFn: getOidcConfig,
+    queryFn: fetchOidcConfig,
+    placeholderData: keptOidcConfig,
     retry: false,
     retryOnMount: false,
     staleTime: 5 * 60 * 1000, // Consider fresh for 5 minutes

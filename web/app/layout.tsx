@@ -19,16 +19,21 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+// The serif and mono fonts are fetched when some text uses them, not
+// preloaded: on a slow connection a first visit's sign-in page, which
+// shows only DM Sans, would otherwise wait for them too.
 const playfair = Playfair_Display({
   variable: "--font-playfair",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const jetBrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 // The grotesk and handwriting fonts a custom theme's style can pick,
