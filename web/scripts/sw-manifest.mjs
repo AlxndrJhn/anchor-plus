@@ -18,7 +18,9 @@ function walk(path) {
 
 const files = walk(dir)
   .filter(
-    (file) => !file.endsWith("sw-manifest.json") && !file.endsWith(".map"),
+    (file) =>
+      !file.endsWith("sw-manifest.json") &&
+      !/\.(map|br|gz)$/.test(file),
   )
   .map((file) => `/_next/static/${relative(dir, file).split(sep).join("/")}`);
 
