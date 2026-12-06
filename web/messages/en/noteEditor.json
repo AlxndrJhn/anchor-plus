@@ -113,7 +113,8 @@
       "deleted": "{name} deleted",
       "deleteFailed": "Couldn’t delete {name}",
       "moveFailed": "Couldn’t move the file",
-      "moved": "Moved to {place} of {size}"
+      "moved": "Moved to {place} of {size}",
+      "waitingToUpload": "{count, plural, one {The file goes up once you’re back online} other {# files go up once you’re back online}}"
     },
     "tiles": {
       "openViewer": "{name}, open viewer",
@@ -132,7 +133,8 @@
       "download": "Download {name}",
       "downloadTitle": "Download",
       "uploading": "Uploading…",
-      "uploadingName": "Uploading {name}"
+      "uploadingName": "Uploading {name}",
+      "waiting": "Waiting for a connection"
     },
     "viewer": {
       "noText": "No text found in this picture",

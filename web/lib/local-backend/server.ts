@@ -862,10 +862,13 @@ export class LocalServer {
     if (!id) {
       if (method === "GET") return this.allTags();
       const name = String(body.name ?? "").trim();
+      const chosenId = typeof body.id === "string" ? body.id : null;
+      const made = chosenId && this.data.tags.find((t) => t.id === chosenId);
+      if (made) return this.toTag(made);
       if (this.data.tags.some((t) => t.name === name))
         fail(409, "A tag with this name already exists");
       const tag: StoredTag = {
-        id: newId(),
+        id: chosenId ?? newId(),
         name,
         color: body.color as string | undefined,
         position: null,

@@ -23,6 +23,22 @@ export class TagsService {
   ) {}
 
   async create(userId: string, createTagDto: CreateTagDto) {
+    // A tag made offline is sent again until its answer arrives: the second
+    // time it is already there.
+    if (createTagDto.id) {
+      const existing = await this.prisma.tag.findUnique({
+        where: { id: createTagDto.id },
+        include: TAG_INCLUDE_NOTE_COUNT,
+      });
+      if (existing) {
+        if (existing.userId !== userId)
+          throw coded(
+            new ConflictException('A tag with this id already exists'),
+            ErrorCode.TAG_ID_EXISTS,
+          );
+        return existing;
+      }
+    }
     await this.assertNameFree(userId, createTagDto.name);
 
     return this.prisma.$transaction(async (tx) => {

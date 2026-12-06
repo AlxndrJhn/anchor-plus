@@ -113,7 +113,8 @@
       "deleted": "{name} gelöscht",
       "deleteFailed": "{name} konnte nicht gelöscht werden",
       "moveFailed": "Die Datei konnte nicht verschoben werden",
-      "moved": "Verschoben an Position {place} von {size}"
+      "moved": "Verschoben an Position {place} von {size}",
+      "waitingToUpload": "{count, plural, one {Die Datei wird hochgeladen, sobald du wieder online bist} other {# Dateien werden hochgeladen, sobald du wieder online bist}}"
     },
     "tiles": {
       "openViewer": "{name}, Viewer öffnen",
@@ -132,7 +133,8 @@
       "download": "{name} herunterladen",
       "downloadTitle": "Herunterladen",
       "uploading": "Wird hochgeladen…",
-      "uploadingName": "{name} wird hochgeladen"
+      "uploadingName": "{name} wird hochgeladen",
+      "waiting": "Wartet auf Verbindung"
     },
     "viewer": {
       "noText": "In diesem Bild wurde kein Text gefunden",

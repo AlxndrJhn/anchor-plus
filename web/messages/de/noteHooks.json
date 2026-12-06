@@ -205,5 +205,8 @@
   "publicLink": {
     "edit": "Öffentlich: Alle mit dem Link können bearbeiten",
     "view": "Öffentlich: Alle mit dem Link können ansehen"
+  },
+  "actionQueue": {
+    "offlineActionFailed": "Eine Änderung, die offline gemacht wurde, konnte nicht gespeichert werden."
   }
 }

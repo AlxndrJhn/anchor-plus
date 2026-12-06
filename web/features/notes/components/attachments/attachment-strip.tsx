@@ -7,7 +7,6 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { toast } from "@/components/ui/toast";
-import { isStorageFull, toastStorageFull } from "@/lib/api/upload";
 import { eachLimited } from "@/lib/each";
 import { useRovingFocus } from "@/lib/hooks/use-roving-focus";
 import { useFlip } from "@/lib/use-flip";
@@ -15,11 +14,19 @@ import {
   deleteAttachment,
   getNoteAttachments,
   reorderAttachments,
-  uploadAttachment,
 } from "../../api";
-import { attachmentKindOf, MAX_ATTACHMENT_SIZE } from "../../constants";
+import { MAX_ATTACHMENT_SIZE } from "../../constants";
 import { blobUrlFor, releaseBlobUrl } from "../../hooks/use-attachment-blob";
 import type { NoteAttachment } from "../../types";
+import {
+  cancelUpload,
+  onUploadsChange,
+  queueUpload,
+  retryUpload,
+  setUploadQueryClient,
+  type UploadOutcome,
+  useUploadQueue,
+} from "../../upload-queue";
 import {
   FileCard,
   type Kind,
@@ -57,8 +64,6 @@ interface Drag {
   index: number;
   picture: string | null;
 }
-
-let uploadSerial = 0;
 
 /** “a-very-long-na….png” */
 export function shortFileName(name: string, max = 20) {
@@ -187,7 +192,27 @@ export function AttachmentStrip({
   const flip = useFlip(strip);
   const pending = usePendingDeletes((s) => s.ids);
   const mark = usePendingDeletes((s) => s.mark);
-  const [uploads, setUploads] = React.useState<Upload[]>([]);
+  const queued = useUploadQueue((s) => s.uploads);
+  const uploads = React.useMemo(
+    () =>
+      queued
+        .filter((u) => !!noteId && u.noteId === noteId)
+        .map(
+          (u): Upload => ({
+            key: u.key,
+            file: u.file,
+            kind: u.kind,
+            preview: u.kind === "image" ? blobUrlFor(u.file) : null,
+            progress: u.progress,
+            failed: u.state === "failed",
+            waiting: u.state === "waiting",
+            controller: u.controller,
+          }),
+        ),
+    [queued, noteId],
+  );
+  const uploadsRef = React.useRef(uploads);
+  uploadsRef.current = uploads;
   const [viewing, setViewing] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const [drag, setDrag] = React.useState<Drag | null>(null);
@@ -224,61 +249,32 @@ export function AttachmentStrip({
     canEdit &&
     (isOwner || (!!currentUserId && a.uploadedByUserId === currentUserId));
 
-  // Uploads keep going after unmount; only their previews are revoked.
-  const uploadsRef = React.useRef(uploads);
-  uploadsRef.current = uploads;
+  // Uploads keep going after unmount, and wait on the device while offline
+  // (upload-queue.ts); only their previews are revoked here.
+  const flipRef = React.useRef(flip);
+  flipRef.current = flip;
   React.useEffect(() => {
     isMounted.current = true;
+    const stop = onUploadsChange(() => flipRef.current.prepare());
     return () => {
       isMounted.current = false;
+      stop();
       for (const u of uploadsRef.current) if (u.preview) releaseBlobUrl(u.file);
     };
   }, []);
-
-  const patch = (key: string, change: Partial<Upload>) =>
-    setUploads((list) =>
-      list.map((u) => (u.key === key ? { ...u, ...change } : u)),
-    );
-
+  React.useEffect(() => setUploadQueryClient(queryClient), [queryClient]);
   // Released once its tile has faded out.
-  const letGo = (upload: Upload) => {
-    if (upload.preview)
-      window.setTimeout(() => releaseBlobUrl(upload.file), 2000);
-  };
-
-  const removeUpload = (upload: Upload) => {
-    flip.prepare();
-    setUploads((list) => list.filter((x) => x.key !== upload.key));
-    letGo(upload);
-  };
-
-  const send = async (
-    id: string,
-    upload: Upload,
-  ): Promise<"added" | "failed" | "canceled"> => {
-    const { signal } = upload.controller;
-    if (signal.aborted) return "canceled";
-    try {
-      const saved = await uploadAttachment(id, upload.file, {
-        signal,
-        onProgress: (done) => patch(upload.key, { progress: done }),
-      });
-      queryClient.setQueryData(["attachment-file", id, saved.id], upload.file);
-      flip.prepare();
-      queryClient.setQueryData<NoteAttachment[]>(
-        ["attachments", id],
-        (list = []) => [saved, ...list.filter((a) => a.id !== saved.id)],
-      );
-      setUploads((list) => list.filter((x) => x.key !== upload.key));
-      letGo(upload);
-      return "added";
-    } catch (error) {
-      if (signal.aborted) return "canceled";
-      if (isStorageFull(error)) toastStorageFull(error);
-      patch(upload.key, { failed: true, progress: null });
-      return "failed";
-    }
-  };
+  const shownKeys = React.useRef(new Map<string, Upload>());
+  React.useEffect(() => {
+    const now = new Set(uploads.map((u) => u.key));
+    for (const [key, upload] of shownKeys.current)
+      if (!now.has(key)) {
+        shownKeys.current.delete(key);
+        if (upload.preview)
+          window.setTimeout(() => releaseBlobUrl(upload.file), 2000);
+      }
+    for (const u of uploads) shownKeys.current.set(u.key, u);
+  }, [uploads]);
 
   const add = async (files: File[]) => {
     if (!canEdit || !files.length) return;
@@ -288,50 +284,41 @@ export function AttachmentStrip({
       toast.error(t("tooLarge", { names: names(rejected, t) }));
     if (!accepted.length) return;
 
-    const fresh: Upload[] = accepted.map((file) => {
-      const kind: Kind = attachmentKindOf(file.type);
-      return {
-        key: `u${++uploadSerial}`,
-        file,
-        kind,
-        preview: kind === "image" ? blobUrlFor(file) : null,
-        progress: null,
-        failed: false,
-        controller: new AbortController(),
-      };
-    });
-    flip.prepare();
-    setUploads((list) => [...fresh, ...list]);
-
     const stopWarning = warnBeforeClosing();
     try {
       const id = await ensureNoteId();
       if (!id) {
-        for (const u of fresh) patch(u.key, { failed: true });
         setAnnouncement(t("saveFailed"));
+        toast.error(t("saveFailed"));
         return;
       }
-      const tried: { upload: Upload; isAdded: boolean }[] = [];
+      const tried: { file: File; outcome: UploadOutcome }[] = [];
       await eachLimited(
-        fresh,
-        async (upload) => {
-          const outcome = await send(id, upload);
-          if (outcome !== "canceled")
-            tried.push({ upload, isAdded: outcome === "added" });
+        accepted.map((file) => ({ file, ...queueUpload(id, file) })),
+        async ({ file, outcome }) => {
+          const result = await outcome;
+          if (result !== "canceled") tried.push({ file, outcome: result });
         },
         3,
       );
       queryClient.invalidateQueries({ queryKey: ["notes"] });
 
-      const added = tried.filter((t) => t.isAdded).length;
-      const failed = tried.length - added;
+      const added = tried.filter((x) => x.outcome === "added").length;
+      const queued = tried.filter((x) => x.outcome === "queued").length;
+      const failed = tried.length - added - queued;
+      if (queued) {
+        // Kept on the device: it goes up once the server can be reached.
+        toast.info(t("waitingToUpload", { count: queued }), {
+          id: "uploads-waiting",
+        });
+      }
       if (tried.length > 1) {
         if (failed)
           toast.error(t("someFailed", { failed, total: tried.length }));
-        else if (!rejected.length)
+        else if (!rejected.length && !queued)
           toast.success(t("filesAdded", { count: added }));
-      } else if (tried.length === 1) {
-        const { name } = tried[0].upload.file;
+      } else if (tried.length === 1 && !queued) {
+        const { name } = tried[0].file;
         if (isMounted.current)
           setAnnouncement(
             failed ? t("uploadFailed", { name }) : t("added", { name }),
@@ -344,35 +331,23 @@ export function AttachmentStrip({
     }
   };
 
-  const retryUpload = async (upload: Upload) => {
-    const again = {
-      ...upload,
-      failed: false,
-      progress: null,
-      controller: new AbortController(),
-    };
-    setUploads((list) => list.map((x) => (x.key === upload.key ? again : x)));
+  const retry = async (upload: Upload) => {
     const stopWarning = warnBeforeClosing();
     try {
-      const id = await ensureNoteId();
-      if (!id) return patch(upload.key, { failed: true });
-      const outcome = await send(id, again);
+      const outcome = await retryUpload(upload.key);
       if (outcome === "canceled") return;
       if (outcome === "added")
         queryClient.invalidateQueries({ queryKey: ["notes"] });
       setAnnouncement(
         outcome === "added"
           ? t("added", { name: upload.file.name })
-          : t("uploadFailed", { name: upload.file.name }),
+          : outcome === "queued"
+            ? t("waitingToUpload", { count: 1 })
+            : t("uploadFailed", { name: upload.file.name }),
       );
     } finally {
       stopWarning();
     }
-  };
-
-  const cancelUpload = (upload: Upload) => {
-    upload.controller.abort();
-    removeUpload(upload);
   };
 
   React.useImperativeHandle(ref, () => ({
@@ -691,8 +666,8 @@ export function AttachmentStrip({
               <UploadTile
                 key={upload.key}
                 upload={upload}
-                onRetry={() => void retryUpload(upload)}
-                onCancel={() => cancelUpload(upload)}
+                onRetry={() => void retry(upload)}
+                onCancel={() => cancelUpload(upload.key)}
               />
             ))}
             {pictures.map((attachment, i) => (
@@ -720,8 +695,8 @@ export function AttachmentStrip({
               <UploadTile
                 key={upload.key}
                 upload={upload}
-                onRetry={() => void retryUpload(upload)}
-                onCancel={() => cancelUpload(upload)}
+                onRetry={() => void retry(upload)}
+                onCancel={() => cancelUpload(upload.key)}
               />
             ))}
             {voice.map((attachment, i) => (
@@ -746,8 +721,8 @@ export function AttachmentStrip({
               <UploadTile
                 key={upload.key}
                 upload={upload}
-                onRetry={() => void retryUpload(upload)}
-                onCancel={() => cancelUpload(upload)}
+                onRetry={() => void retry(upload)}
+                onCancel={() => cancelUpload(upload.key)}
               />
             ))}
             {files.map((attachment, i) => (

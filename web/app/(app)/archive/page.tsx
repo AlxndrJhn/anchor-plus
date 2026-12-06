@@ -12,11 +12,9 @@ import { SelectionBar } from "@/components/ui/selection-bar";
 import { toast } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import {
-  bulkArchiveNotes,
-  bulkDeleteNotes,
-  restoreNote,
-  unarchiveNote,
-} from "@/features/notes/api";
+  queueNoteAction as queued,
+  showNoteAction,
+} from "@/features/notes/action-queue";
 import { BulkLockDialog } from "@/features/notes/components/lock/bulk-lock-dialog";
 import {
   NoSearchResults,
@@ -35,7 +33,6 @@ import { printNoteList } from "@/features/notes/print";
 import { archivedNotesQuery } from "@/features/notes/queries";
 import type { Note } from "@/features/notes/types";
 import { burnNoteCards } from "@/lib/destroy";
-import { eachLimited } from "@/lib/each";
 import { useDocumentTitle } from "@/lib/hooks/use-document-title";
 
 const NO_NOTES: Note[] = [];
@@ -76,16 +73,27 @@ export default function ArchivePage() {
       kind: "unarchive" | "trash";
       ids: string[];
     }) => {
-      if (kind === "unarchive") await eachLimited(ids, unarchiveNote);
+      if (kind === "unarchive")
+        await queued({ kind: "archive", noteIds: ids, isArchived: false })
+          .outcome;
       else {
+        // Kept on the device before the cards burn, so a reload during it
+        // loses nothing; the lists keep the cards until they have burnt.
+        const trash = queued({ kind: "trash", noteIds: ids }, { hidden: true });
+        const failure = trash.outcome.then(
+          () => null,
+          (error: unknown) => ({ error }),
+        );
         // Deleted cards burn away in place; the others strike into place after.
         const burn = burnNoteCards(ids);
         await burn.done;
         list.prepareCardMotion("strike");
-        await bulkDeleteNotes(ids).catch((error: unknown) => {
+        showNoteAction(trash.id);
+        const failed = await failure;
+        if (failed) {
           burn.restore();
-          throw error;
-        });
+          throw failed.error;
+        }
       }
     },
     onMutate: ({ kind, ids }) => {
@@ -103,7 +111,12 @@ export default function ArchivePage() {
       setConfirmRemove(null);
       if (kind === "unarchive") {
         toast.success(t("unarchived", { count: ids.length }), {
-          undo: () => undo(() => bulkArchiveNotes(ids)),
+          undo: () =>
+            undo(
+              () =>
+                queued({ kind: "archive", noteIds: ids, isArchived: true })
+                  .outcome,
+            ),
         });
         return;
       }
@@ -114,7 +127,12 @@ export default function ArchivePage() {
           shared: ids.length - ownedIds.length,
         }),
         ownedIds.length
-          ? { undo: () => undo(() => eachLimited(ownedIds, restoreNote)) }
+          ? {
+              undo: () =>
+                undo(
+                  () => queued({ kind: "restore", noteIds: ownedIds }).outcome,
+                ),
+            }
           : undefined,
       );
     },
