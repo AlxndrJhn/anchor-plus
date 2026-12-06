@@ -43,7 +43,7 @@ export const useDemo = create<DemoState>()((set) => ({
 
 async function load(seed: Seed, queryClient: QueryClient) {
   const { data, files } = buildData(seed);
-  await localServer().reset(data, files);
+  await (await localServer()).reset(data, files);
   // Settings start over, but in the language chosen: the demo plays in it.
   const { language } = usePreferencesStore.getState().ui;
   const initial = usePreferencesStore.getInitialState();

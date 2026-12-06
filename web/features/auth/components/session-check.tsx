@@ -5,13 +5,7 @@ import { ServerDownScreen } from "@/components/layout/server-down-screen";
 import { SplashScreen } from "@/components/layout/splash-screen";
 import { useAuth } from "../hooks/use-auth";
 
-export function SessionCheck({
-  children,
-  isWaiting = false,
-}: {
-  children: ReactNode;
-  isWaiting?: boolean;
-}) {
+export function SessionCheck({ children }: { children: ReactNode }) {
   const { user, isInitialized, unreachable, initialize } = useAuth();
 
   useEffect(() => {
@@ -22,7 +16,7 @@ export function SessionCheck({
   if (unreachable && !isInitialized && !user)
     return <ServerDownScreen onRetry={initialize} />;
 
-  if (!isInitialized || isWaiting) {
+  if (!isInitialized) {
     return <SplashScreen checking />;
   }
 

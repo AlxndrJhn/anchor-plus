@@ -54,6 +54,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG ANCHOR_VERSION=
 ENV ANCHOR_VERSION=$ANCHOR_VERSION
 RUN pnpm build
+# Brotli and gzip copies of the text files, which the server hands out to
+# browsers that take them (a quarter of the bytes on a first visit).
+RUN node scripts/precompress.mjs out
 
 #
 # Runtime image (single container: Postgres + the server, which also serves
