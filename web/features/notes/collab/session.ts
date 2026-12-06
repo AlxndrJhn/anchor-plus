@@ -11,6 +11,9 @@ const MAX_RESETS = 3;
 const CLOSE_GONE = 4404;
 const CLOSE_UNAUTHORIZED = 4401;
 const CLOSE_FULL = 4409;
+/** The server couldn't apply a change: the texts no longer line up. */
+const CLOSE_INVALID = 4422;
+const CLOSE_FAILED = 1011;
 
 // biome-ignore lint/suspicious/noExplicitAny: messages as the server sends them.
 type ServerMessage = Record<string, any>;
@@ -51,6 +54,11 @@ export interface CollabOptions {
   onCanEdit?: (canEdit: boolean) => void;
   /** Everything typed so far has reached the server, or hasn't. */
   onPending?: (isPending: boolean) => void;
+  /**
+   * The server turned a change down, and what's typed here isn't on it until
+   * the session has caught up again from the text in the editor.
+   */
+  onRejected?: (isRejected: boolean) => void;
   onSaved?: (version: number) => void;
   /** Something about the note may have changed: load it again. */
   onChanged?: () => void;
@@ -96,6 +104,9 @@ export class CollabSession {
   private live = false;
   private canEdit = false;
   private pending = false;
+  private rejected = false;
+  /** The next join takes what's ours from the editor, not from the changes kept. */
+  private resyncFromEditor = false;
   private epoch: string | undefined;
   private rev = 0;
   /** The text at `rev`, without what's on its way or waiting. */
@@ -268,6 +279,10 @@ export class CollabSession {
       this.giveUp();
       return;
     }
+    if (code === CLOSE_INVALID || code === CLOSE_FAILED) {
+      this.rejectedByServer();
+      return;
+    }
     if (code === CLOSE_UNAUTHORIZED) {
       const { refreshJwt } = this.options;
       if (!refreshJwt || this.hasRefreshedJwt) {
@@ -335,6 +350,27 @@ export class CollabSession {
     this.scheduleRetry();
   }
 
+  // Sending the same change again would be turned down again, for ever. The
+  // editor still holds everything typed: join afresh and send what differs.
+  private rejectedByServer(): void {
+    const hadEdits = !!this.flight || this.waiting.ops.length > 0;
+    this.resets += 1;
+    if (this.resets > MAX_RESETS) {
+      this.giveUp();
+      return;
+    }
+    if (hadEdits) this.setRejected(true);
+    this.resyncFromEditor = true;
+    this.epoch = undefined;
+    this.scheduleRetry();
+  }
+
+  private setRejected(isRejected: boolean): void {
+    if (this.rejected === isRejected) return;
+    this.rejected = isRejected;
+    this.options.onRejected?.(isRejected);
+  }
+
   private rejoinAfterHostSave(): void {
     const ws = this.ws;
     this.ws = null;
@@ -354,6 +390,10 @@ export class CollabSession {
     if (isPending !== this.pending) {
       this.pending = isPending;
       this.options.onPending?.(isPending);
+    }
+    // Caught up, or handed back to the host's own saving.
+    if (!isPending && (this.isOpenForEdits || !this.shadow)) {
+      this.setRejected(false);
     }
     if (!isPending && this.drained) {
       const drained = this.drained;
@@ -512,13 +552,16 @@ export class CollabSession {
     let mine: Delta;
     if (this.shadow) {
       from = this.shadow;
-      mine = this.pendingChange();
+      mine = this.resyncFromEditor
+        ? this.shadow.diff(here)
+        : this.pendingChange();
     } else {
       const base = this.options.getUnsavedBase();
       from = base ?? here;
       mine = base ? base.diff(here) : new Delta();
     }
     this.flight = null;
+    this.resyncFromEditor = false;
     if (sameDoc(from.compose(mine), server)) {
       // Nothing to do: what's here arrived, even if we weren't told.
       this.waiting = new Delta();
@@ -590,6 +633,8 @@ export class CollabSession {
       this.waiting.ops.length === 0
     )
       return;
+    this.lineUpWithEditor();
+    if (this.waiting.ops.length === 0) return;
     this.flight = { id: this.nextId++, change: this.waiting };
     this.waiting = new Delta();
     this.send({
@@ -598,6 +643,18 @@ export class CollabSession {
       id: this.flight.id,
       ops: this.flight.change.ops,
     });
+  }
+
+  // A change the editor made without telling us (one its listeners never
+  // heard of) would leave what's sent short of the text on screen, and the
+  // next change would reach past the server's end. What goes up is always the
+  // difference to what's on screen.
+  private lineUpWithEditor(): void {
+    if (!this.shadow || !this.editor) return;
+    const here = this.editor.getDoc();
+    if (!sameDoc(this.shadow.compose(this.waiting), here)) {
+      this.waiting = this.shadow.diff(here);
+    }
   }
 
   private sendCursor(): void {

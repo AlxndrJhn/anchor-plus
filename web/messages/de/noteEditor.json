@@ -63,6 +63,7 @@
       "offlineHint": "Du bist offline. Deine Änderungen bleiben auf diesem Gerät und werden gespeichert, sobald du wieder online bist.",
       "saved": "Gespeichert",
       "saving": "Wird gespeichert…",
+      "notSaved": "Nicht gespeichert",
       "waiting": "Wartet aufs Speichern",
       "failed": "Speichern fehlgeschlagen",
       "tryAgain": "Erneut versuchen"
