@@ -825,6 +825,46 @@ describe('AuthService', () => {
     });
   });
 
+  describe('confirmPassword', () => {
+    it('passes with the right password', async () => {
+      addUser({ id: 'u1' });
+
+      await expect(
+        service.confirmPassword('u1', 'correct horse'),
+      ).resolves.toMatchObject({ isAdmin: false });
+    });
+
+    it.each([['wrong'], [undefined], ['']])(
+      'answers 403 CURRENT_PASSWORD_INCORRECT with the password %s',
+      async (password) => {
+        addUser({ id: 'u1' });
+
+        await expect(
+          service.confirmPassword('u1', password),
+        ).rejects.toMatchObject({
+          constructor: ForbiddenException,
+          response: { code: 'CURRENT_PASSWORD_INCORRECT' },
+        });
+      },
+    );
+
+    it('asks no password of an account that has none', async () => {
+      addUser({ id: 'u1', password: null });
+
+      await expect(service.confirmPassword('u1')).resolves.toBeDefined();
+    });
+
+    it('stops guessing after too many wrong passwords', async () => {
+      addUser({ id: 'u1' });
+      for (let i = 0; i < 10; i++)
+        await service.confirmPassword('u1', 'wrong').catch(() => undefined);
+
+      await expect(
+        service.confirmPassword('u1', 'correct horse'),
+      ).rejects.toMatchObject({ response: { code: 'TOO_MANY_ATTEMPTS' } });
+    });
+  });
+
   describe('changePassword', () => {
     it('rejects a wrong current password', async () => {
       addUser({ id: 'u1' });
