@@ -272,6 +272,20 @@
   "@authTwoStepCodeHelp": {
     "description": "Help under the authenticator code field on the sign-in page."
   },
+  "authProviderCodeTitle": "One more step",
+  "@authProviderCodeTitle": {
+    "description": "Heading on the sign-in page when a sign-in provider has signed the person in but the account also needs the code from its authenticator app."
+  },
+  "authProviderCodeSubtitle": "{provider} signed you in. Enter the code from your authenticator app to finish.",
+  "@authProviderCodeSubtitle": {
+    "description": "Under that heading: what is still needed.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Pocket ID"
+      }
+    }
+  },
   "authEnterTwoStepCode": "Enter the code from your authenticator app.",
   "@authEnterTwoStepCode": {
     "description": "Shown under the authenticator code field when the password was right but the account also needs a code."

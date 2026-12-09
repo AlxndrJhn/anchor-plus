@@ -63,6 +63,8 @@
   "authPasswordTooShort": "{count, plural, =1{Użyj co najmniej 1 znaku.} few{Użyj co najmniej {count} znaków.} many{Użyj co najmniej {count} znaków.} other{Użyj co najmniej {count} znaku.}}",
   "fieldTwoStepCode": "Kod z aplikacji uwierzytelniającej",
   "authTwoStepCodeHelp": "Zgubiłeś telefon? Wpisz zamiast tego jeden z kodów odzyskiwania.",
+  "authProviderCodeTitle": "Jeszcze jeden krok",
+  "authProviderCodeSubtitle": "{provider} potwierdził Twoją tożsamość. Wpisz kod z aplikacji uwierzytelniającej, aby dokończyć logowanie.",
   "authEnterTwoStepCode": "Wpisz kod z aplikacji uwierzytelniającej.",
   "authWrongTwoStepCode": "Ten kod jest nieprawidłowy. Sprawdź aplikację uwierzytelniającą i spróbuj ponownie.",
   "authPasskeyOnly": "To konto loguje się kluczem dostępu. Zaloguj się w przeglądarce, a potem zeskanuj kod QR w Ustawienia › Logowanie telefonu.",

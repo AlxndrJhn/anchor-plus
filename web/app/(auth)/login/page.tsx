@@ -44,7 +44,6 @@ import { focusOnArrival } from "@/lib/platform";
 
 export default function LoginPage() {
   const t = useTranslations("auth.login");
-  const tc = useTranslations("common");
   const tAuth = useTranslations("auth");
   useDocumentTitle(t("documentTitle"));
   const searchParams = useSearchParams();
@@ -63,6 +62,14 @@ export default function LoginPage() {
   const codeRef = React.useRef<HTMLInputElement>(null);
   const [canUsePasskey, setCanUsePasskey] = React.useState(false);
   React.useEffect(() => setCanUsePasskey(browserSupportsWebAuthn()), []);
+
+  // A wrong code from the provider sign-in's step: type it again.
+  const providerCodeError = oidcCallback.codeError;
+  React.useEffect(() => {
+    if (!providerCodeError) return;
+    setCode("");
+    codeRef.current?.focus();
+  }, [providerCodeError]);
 
   const providers = signInProviders(oidc.data);
   const providerName = oidc.data?.providerName || tAuth("providerFallback");
@@ -91,6 +98,37 @@ export default function LoginPage() {
         {t("signingYouIn")}
       </p>
     );
+
+  // The provider vouched for the person; the account's authenticator app
+  // still has to.
+  if (oidcCallback.needsCode) {
+    const codeMessage = signInError(oidcCallback.codeError, providerName);
+    return (
+      <>
+        <AuthHeading
+          title={t("providerCodeTitle")}
+          sub={t("providerCodeSub", { provider: retryName })}
+        />
+        {codeMessage && codeMessage !== "pending" && (
+          <AuthMessage>{codeMessage}</AuthMessage>
+        )}
+        <CodeForm
+          code={code}
+          inputRef={codeRef}
+          busy={oidcCallback.isSubmittingCode}
+          onChange={(next) => {
+            setCode(next);
+            oidcCallback.clearCodeError();
+          }}
+          onSubmit={() => oidcCallback.submitCode(code.trim())}
+          onBack={() => {
+            setCode("");
+            oidcCallback.cancelCode();
+          }}
+        />
+      </>
+    );
+  }
 
   const { failure } = oidcCallback;
   const isPending =
@@ -204,10 +242,15 @@ export default function LoginPage() {
       )}
       {errorMessage && <AuthMessage>{errorMessage}</AuthMessage>}
       {!isProviderOnly && needsCode && (
-        <form
-          className="grid gap-3.5"
-          onSubmit={(e) => {
-            e.preventDefault();
+        <CodeForm
+          code={code}
+          inputRef={codeRef}
+          busy={login.isPending}
+          onChange={(next) => {
+            setCode(next);
+            if (login.error) login.reset();
+          }}
+          onSubmit={() => {
             if (login.isPending) return;
             login.mutate(
               { email: email.trim(), password, code: code.trim() },
@@ -221,47 +264,13 @@ export default function LoginPage() {
               },
             );
           }}
-        >
-          <Field label={t("codeLabel")} help={t("codeHelp")}>
-            <Input
-              ref={codeRef}
-              autoFocus
-              autoComplete="one-time-code"
-              inputMode="text"
-              spellCheck={false}
-              value={code}
-              required
-              boxClassName="h-field-large"
-              onChange={(e) => {
-                setCode(e.target.value);
-                if (login.error) login.reset();
-              }}
-            />
-          </Field>
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            busy={login.isPending && t("signingIn")}
-          >
-            {t("signIn")}
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="quiet"
-            className="w-full"
-            onClick={() => {
-              setNeedsCode(false);
-              setCode("");
-              setPassword("");
-              login.reset();
-            }}
-          >
-            <ArrowLeft aria-hidden />
-            {tc("back")}
-          </Button>
-        </form>
+          onBack={() => {
+            setNeedsCode(false);
+            setCode("");
+            setPassword("");
+            login.reset();
+          }}
+        />
       )}
       {!isProviderOnly && !needsCode && (
         <form
@@ -340,5 +349,66 @@ export default function LoginPage() {
           </p>
         )}
     </>
+  );
+}
+
+/** The authenticator app's code, after a password or a provider sign-in. */
+function CodeForm({
+  code,
+  inputRef,
+  busy,
+  onChange,
+  onSubmit,
+  onBack,
+}: {
+  code: string;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  busy: boolean;
+  onChange: (code: string) => void;
+  onSubmit: () => void;
+  onBack: () => void;
+}) {
+  const t = useTranslations("auth.login");
+  const tc = useTranslations("common");
+  return (
+    <form
+      className="grid gap-3.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <Field label={t("codeLabel")} help={t("codeHelp")}>
+        <Input
+          ref={inputRef}
+          autoFocus
+          autoComplete="one-time-code"
+          inputMode="text"
+          spellCheck={false}
+          value={code}
+          required
+          boxClassName="h-field-large"
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </Field>
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        busy={busy && t("signingIn")}
+      >
+        {t("signIn")}
+      </Button>
+      <Button
+        type="button"
+        size="lg"
+        variant="quiet"
+        className="w-full"
+        onClick={onBack}
+      >
+        <ArrowLeft aria-hidden />
+        {tc("back")}
+      </Button>
+    </form>
   );
 }

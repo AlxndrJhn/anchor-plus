@@ -59,6 +59,8 @@
   "authPasswordTooShort": "{count, plural, other{请至少使用 {count} 个字符。}}",
   "fieldTwoStepCode": "身份验证器应用中的验证码",
   "authTwoStepCodeHelp": "手机丢了？请改为输入一个恢复码。",
+  "authProviderCodeTitle": "还差一步",
+  "authProviderCodeSubtitle": "{provider} 已确认你的身份。请输入身份验证器应用中的验证码以完成登录。",
   "authEnterTwoStepCode": "请输入身份验证器应用中的验证码。",
   "authWrongTwoStepCode": "验证码不正确。请检查你的身份验证器应用后重试。",
   "authPasskeyOnly": "此账户使用通行密钥登录。请先在网页版登录，然后扫描“设置 › 手机登录”中的二维码。",

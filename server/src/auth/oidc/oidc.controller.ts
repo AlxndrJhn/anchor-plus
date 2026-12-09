@@ -36,6 +36,18 @@ function providerIdOf(value: unknown): string {
   return value;
 }
 
+/** The authenticator app's code (or a recovery code) sent along, if any. */
+function totpOf(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || value.length > 64) {
+    throw coded(
+      new BadRequestException('Invalid code'),
+      ErrorCode.OIDC_CALLBACK_INVALID,
+    );
+  }
+  return value;
+}
+
 /** The stable code an exception carries, from coded(). */
 function codeOf(error: unknown): string | undefined {
   if (!(error instanceof HttpException)) return undefined;
@@ -235,14 +247,17 @@ export class OidcController {
    * Exchange a one-time code for access token and user
    */
   @Post('exchange')
-  exchange(@Body('code') code: string | undefined) {
+  exchange(
+    @Body('code') code: string | undefined,
+    @Body('totp') totp: unknown,
+  ) {
     if (!code || typeof code !== 'string') {
       throw coded(
         new BadRequestException('Missing or invalid code'),
         ErrorCode.OIDC_CALLBACK_INVALID,
       );
     }
-    return this.oidcService.exchangeCode(code);
+    return this.oidcService.exchangeCode(code, totpOf(totp));
   }
 
   /**
@@ -253,6 +268,7 @@ export class OidcController {
   async exchangeMobile(
     @Body('access_token') accessToken: string | undefined,
     @Body('provider') provider: unknown,
+    @Body('totp') totp: unknown,
   ) {
     if (!accessToken || typeof accessToken !== 'string') {
       throw coded(
@@ -263,6 +279,7 @@ export class OidcController {
     return this.oidcService.exchangeMobileToken(
       accessToken,
       providerIdOf(provider),
+      totpOf(totp),
     );
   }
 }

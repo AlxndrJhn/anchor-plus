@@ -210,6 +210,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authTwoStepCodeHelp => '手机丢了？请改为输入一个恢复码。';
 
   @override
+  String get authProviderCodeTitle => '还差一步';
+
+  @override
+  String authProviderCodeSubtitle(String provider) {
+    return '$provider 已确认你的身份。请输入身份验证器应用中的验证码以完成登录。';
+  }
+
+  @override
   String get authEnterTwoStepCode => '请输入身份验证器应用中的验证码。';
 
   @override
@@ -5233,6 +5241,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get authTwoStepCodeHelp => '手機遺失了？請改為輸入一組復原碼。';
+
+  @override
+  String get authProviderCodeTitle => '還差一步';
+
+  @override
+  String authProviderCodeSubtitle(String provider) {
+    return '$provider 已確認你的身分。請輸入驗證器應用程式中的驗證碼以完成登入。';
+  }
 
   @override
   String get authEnterTwoStepCode => '請輸入驗證器應用程式中的驗證碼。';

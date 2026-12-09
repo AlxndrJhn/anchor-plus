@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import type { OidcExchangeResult } from './oidc.types';
+import type { OidcSignIn } from './oidc.types';
 import { PRIMARY_OIDC_PROVIDER_ID } from './oidc-providers';
 
 export interface OidcState {
@@ -13,7 +13,7 @@ export interface OidcState {
   expiresAt: number;
 }
 
-export type { OidcExchangeResult };
+export type { OidcSignIn };
 
 /**
  * In-memory store for OIDC state and exchange codes.
@@ -24,10 +24,12 @@ export class OidcStateService implements OnModuleDestroy {
   private readonly stateStore = new Map<string, OidcState>();
   private readonly exchangeCodeStore = new Map<
     string,
-    { result: OidcExchangeResult; expiresAt: number }
+    { signIn: OidcSignIn; expiresAt: number; held: boolean }
   >();
   private readonly STATE_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
   private readonly EXCHANGE_CODE_EXPIRY_MS = 60 * 1000; // 1 minute
+  // Time to open the authenticator app and type its code.
+  private readonly CODE_ENTRY_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
   private cleanupInterval: NodeJS.Timeout | null = null;
 
   constructor() {
@@ -81,19 +83,48 @@ export class OidcStateService implements OnModuleDestroy {
   }
 
   /**
-   * Store OIDC auth result for one-time exchange code (short-lived, single-use).
+   * Store a provider sign-in under a one-time exchange code (short-lived,
+   * single-use).
    */
-  storeExchangeResult(code: string, result: OidcExchangeResult): void {
+  storeExchangeResult(code: string, signIn: OidcSignIn): void {
     this.exchangeCodeStore.set(code, {
-      result,
+      signIn,
       expiresAt: Date.now() + this.EXCHANGE_CODE_EXPIRY_MS,
+      held: false,
     });
   }
 
+  /** The sign-in an exchange code stands for, leaving the code in place. */
+  peekExchangeCode(code: string): OidcSignIn | null {
+    const entry = this.exchangeCodeStore.get(code);
+    if (!entry) {
+      return null;
+    }
+    if (Date.now() > entry.expiresAt) {
+      this.exchangeCodeStore.delete(code);
+      return null;
+    }
+    return entry.signIn;
+  }
+
   /**
-   * Consume exchange code: return stored result and delete. Returns null if invalid or expired.
+   * Keeps an exchange code a few minutes longer while the person looks up the
+   * authenticator app's code. Only once, so it can't be kept alive forever.
    */
-  consumeExchangeCode(code: string): OidcExchangeResult | null {
+  holdExchangeCode(code: string): void {
+    const entry = this.exchangeCodeStore.get(code);
+    if (!entry || entry.held || Date.now() > entry.expiresAt) {
+      return;
+    }
+    entry.held = true;
+    entry.expiresAt = Date.now() + this.CODE_ENTRY_EXPIRY_MS;
+  }
+
+  /**
+   * Consume exchange code: return stored sign-in and delete. Returns null if
+   * invalid, expired or already used.
+   */
+  consumeExchangeCode(code: string): OidcSignIn | null {
     const entry = this.exchangeCodeStore.get(code);
     if (!entry) {
       return null;
@@ -102,7 +133,7 @@ export class OidcStateService implements OnModuleDestroy {
     if (Date.now() > entry.expiresAt) {
       return null;
     }
-    return entry.result;
+    return entry.signIn;
   }
 
   /**
