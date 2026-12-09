@@ -87,7 +87,7 @@
     "shownOf": "{shown} z {total, plural, one {# osoby} few {# osób} many {# osób} other {# osoby}}",
     "showMore": "Pokaż więcej",
     "resetTitle": "Zresetować hasło: {name}?",
-    "resetDescription": "Obecne hasło przestanie działać od razu. Nowe hasło zobaczysz za chwilę.",
+    "resetDescription": "Obecne hasło przestanie działać od razu, a ta osoba zostanie wylogowana na wszystkich urządzeniach. Nowe hasło zobaczysz za chwilę.",
     "resetting": "Resetowanie…",
     "resetSecurity": "Zresetuj zabezpieczenia logowania",
     "resetSecurityTitle": "Zresetować zabezpieczenia logowania: {name}?",

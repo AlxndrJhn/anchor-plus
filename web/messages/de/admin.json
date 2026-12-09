@@ -87,7 +87,7 @@
     "shownOf": "{shown} von {total, plural, one {# Person} other {# Personen}}",
     "showMore": "Mehr anzeigen",
     "resetTitle": "Passwort von {name} zurücksetzen?",
-    "resetDescription": "Das aktuelle Passwort funktioniert sofort nicht mehr. Das neue Passwort wird dir als Nächstes angezeigt.",
+    "resetDescription": "Das aktuelle Passwort funktioniert sofort nicht mehr, und die Person wird auf allen Geräten abgemeldet. Das neue Passwort wird dir als Nächstes angezeigt.",
     "resetting": "Wird zurückgesetzt …",
     "resetSecurity": "Anmeldesicherheit zurücksetzen",
     "resetSecurityTitle": "Anmeldesicherheit von {name} zurücksetzen?",
