@@ -169,7 +169,7 @@ describe('AdminService.resetSignInSecurity', () => {
     return { prisma, service };
   };
 
-  it('removes the app and passkeys, lets the password in, and signs out', async () => {
+  it('removes the app, passkeys and API token, lets the password in, and signs out', async () => {
     const { prisma, service } = make({ id: 'u1' });
 
     await service.resetSignInSecurity('u1');
@@ -181,6 +181,7 @@ describe('AdminService.resetSignInSecurity', () => {
         totpLastStep: null,
         totpRecoveryCodes: [],
         passwordSignIn: true,
+        apiToken: null,
       },
     });
     expect(prisma.passkey.deleteMany).toHaveBeenCalledWith({

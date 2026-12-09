@@ -91,7 +91,7 @@
     "resetting": "Resetowanie…",
     "resetSecurity": "Zresetuj zabezpieczenia logowania",
     "resetSecurityTitle": "Zresetować zabezpieczenia logowania: {name}?",
-    "resetSecurityDescription": "Usuwa aplikację uwierzytelniającą i klucze dostępu, ponownie pozwala logować się hasłem i wylogowuje na wszystkich urządzeniach. Przydaje się, gdy ktoś zgubił telefon i kody odzyskiwania. Jeśli wymagasz klucza dostępu lub aplikacji uwierzytelniającej, ta osoba skonfiguruje je ponownie przy następnym logowaniu.",
+    "resetSecurityDescription": "Usuwa aplikację uwierzytelniającą, klucze dostępu i token API, ponownie pozwala logować się hasłem i wylogowuje na wszystkich urządzeniach. Nowy token API można utworzyć w Ustawieniach. Przydaje się, gdy ktoś zgubił telefon i kody odzyskiwania. Jeśli wymagasz klucza dostępu lub aplikacji uwierzytelniającej, ta osoba skonfiguruje je ponownie przy następnym logowaniu.",
     "securityReset": "Zabezpieczenia logowania {name} zostały zresetowane",
     "resetSecurityFailed": "Nie udało się zresetować zabezpieczeń logowania {name}",
     "declineTitle": "Odrzucić prośbę od {name}?",

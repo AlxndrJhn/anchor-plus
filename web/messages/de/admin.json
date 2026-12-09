@@ -91,7 +91,7 @@
     "resetting": "Wird zurückgesetzt …",
     "resetSecurity": "Anmeldesicherheit zurücksetzen",
     "resetSecurityTitle": "Anmeldesicherheit von {name} zurücksetzen?",
-    "resetSecurityDescription": "Damit werden Authenticator-App und Passkeys entfernt, die Anmeldung mit Passwort wieder erlaubt und die Person auf allen Geräten abgemeldet. Gedacht für den Fall, dass Handy und Wiederherstellungscodes verloren sind. Wenn du einen Passkey oder eine Authenticator-App verlangst, wird bei der nächsten Anmeldung wieder einer eingerichtet.",
+    "resetSecurityDescription": "Damit werden Authenticator-App, Passkeys und API-Token entfernt, die Anmeldung mit Passwort wieder erlaubt und die Person auf allen Geräten abgemeldet. Ein neues API-Token kann sie in den Einstellungen erstellen. Gedacht für den Fall, dass Handy und Wiederherstellungscodes verloren sind. Wenn du einen Passkey oder eine Authenticator-App verlangst, wird bei der nächsten Anmeldung wieder einer eingerichtet.",
     "securityReset": "Anmeldesicherheit von {name} zurückgesetzt",
     "resetSecurityFailed": "Anmeldesicherheit von {name} konnte nicht zurückgesetzt werden",
     "declineTitle": "Anfrage von {name} ablehnen?",

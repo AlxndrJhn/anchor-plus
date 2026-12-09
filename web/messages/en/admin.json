@@ -91,7 +91,7 @@
     "resetting": "Resetting…",
     "resetSecurity": "Reset sign-in security",
     "resetSecurityTitle": "Reset {name}’s sign-in security?",
-    "resetSecurityDescription": "This removes their authenticator app and passkeys, lets their password sign in again, and signs them out on every device. Use it when they’ve lost their phone and their recovery codes. If you require a passkey or authenticator app, they set one up again at their next sign-in.",
+    "resetSecurityDescription": "This removes their authenticator app, passkeys and API token, lets their password sign in again, and signs them out on every device. They can create a new API token in Settings. Use it when they’ve lost their phone and their recovery codes. If you require a passkey or authenticator app, they set one up again at their next sign-in.",
     "securityReset": "{name}’s sign-in security was reset",
     "resetSecurityFailed": "Couldn’t reset {name}’s sign-in security",
     "declineTitle": "Decline {name}’s request?",
