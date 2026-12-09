@@ -76,8 +76,11 @@ export class SecurityController {
     @Body() { code, refreshToken }: EnableTwoStepDto,
   ) {
     const result = await this.twoStepService.enable(user.id, code);
-    // Whoever signed in with the password alone is signed out.
-    await this.authService.revokeOtherRefreshTokens(user.id, refreshToken);
+    // Whoever signed in with the password alone is signed out, their access
+    // tokens included. This device refreshes into a new one.
+    await this.authService.revokeOtherRefreshTokens(user.id, refreshToken, {
+      endAccessTokens: true,
+    });
     return result;
   }
 

@@ -18,11 +18,13 @@ import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserStatus } from '../generated/prisma/enums';
+import type { Prisma } from '../generated/prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { generateApiToken } from './utils/generate-api-token';
+import { END_ACCESS_TOKENS, lockUser } from './utils/session-lock';
 import { TwoStepService } from './two-step.service';
 import { SecondFactorService } from './second-factor.service';
 import {
@@ -341,55 +343,68 @@ export class AuthService {
     return this.getSecurity(userId);
   }
 
-  async refreshTokens(refreshToken: string) {
-    // Find the refresh token in database
-    const storedToken = await this.prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
-      include: { user: true },
-    });
-
-    if (!storedToken) {
-      throw coded(
+  async refreshTokens(
+    refreshToken: string,
+  ): Promise<{ access_token: string; refresh_token: string }> {
+    const invalid = () =>
+      coded(
         new UnauthorizedException('Invalid refresh token'),
         ErrorCode.REFRESH_TOKEN_INVALID,
       );
-    }
+    const owner = await this.prisma.refreshToken.findUnique({
+      where: { token: refreshToken },
+      select: { userId: true },
+    });
+    if (!owner) throw invalid();
 
-    // Check if token has expired
-    if (storedToken.expiresAt < new Date()) {
-      // deleteMany: a concurrent refresh may have already consumed the row.
-      await this.prisma.refreshToken.deleteMany({
-        where: { id: storedToken.id },
+    // Under the user row's lock, which signing out also takes: either this
+    // refresh finishes first and the sign-out takes back what it handed out,
+    // or the sign-out goes first and the token is gone when read again here.
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, owner.userId);
+      const storedToken = await tx.refreshToken.findUnique({
+        where: { token: refreshToken },
+        include: { user: true },
       });
-      throw coded(
-        new UnauthorizedException('Refresh token has expired'),
-        ErrorCode.REFRESH_TOKEN_EXPIRED,
+      if (!storedToken) throw invalid();
+
+      if (storedToken.expiresAt < new Date()) {
+        return { expired: storedToken.id };
+      }
+
+      // Check if user is still active
+      if (storedToken.user.status === UserStatus.pending) {
+        throw coded(
+          new UnauthorizedException('Account pending approval'),
+          ErrorCode.ACCOUNT_PENDING,
+        );
+      }
+
+      const tokens = await this.createTokenPair(
+        storedToken.user.id,
+        storedToken.user.email,
+        storedToken,
+        tx,
       );
-    }
 
-    // Check if user is still active
-    if (storedToken.user.status === UserStatus.pending) {
-      throw coded(
-        new UnauthorizedException('Account pending approval'),
-        ErrorCode.ACCOUNT_PENDING,
-      );
-    }
-
-    // Generate new token pair
-    const tokens = await this.createTokenPair(
-      storedToken.user.id,
-      storedToken.user.email,
-      storedToken,
-    );
-
-    // Keep the old token working for the reuse window.
-    const reuseUntil = new Date(Date.now() + REFRESH_TOKEN_REUSE_WINDOW_MS);
-    await this.prisma.refreshToken.updateMany({
-      where: { id: storedToken.id, expiresAt: { gt: reuseUntil } },
-      data: { expiresAt: reuseUntil },
+      // Keep the old token working for the reuse window.
+      const reuseUntil = new Date(Date.now() + REFRESH_TOKEN_REUSE_WINDOW_MS);
+      await tx.refreshToken.updateMany({
+        where: { id: storedToken.id, expiresAt: { gt: reuseUntil } },
+        data: { expiresAt: reuseUntil },
+      });
+      return { tokens };
     });
 
-    return tokens;
+    if (result.tokens) return result.tokens;
+    // deleteMany: a concurrent refresh may have already consumed the row.
+    await this.prisma.refreshToken.deleteMany({
+      where: { id: result.expired },
+    });
+    throw coded(
+      new UnauthorizedException('Refresh token has expired'),
+      ErrorCode.REFRESH_TOKEN_EXPIRED,
+    );
   }
 
   async revokeRefreshToken(refreshToken?: string): Promise<void> {
@@ -403,24 +418,37 @@ export class AuthService {
     }
   }
 
-  /** Signs out every device but [keepRefreshToken]'s, or all without one. */
+  /**
+   * Signs out every device but [keepRefreshToken]'s, or all without one.
+   * With [endAccessTokens] the access tokens already handed out stop working
+   * too; the kept device then gets a new one with its refresh token.
+   */
   async revokeOtherRefreshTokens(
     userId: string,
     keepRefreshToken?: string,
+    { endAccessTokens = false } = {},
   ): Promise<void> {
-    if (!keepRefreshToken) {
-      await this.prisma.refreshToken.deleteMany({ where: { userId } });
-      return;
-    }
-    const kept = await this.prisma.refreshToken.findUnique({
-      where: { token: keepRefreshToken },
-    });
-    await this.prisma.refreshToken.deleteMany({
-      where:
-        kept?.userId === userId
-          ? { userId, sessionId: { not: kept.sessionId } }
-          : { userId, token: { not: keepRefreshToken } },
-    });
+    const kept = keepRefreshToken
+      ? await this.prisma.refreshToken.findUnique({
+          where: { token: keepRefreshToken },
+        })
+      : null;
+    await this.prisma.$transaction([
+      // First, so it holds the lock a refresh takes (see refreshTokens).
+      endAccessTokens
+        ? this.prisma.user.update({
+            where: { id: userId },
+            data: END_ACCESS_TOKENS,
+          })
+        : lockUser(this.prisma, userId),
+      this.prisma.refreshToken.deleteMany({
+        where: !keepRefreshToken
+          ? { userId }
+          : kept?.userId === userId
+            ? { userId, sessionId: { not: kept.sessionId } }
+            : { userId, token: { not: keepRefreshToken } },
+      }),
+    ]);
   }
 
   /** The devices signed in as this person, the one asking first. */
@@ -449,9 +477,11 @@ export class AuthService {
   }
 
   async revokeSession(userId: string, sessionId: string): Promise<void> {
-    const { count } = await this.prisma.refreshToken.deleteMany({
-      where: { userId, sessionId },
-    });
+    // Under the lock a refresh takes, so the session can't refresh past this.
+    const [, { count }] = await this.prisma.$transaction([
+      lockUser(this.prisma, userId),
+      this.prisma.refreshToken.deleteMany({ where: { userId, sessionId } }),
+    ]);
     if (count === 0)
       throw coded(
         new NotFoundException('Session not found'),
@@ -599,7 +629,8 @@ export class AuthService {
       BCRYPT_SALT_ROUNDS,
     );
 
-    // Whoever knew the old password is signed out everywhere else.
+    // Whoever knew the old password is signed out everywhere else. The user
+    // update goes first, so it holds the lock a refresh takes.
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: userId },
@@ -879,19 +910,34 @@ export class AuthService {
   }
 
   /**
-   * Create access and refresh token pair for a user.
-   * Used by login, register, and OIDC flows.
+   * Signs a device in, or carries [session] on to its next token. Runs under
+   * the user row's lock (see refreshTokens), inside [tx] when given.
    */
-  /** Signs a device in, or carries [session] on to its next token. */
   async createTokenPair(
     userId: string,
     email: string,
     session?: { sessionId: string; signedInAt: Date; userAgent: string | null },
-  ) {
-    const payload = { email, sub: userId };
+    tx?: Prisma.TransactionClient,
+  ): Promise<{ access_token: string; refresh_token: string }> {
+    if (!tx) {
+      return this.prisma.$transaction((inner) =>
+        this.createTokenPair(userId, email, session, inner),
+      );
+    }
+    const [row] = await lockUser(tx, userId);
+    if (!row) {
+      throw coded(
+        new UnauthorizedException('User not found'),
+        ErrorCode.USER_NOT_FOUND,
+      );
+    }
 
-    // Generate access token (short-lived)
-    const accessToken = this.jwtService.sign(payload);
+    // Generate access token (short-lived), tied to the session version.
+    const accessToken = this.jwtService.sign({
+      email,
+      sub: userId,
+      sv: row.sessionVersion,
+    });
 
     // Generate refresh token (long-lived)
     const refreshTokenString = this.generateRefreshTokenString();
@@ -899,7 +945,7 @@ export class AuthService {
     expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_VALIDITY_DAYS);
 
     // Store refresh token in database
-    await this.prisma.refreshToken.create({
+    await tx.refreshToken.create({
       data: {
         token: refreshTokenString,
         userId,

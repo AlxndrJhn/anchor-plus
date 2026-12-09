@@ -1,5 +1,16 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import request from 'supertest';
+import { JwtService } from '@nestjs/jwt';
+import { AuthService } from 'src/auth/auth.service';
+import { totpCode } from 'src/auth/utils/totp';
 import { REFRESH_TOKEN_REUSE_WINDOW_MS } from 'src/auth/constants/auth.constants';
 import { Actor, bodyOf, createE2EApp, E2EApp } from '../support';
 
@@ -89,6 +100,155 @@ describe('auth token refresh', () => {
 
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
+  });
+});
+
+describe('signing out everywhere', () => {
+  let ctx: E2EApp;
+  let user: Actor;
+  let admin: Actor;
+
+  beforeAll(async () => {
+    ctx = await createE2EApp();
+  });
+
+  afterAll(async () => {
+    await ctx.close();
+  });
+
+  beforeEach(async () => {
+    await ctx.resetDb();
+    admin = await ctx.registerUser('Admin');
+    await ctx.prisma.user.update({
+      where: { id: admin.id },
+      data: { isAdmin: true },
+    });
+    user = await ctx.registerUser();
+  });
+
+  const login = async (): Promise<TokenPair> =>
+    bodyOf<TokenPair>(
+      await request(ctx.http)
+        .post('/api/auth/login')
+        .send({ email: user.email, password: 'password-123' })
+        .expect(200),
+    );
+  const refresh = (refreshToken: string) =>
+    request(ctx.http)
+      .post('/api/auth/refresh')
+      .send({ refresh_token: refreshToken });
+  const me = (accessToken: string) =>
+    request(ctx.http)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+  const resetSignInSecurity = () =>
+    admin.http.post(`/api/admin/users/${user.id}/reset-sign-in-security`);
+  const realDelay = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  it('ends open access tokens when an admin resets sign-in security', async () => {
+    const phone = await login();
+    await me(phone.access_token).expect(200);
+
+    await resetSignInSecurity().expect(204);
+
+    await me(phone.access_token).expect(401);
+    await me(user.token).expect(401);
+    await refresh(phone.refresh_token).expect(401);
+    // Signing in again works as before.
+    await me((await login()).access_token).expect(200);
+  });
+
+  it('ends other devices when an authenticator is turned on, and keeps this one', async () => {
+    const thisDevice = await login();
+    const laptop = await login();
+    const { secret } = bodyOf<{ secret: string }>(
+      await request(ctx.http)
+        .post('/api/auth/two-step/setup')
+        .set('Authorization', `Bearer ${thisDevice.access_token}`)
+        .send({ password: 'password-123' })
+        .expect(200),
+    );
+    const code = totpCode(secret, Math.floor(Date.now() / 30_000));
+
+    await request(ctx.http)
+      .post('/api/auth/two-step/enable')
+      .set('Authorization', `Bearer ${thisDevice.access_token}`)
+      .send({ code, refreshToken: thisDevice.refresh_token })
+      .expect(200);
+
+    await me(laptop.access_token).expect(401);
+    await refresh(laptop.refresh_token).expect(401);
+    // This device refreshes into a new access token, as the apps do on a 401.
+    await me(thisDevice.access_token).expect(401);
+    const next = bodyOf<TokenPair>(
+      await refresh(thisDevice.refresh_token).expect(200),
+    );
+    await me(next.access_token).expect(200);
+  });
+
+  it('keeps the other devices signed in when one session is signed out', async () => {
+    const phone = await login();
+    const laptop = await login();
+    const laptopId = (await ctx.prisma.refreshToken.findUnique({
+      where: { token: laptop.refresh_token },
+    }))!.sessionId;
+
+    await request(ctx.http)
+      .delete(`/api/auth/sessions/${laptopId}`)
+      .set('Authorization', `Bearer ${phone.access_token}`)
+      .expect(204);
+
+    await refresh(laptop.refresh_token).expect(401);
+    await me(phone.access_token).expect(200);
+    await me(user.token).expect(200);
+    await refresh(phone.refresh_token).expect(200);
+  });
+
+  it('keeps no session alive when a reset lands in the middle of a refresh', async () => {
+    const session = await login();
+    const auth = ctx.get(AuthService);
+    let reset: Promise<number> | undefined;
+    const hook = vi
+      .spyOn(auth, 'createTokenPair')
+      .mockImplementationOnce(async (...args) => {
+        // The refresh token has been read and found good; now the admin
+        // resets. It waits for this refresh to finish, so don't wait for it
+        // forever here.
+        reset = (async () => (await resetSignInSecurity()).status)();
+        await Promise.race([reset, realDelay(300)]);
+        // The once-implementation is used up: this is the real one.
+        return auth.createTokenPair(...args);
+      });
+
+    const res = await refresh(session.refresh_token);
+    expect(hook).toHaveBeenCalled();
+    expect(await reset).toBe(204);
+    hook.mockRestore();
+
+    // Whichever went first, nothing from before or during the reset works.
+    if (res.status === 200) {
+      const fresh = bodyOf<TokenPair>(res);
+      await me(fresh.access_token).expect(401);
+      await refresh(fresh.refresh_token).expect(401);
+    } else {
+      expect(res.status).toBe(401);
+    }
+    await me(session.access_token).expect(401);
+    await refresh(session.refresh_token).expect(401);
+    expect(
+      await ctx.prisma.refreshToken.count({ where: { userId: user.id } }),
+    ).toBe(0);
+  });
+
+  it('keeps access tokens from before the update working', async () => {
+    const legacy = ctx
+      .get(JwtService)
+      .sign({ email: user.email, sub: user.id });
+
+    await me(legacy).expect(200);
+    await resetSignInSecurity().expect(204);
+    await me(legacy).expect(401);
   });
 });
 

@@ -25,6 +25,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { NoteState } from 'src/generated/prisma/enums';
 import { UserStatus } from 'src/generated/prisma/enums';
 import type { Prisma } from 'src/generated/prisma/client';
+import { END_ACCESS_TOKENS } from 'src/auth/utils/session-lock';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { BCRYPT_SALT_ROUNDS } from '../auth/constants/auth.constants';
@@ -388,10 +389,11 @@ export class AdminService {
     const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 
     // Whoever is signed in with the old password is signed out everywhere.
+    // The user update goes first, so it holds the lock a refresh takes.
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id },
-        data: { password: hashedPassword },
+        data: { password: hashedPassword, ...END_ACCESS_TOKENS },
       }),
       this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
     ]);
@@ -422,6 +424,7 @@ export class AdminService {
       );
 
     await this.prisma.$transaction([
+      // First, so it holds the lock a refresh takes (see lockUser).
       this.prisma.user.update({
         where: { id },
         data: {
@@ -432,6 +435,7 @@ export class AdminService {
           // Whoever took over the account must not keep using the API either;
           // the person creates a new token in Settings.
           apiToken: null,
+          ...END_ACCESS_TOKENS,
         },
       }),
       this.prisma.passkey.deleteMany({ where: { userId: id } }),
