@@ -33,6 +33,7 @@ describe('AuthService', () => {
     status: 'active' | 'pending';
     apiToken: string | null;
     passwordSignIn: boolean;
+    sessionVersion: number;
     createdAt: Date;
     updatedAt: Date;
   }
@@ -97,6 +98,7 @@ describe('AuthService', () => {
       status: 'active',
       apiToken: null,
       passwordSignIn: true,
+      sessionVersion: 0,
       createdAt: new Date(),
       updatedAt: new Date(),
       ...overrides,
@@ -126,6 +128,14 @@ describe('AuthService', () => {
     );
 
   const findUser = (where: UserWhere) => findUsers(where)[0] ?? null;
+
+  // The row lock: SELECT "sessionVersion" FROM "User" ... FOR UPDATE.
+  const queryRaw = vi.fn((_sql: TemplateStringsArray, id: string) => {
+    const user = users.get(id);
+    return Promise.resolve(
+      user ? [{ sessionVersion: user.sessionVersion }] : [],
+    );
+  });
 
   const prisma = {
     user: {
@@ -175,10 +185,14 @@ describe('AuthService', () => {
           data,
         }: {
           where: { id: string };
-          data: Partial<UserRecord>;
+          data: Partial<Omit<UserRecord, 'sessionVersion'>> & {
+            sessionVersion?: { increment: number };
+          };
         }) => {
           const user = users.get(where.id)!;
-          Object.assign(user, data);
+          const { sessionVersion, ...rest } = data;
+          Object.assign(user, rest);
+          if (sessionVersion) user.sessionVersion += sessionVersion.increment;
           return Promise.resolve(user);
         },
       ),
@@ -251,14 +265,18 @@ describe('AuthService', () => {
         },
       ),
     },
-    $transaction: vi.fn((operations: Promise<unknown>[]) =>
-      Promise.all(operations),
+    // One client stands in for the transaction's.
+    $transaction: vi.fn(
+      (operations: Promise<unknown>[] | ((tx: unknown) => unknown)) =>
+        typeof operations === 'function'
+          ? operations(prisma)
+          : Promise.all(operations),
     ),
+    $queryRaw: queryRaw,
   } as unknown as PrismaService;
 
-  const jwtService = {
-    sign: vi.fn(() => 'signed-access-token'),
-  } as unknown as JwtService;
+  const sign = vi.fn<(payload: object) => string>(() => 'signed-access-token');
+  const jwtService = { sign } as unknown as JwtService;
 
   const settingsService = {
     getRegistrationMode: vi.fn(() => Promise.resolve(registrationMode)),
@@ -585,6 +603,35 @@ describe('AuthService', () => {
       expect(refreshTokens.has(token)).toBe(false);
     });
 
+    it('signs the session version into the new access token', async () => {
+      const token = await loginAndGetRefreshToken();
+      users.get('u1')!.sessionVersion = 3;
+      sign.mockClear();
+
+      await service.refreshTokens(token);
+
+      expect(sign).toHaveBeenCalledWith(
+        expect.objectContaining({ sub: 'u1', sv: 3 }),
+      );
+    });
+
+    it('hands out nothing when a sign-out lands before it gets the lock', async () => {
+      const token = await loginAndGetRefreshToken();
+      const before = refreshTokens.size;
+      // The sign-out deletes the tokens while this refresh waits for the lock.
+      queryRaw.mockImplementationOnce(() => {
+        refreshTokens.clear();
+        return Promise.resolve([{ sessionVersion: 1 }]);
+      });
+      sign.mockClear();
+
+      await expect(service.refreshTokens(token)).rejects.toThrow(
+        'Invalid refresh token',
+      );
+      expect(sign).not.toHaveBeenCalled();
+      expect(refreshTokens.size).toBe(before - 1);
+    });
+
     it('rejects tokens of users that became pending', async () => {
       const token = await loginAndGetRefreshToken();
       users.get('u1')!.status = 'pending';
@@ -667,6 +714,20 @@ describe('AuthService', () => {
 
       expect([...refreshTokens.keys()]).toEqual(['someone-else']);
     });
+
+    it('leaves access tokens alone unless asked to end them', async () => {
+      addUser({ id: 'u1' });
+      addToken('this-device', 'u1');
+
+      await service.revokeOtherRefreshTokens('u1', 'this-device');
+      expect(users.get('u1')!.sessionVersion).toBe(0);
+
+      await service.revokeOtherRefreshTokens('u1', 'this-device', {
+        endAccessTokens: true,
+      });
+      expect(users.get('u1')!.sessionVersion).toBe(1);
+      expect([...refreshTokens.keys()]).toEqual(['this-device']);
+    });
   });
 
   describe('sessions', () => {
@@ -730,6 +791,8 @@ describe('AuthService', () => {
       await service.revokeSession('u1', 'laptop');
 
       expect([...refreshTokens.keys()]).toEqual(['phone']);
+      // The other devices' access tokens keep working.
+      expect(users.get('u1')!.sessionVersion).toBe(0);
     });
 
     it("won't sign out someone else's session", async () => {

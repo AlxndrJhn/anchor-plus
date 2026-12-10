@@ -36,7 +36,10 @@ describe('two-step on a provider sign-in', () => {
 
   const turnOnTwoStep = async () => {
     const setup = bodyOf<{ secret: string }>(
-      await user.http.post('/api/auth/two-step/setup').expect(200),
+      await user.http
+        .post('/api/auth/two-step/setup')
+        .send({ password: 'password-123' })
+        .expect(200),
     );
     await user.http
       .post('/api/auth/two-step/enable')

@@ -182,6 +182,7 @@ describe('AdminService.resetSignInSecurity', () => {
         totpRecoveryCodes: [],
         passwordSignIn: true,
         apiToken: null,
+        sessionVersion: { increment: 1 },
       },
     });
     expect(prisma.passkey.deleteMany).toHaveBeenCalledWith({
@@ -235,10 +236,14 @@ describe('AdminService.resetPassword', () => {
     const result = await service.resetPassword('u1', 'a-new-password');
 
     const [args] = prisma.user.update.mock.calls[0] as [
-      { where: { id: string }; data: { password: string } },
+      {
+        where: { id: string };
+        data: { password: string; sessionVersion: unknown };
+      },
     ];
     expect(args.where).toEqual({ id: 'u1' });
     expect(args.data.password).toMatch(/^\$2[aby]\$/);
+    expect(args.data.sessionVersion).toEqual({ increment: 1 });
     expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
     });
