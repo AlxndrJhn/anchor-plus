@@ -425,6 +425,9 @@ export class AdminService {
           totpLastStep: null,
           totpRecoveryCodes: [],
           passwordSignIn: true,
+          // Whoever took over the account must not keep using the API either;
+          // the person creates a new token in Settings.
+          apiToken: null,
         },
       }),
       this.prisma.passkey.deleteMany({ where: { userId: id } }),
