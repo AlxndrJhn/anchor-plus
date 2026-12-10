@@ -114,6 +114,14 @@ class AuthController extends _$AuthController {
     return true;
   }
 
+  /// After [loginWithOidc] threw a [TwoStepRequiredFailure] with a
+  /// [ProviderSignIn]: the same sign-in, with the authenticator app's code.
+  Future<void> finishOidcSignIn(ProviderSignIn signIn, String code) async {
+    await _signedIn(
+      await ref.read(authRepositoryProvider).finishOidcSignIn(signIn, code),
+    );
+  }
+
   Future<void> _signedIn(User user) async {
     // What was written here without an account goes up with this one,
     // moved before the account's database opens (signing in again after

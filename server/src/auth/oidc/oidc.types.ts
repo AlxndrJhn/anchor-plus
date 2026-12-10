@@ -62,9 +62,12 @@ export interface OidcAuthResult {
   redirectUrl?: string;
 }
 
-export interface OidcExchangeResult {
-  access_token: string;
-  refresh_token: string;
-  user: OidcUserPayload;
+/**
+ * The provider vouched for this person. No session exists yet: it is handed
+ * out when the one-time code is exchanged, after the authenticator app's code
+ * when the account has one.
+ */
+export interface OidcSignIn {
+  userId: string;
   redirectUrl: string;
 }

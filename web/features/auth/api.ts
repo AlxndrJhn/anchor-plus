@@ -127,11 +127,19 @@ export async function redeemMagicLogin(code: string): Promise<AuthResponse> {
     .json<AuthResponse>();
 }
 
+/**
+ * Trades the provider sign-in's one-time code for a session. An account with
+ * an authenticator app needs [totp] too: without it the server answers
+ * TWO_STEP_REQUIRED and keeps the code for a few minutes.
+ */
 export async function exchangeOidcCode(
   code: string,
+  totp?: string,
 ): Promise<OidcExchangeResponse> {
   return api
-    .post("api/auth/oidc/exchange", { json: { code } })
+    .post("api/auth/oidc/exchange", {
+      json: totp ? { code, totp } : { code },
+    })
     .json<OidcExchangeResponse>();
 }
 

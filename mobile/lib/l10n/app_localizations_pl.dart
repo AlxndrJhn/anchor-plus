@@ -220,6 +220,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zgubiłeś telefon? Wpisz zamiast tego jeden z kodów odzyskiwania.';
 
   @override
+  String get authProviderCodeTitle => 'Jeszcze jeden krok';
+
+  @override
+  String authProviderCodeSubtitle(String provider) {
+    return '$provider potwierdził Twoją tożsamość. Wpisz kod z aplikacji uwierzytelniającej, aby dokończyć logowanie.';
+  }
+
+  @override
   String get authEnterTwoStepCode =>
       'Wpisz kod z aplikacji uwierzytelniającej.';
 

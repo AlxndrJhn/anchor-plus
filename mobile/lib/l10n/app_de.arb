@@ -63,6 +63,8 @@
   "authPasswordTooShort": "{count, plural, =1{Verwende mindestens 1 Zeichen.} other{Verwende mindestens {count} Zeichen.}}",
   "fieldTwoStepCode": "Code aus deiner Authenticator-App",
   "authTwoStepCodeHelp": "Handy verloren? Gib stattdessen einen deiner Wiederherstellungscodes ein.",
+  "authProviderCodeTitle": "Noch ein Schritt",
+  "authProviderCodeSubtitle": "{provider} hat dich angemeldet. Gib den Code aus deiner Authenticator-App ein, um fertig zu werden.",
   "authEnterTwoStepCode": "Gib den Code aus deiner Authenticator-App ein.",
   "authWrongTwoStepCode": "Dieser Code ist nicht richtig. Prüfe deine Authenticator-App und versuch es noch einmal.",
   "authPasskeyOnly": "Dieses Konto meldet sich mit einem Passkey an. Melde dich im Web an und scanne dann den QR-Code unter Einstellungen › Anmeldung am Handy.",

@@ -43,6 +43,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with FormSubmit {
   /// Asked for once the password was right and two-step sign-in is on.
   bool _needsCode = false;
 
+  /// A provider signed the person in, and the account's authenticator app
+  /// still has to: its code is asked for, then sent with this.
+  ProviderSignIn? _providerSignIn;
+
   @override
   void dispose() {
     _email.dispose();
@@ -56,7 +60,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with FormSubmit {
 
   void _failed(Object error) {
     if (error is TwoStepRequiredFailure) {
-      setState(() => _needsCode = true);
+      setState(() {
+        if (error.providerSignIn case final signIn?) {
+          _providerSignIn = signIn;
+        } else {
+          _needsCode = true;
+        }
+      });
       _code.clear();
       if (error.wasWrong) {
         showError(context.l10n.authWrongTwoStepCode, field: AuthField.code);
@@ -113,6 +123,86 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with FormSubmit {
     onFailure: _failed,
   );
 
+  Future<void> _finishProviderSignIn() async {
+    final signIn = _providerSignIn;
+    if (signIn == null) return;
+    if (!checkFields([
+      (
+        AuthField.code,
+        _codeFocus,
+        _code.text.trim().isEmpty ? context.l10n.authEnterTwoStepCode : null,
+      ),
+    ])) {
+      return;
+    }
+    await submit(
+      () => ref
+          .read(authControllerProvider.notifier)
+          .finishOidcSignIn(signIn, _code.text.trim()),
+      tag: _SignInMethod.provider,
+      onSuccess: Haptics.success,
+      onFailure: _failed,
+    );
+  }
+
+  /// Back to the sign-in options, from the provider sign-in's code step.
+  void _cancelProviderSignIn() {
+    _code.clear();
+    clearError(AuthField.code);
+    setState(() => _providerSignIn = null);
+  }
+
+  Widget _providerCodePage(ProviderSignIn signIn) {
+    final l10n = context.l10n;
+    final density = context.density;
+    final isBusy = isSubmitting();
+    return FormPage(
+      title: l10n.authSignIn,
+      isTitleShown: false,
+      showBack: false,
+      topPadding: density.space32,
+      bottomBar: AppButton(
+        label: l10n.authSignIn,
+        busyLabel: l10n.authSigningIn,
+        isBusy: isSubmitting(_SignInMethod.provider),
+        hasShadow: true,
+        onPressed: isBusy ? null : _finishProviderSignIn,
+      ),
+      children: [
+        PageHeading(
+          title: l10n.authProviderCodeTitle,
+          subtitle: l10n.authProviderCodeSubtitle(signIn.providerName),
+          hasIcon: true,
+        ),
+        SizedBox(height: density.space24),
+        FormNotices(
+          errorMessage: errorMessage,
+          offlineText: l10n.authOfflineSignIn,
+        ),
+        AppTextField(
+          controller: _code,
+          focusNode: _codeFocus,
+          label: l10n.fieldTwoStepCode,
+          help: l10n.authTwoStepCodeHelp,
+          error: errorOf(AuthField.code),
+          autofocus: true,
+          autocorrect: false,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          textInputAction: TextInputAction.go,
+          onChanged: (_) => clearError(AuthField.code),
+          onSubmitted: (_) => _finishProviderSignIn(),
+        ),
+        SizedBox(height: density.space16),
+        AppButton(
+          label: l10n.commonBack,
+          icon: LucideIcons.arrowLeft,
+          kind: AppButtonKind.secondary,
+          onPressed: isBusy ? null : _cancelProviderSignIn,
+        ),
+      ],
+    );
+  }
+
   /// Notes stay on this phone until a server is connected again.
   Future<void> _useWithoutServer() async {
     await ref.read(serverConfigProvider.notifier).useWithoutServer();
@@ -121,6 +211,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with FormSubmit {
 
   @override
   Widget build(BuildContext context) {
+    if (_providerSignIn case final signIn?) return _providerCodePage(signIn);
     final isBusy = isSubmitting();
     final server = ref.watch(serverUrlProvider);
     final oidc = ref.watch(oidcConfigProvider).value;

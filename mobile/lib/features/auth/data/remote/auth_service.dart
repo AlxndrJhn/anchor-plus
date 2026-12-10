@@ -152,15 +152,19 @@ class AuthService {
   }
 
   /// The first provider goes without its ID, so older servers take it too.
+  /// [totp] is the authenticator app's code (or a recovery code), for an
+  /// account that has one.
   Future<Map<String, dynamic>> exchangeOidcMobileToken(
     String accessToken, {
     String providerId = firstOidcProviderId,
+    String? totp,
   }) => _send(
     () => _dio.post(
       '/api/auth/oidc/exchange/mobile',
       data: {
         'access_token': accessToken,
         if (providerId != firstOidcProviderId) 'provider': providerId,
+        if (totp != null && totp.isNotEmpty) 'totp': totp,
       },
     ),
   );

@@ -115,7 +115,7 @@ Actions"; the workflow is `.github/workflows/pages.yml`, and
 | Double-tap the New Note button to paste the clipboard into a new note | | ✓ |
 | Sign in on your phone without a password: the web's Settings › Sign in on your phone shows a QR code to scan from the app's first screen, or copies a magic link that opens the app and signs in (each works once, within 10 minutes) | ✓ | ✓ |
 | Sign in with a passkey (fingerprint, face, screen lock or security key), and turn password sign-in off once you have one (Settings › Sign-in security; needs https) | ✓ | |
-| Two-step sign-in with an authenticator app (Aegis, Google Authenticator, 1Password…), with ten one-time recovery codes; the Android app asks for the code too | ✓ | ✓ |
+| Two-step sign-in with an authenticator app (Aegis, Google Authenticator, 1Password…), with ten one-time recovery codes; the Android app asks for the code too, and so does signing in through an OIDC provider | ✓ | ✓ |
 | Updates itself from its GitHub releases (Settings › Updates) | | ✓ |
 | Install and update it with F-Droid, from releases or also release candidates ([F-Droid](#f-droid)) | | ✓ |
 | A new note gets the tag the list is filtered by | | ✓ |
@@ -1098,8 +1098,9 @@ work start with "(thanks to …)", so `git log --grep "thanks to"` finds them.
   [Buy them a coffee](https://www.buymeacoffee.com/zahid)
 - **[GitGitro](https://github.com/GitGitro)**: extra headers for an access
   proxy in front of the server. [Buy them a coffee](https://buymeacoffee.com/gitro)
-- **[bl4ckh4nd](https://github.com/bl4ckh4nd)**: the Columns layout, and the
-  ideas behind encrypted authenticator keys and signing out other devices.
+- **[bl4ckh4nd](https://github.com/bl4ckh4nd)**: the Columns layout, the
+  ideas behind encrypted authenticator keys and signing out other devices, and
+  asking for the authenticator code on OIDC sign-ins too.
 - **[assuse](https://github.com/assuse)**: the Simplified and Traditional
   Chinese translations.
 - **[monsterlag](https://github.com/monsterlag)**: the guide to OIDC providers

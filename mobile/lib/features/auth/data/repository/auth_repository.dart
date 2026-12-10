@@ -237,11 +237,35 @@ class AuthRepository {
       return null;
     }
 
-    return _saveSession(
-      await _authService.exchangeOidcMobileToken(
-        idpAccessToken,
+    return _exchangeOidc(
+      ProviderSignIn(
+        accessToken: idpAccessToken,
         providerId: provider.id,
+        providerName: provider.name,
       ),
     );
+  }
+
+  /// Finishes a provider sign-in that asked for the authenticator app's code.
+  Future<User> finishOidcSignIn(ProviderSignIn signIn, String code) =>
+      _exchangeOidc(signIn, code: code);
+
+  /// Throws [TwoStepRequiredFailure] carrying [signIn] when the account wants
+  /// the authenticator app's code, or the one sent was wrong.
+  Future<User> _exchangeOidc(ProviderSignIn signIn, {String? code}) async {
+    final Map<String, dynamic> session;
+    try {
+      session = await _authService.exchangeOidcMobileToken(
+        signIn.accessToken,
+        providerId: signIn.providerId,
+        totp: code,
+      );
+    } on TwoStepRequiredFailure catch (failure) {
+      throw TwoStepRequiredFailure(
+        wasWrong: failure.wasWrong,
+        providerSignIn: signIn,
+      );
+    }
+    return _saveSession(session);
   }
 }

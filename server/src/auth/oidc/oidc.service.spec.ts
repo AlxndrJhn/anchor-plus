@@ -1,13 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestException, Logger } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  BadRequestException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { OidcService } from './oidc.service';
 import { AuthService } from '../auth.service';
 import { OidcConfigService } from './oidc-config.service';
 import { OidcClientService } from './oidc-client.service';
 import { OidcStateService } from './oidc-state.service';
 import { OidcUserService } from './oidc-user.service';
+import { TwoStepService } from '../two-step.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import { UserStatus } from '../../generated/prisma/enums';
-import type { OidcAuthResult } from './oidc.types';
+import { ErrorCode } from '../../common/errors/coded';
+import type { OidcSignIn } from './oidc.types';
 
 describe('OidcService redirects', () => {
   const APP_URL = 'https://notes.example.com';
@@ -64,11 +71,41 @@ describe('OidcService redirects', () => {
       Promise.resolve({ access_token: 'access', refresh_token: 'refresh' }),
     ),
   };
+  const user = {
+    id: 'user-1',
+    email: 'pat@example.com',
+    name: 'Pat',
+    profileImage: null,
+    isAdmin: false,
+    status: UserStatus.active as UserStatus,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const prisma = {
+    user: { findUnique: vi.fn(() => Promise.resolve(user)) },
+  };
+  // Like the real one: passes when two-step is off, else wants 123456.
+  let twoStepOn = false;
+  const twoStepService = {
+    checkSignIn: vi.fn((_userId: string, code: string | undefined) => {
+      if (!twoStepOn) return Promise.resolve();
+      if (!code?.trim())
+        return Promise.reject(
+          new UnauthorizedException({ code: ErrorCode.TWO_STEP_REQUIRED }),
+        );
+      if (code !== '123456')
+        return Promise.reject(
+          new UnauthorizedException({ code: ErrorCode.TWO_STEP_CODE_WRONG }),
+        );
+      return Promise.resolve();
+    }),
+  };
 
   let service: OidcService;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    twoStepOn = false;
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     service = new OidcService(
       authService as unknown as AuthService,
@@ -76,6 +113,8 @@ describe('OidcService redirects', () => {
       oidcClientService as unknown as OidcClientService,
       oidcStateService as unknown as OidcStateService,
       oidcUserService as unknown as OidcUserService,
+      twoStepService as unknown as TwoStepService,
+      prisma as unknown as PrismaService,
     );
   });
 
@@ -101,7 +140,7 @@ describe('OidcService redirects', () => {
     );
   };
   const finishSignIn = (redirectUrl: string) =>
-    finishCallback(redirectUrl) as Promise<OidcAuthResult>;
+    finishCallback(redirectUrl) as Promise<OidcSignIn>;
 
   describe('when signing in starts', () => {
     it.each([
@@ -232,6 +271,141 @@ describe('OidcService redirects', () => {
         expect.anything(),
         { issuer: 'https://sso.example.org/realms/staff', isPrimary: false },
       );
+    });
+  });
+
+  describe('two-step on a provider sign-in', () => {
+    // A real store, so the exchange code's life is the real one.
+    let store: OidcStateService;
+    let withStore: OidcService;
+
+    beforeEach(() => {
+      store = new OidcStateService();
+      withStore = new OidcService(
+        authService as unknown as AuthService,
+        oidcConfigService as unknown as OidcConfigService,
+        oidcClientService as unknown as OidcClientService,
+        store,
+        oidcUserService as unknown as OidcUserService,
+        twoStepService as unknown as TwoStepService,
+        prisma as unknown as PrismaService,
+      );
+    });
+    afterEach(() => {
+      store.onModuleDestroy();
+      vi.useRealTimers();
+    });
+
+    const codeOf = (error: unknown) =>
+      (
+        (error as UnauthorizedException).getResponse() as {
+          code?: string;
+        }
+      ).code;
+
+    it('makes no tokens when the provider sends the person back', async () => {
+      expect(await finishSignIn('/notes')).toEqual({
+        userId: 'user-1',
+        redirectUrl: '/notes',
+      });
+      expect(authService.createTokenPair).not.toHaveBeenCalled();
+    });
+
+    it('signs an account without an authenticator app straight in, once', async () => {
+      const code = withStore.createExchangeCode({
+        userId: 'user-1',
+        redirectUrl: '/notes',
+      });
+      const result = await withStore.exchangeCode(code);
+      expect(result).toMatchObject({
+        access_token: 'access',
+        refresh_token: 'refresh',
+        redirectUrl: '/notes',
+        user: { id: 'user-1', email: 'pat@example.com' },
+      });
+      await expect(withStore.exchangeCode(code)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('asks for the code, keeps the exchange code, and signs in with it', async () => {
+      twoStepOn = true;
+      const code = withStore.createExchangeCode({
+        userId: 'user-1',
+        redirectUrl: '/',
+      });
+
+      const missing = await withStore
+        .exchangeCode(code)
+        .catch((e: unknown) => e);
+      expect(missing).toBeInstanceOf(UnauthorizedException);
+      expect(codeOf(missing)).toBe(ErrorCode.TWO_STEP_REQUIRED);
+
+      const wrong = await withStore
+        .exchangeCode(code, '000000')
+        .catch((e: unknown) => e);
+      expect(codeOf(wrong)).toBe(ErrorCode.TWO_STEP_CODE_WRONG);
+      expect(authService.createTokenPair).not.toHaveBeenCalled();
+
+      await expect(
+        withStore.exchangeCode(code, '123456'),
+      ).resolves.toMatchObject({ access_token: 'access' });
+      expect(twoStepService.checkSignIn).toHaveBeenLastCalledWith(
+        'user-1',
+        '123456',
+      );
+      await expect(withStore.exchangeCode(code, '123456')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('gives a few minutes to type the code, but no more', async () => {
+      vi.useFakeTimers();
+      twoStepOn = true;
+      const code = withStore.createExchangeCode({
+        userId: 'user-1',
+        redirectUrl: '/',
+      });
+      await expect(withStore.exchangeCode(code)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      vi.advanceTimersByTime(3 * 60 * 1000);
+      // Asking again doesn't keep it longer.
+      await expect(withStore.exchangeCode(code)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      vi.advanceTimersByTime(2 * 60 * 1000 + 1);
+      await expect(withStore.exchangeCode(code, '123456')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('turns down an account still waiting for approval', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({
+        ...user,
+        status: UserStatus.pending,
+      });
+      const code = withStore.createExchangeCode({
+        userId: 'user-1',
+        redirectUrl: '/',
+      });
+      await expect(withStore.exchangeCode(code)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(authService.createTokenPair).not.toHaveBeenCalled();
+    });
+
+    it('asks the phone for the code too', async () => {
+      twoStepOn = true;
+      const missing = await withStore
+        .exchangeMobileToken('idp-token')
+        .catch((e: unknown) => e);
+      expect(codeOf(missing)).toBe(ErrorCode.TWO_STEP_REQUIRED);
+      expect(authService.createTokenPair).not.toHaveBeenCalled();
+
+      await expect(
+        withStore.exchangeMobileToken('idp-token', 'default', '123456'),
+      ).resolves.toMatchObject({ access_token: 'access', redirectUrl: '/' });
     });
   });
 });

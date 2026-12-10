@@ -3,15 +3,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { HTTPError } from "ky";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { errorCodeOf } from "@/lib/api/error-code";
 import { translate } from "@/lib/i18n";
 import { firstName } from "@/lib/utils";
 import { exchangeOidcCode, getOidcConfig } from "../api";
 import { useAuthStore } from "../store";
-import type { OidcConfig } from "../types";
+import type { OidcConfig, OidcExchangeResponse } from "../types";
 import { getSafeRedirectUrl } from "../utils/redirect";
+import { isTwoStepRequired } from "../utils/sign-in-error";
 import { FIRST_PROVIDER_ID } from "../utils/sign-in-providers";
 
 /**
@@ -91,7 +92,18 @@ export type ProviderSignInFailure =
   | { by: "provider"; message: string }
   | { by: "server"; status: number; message: string; code?: string };
 
-/** Handles the OIDC callback: ?code=...&redirect=... (no JWT in the URL). */
+const failureOf = (err: unknown): ProviderSignInFailure => ({
+  by: "server",
+  status: err instanceof HTTPError ? err.response.status : 0,
+  message: err instanceof Error ? err.message : "",
+  code: errorCodeOf(err),
+});
+
+/**
+ * Handles the OIDC callback: ?code=...&redirect=... (no JWT in the URL). When
+ * the account has an authenticator app, [needsCode] turns true: the page asks
+ * for its code and hands it to [submitCode], which finishes the sign-in.
+ */
 export function useOidcCallback() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -101,6 +113,24 @@ export function useOidcCallback() {
     () => searchParams.has("code") && !searchParams.has("error"),
   );
   const [failure, setFailure] = useState<ProviderSignInFailure | null>(null);
+  // The one-time code, kept while the authenticator app's code is asked for.
+  const [pendingCode, setPendingCode] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<Error | null>(null);
+  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
+
+  const signedIn = useCallback(
+    (result: OidcExchangeResponse) => {
+      // GuestGuard navigates once signed in.
+      setAuth(result.user, result.access_token, result.refresh_token);
+      setInitialized(true);
+      toast.success(
+        translate("auth.toasts")("welcomeBack", {
+          name: firstName(result.user.name),
+        }),
+      );
+    },
+    [setAuth, setInitialized],
+  );
 
   useEffect(() => {
     const code = searchParams.get("code");
@@ -127,31 +157,67 @@ export function useOidcCallback() {
 
     if (code && !processedRef.current) {
       processedRef.current = true;
+      const redirect = searchParams.get("redirect");
       exchangeOidcCode(code)
-        .then((result) => {
-          // GuestGuard navigates once signed in.
-          setAuth(result.user, result.access_token, result.refresh_token);
-          setInitialized(true);
-          toast.success(
-            translate("auth.toasts")("welcomeBack", {
-              name: firstName(result.user.name),
-            }),
-          );
-        })
+        .then(signedIn)
         .catch((err: unknown) => {
-          setFailure({
-            by: "server",
-            status: err instanceof HTTPError ? err.response.status : 0,
-            message: err instanceof Error ? err.message : "",
-            code: errorCodeOf(err),
-          });
+          if (err instanceof Error && isTwoStepRequired(err)) {
+            setPendingCode(code);
+            // Off the address bar; where to go afterwards stays for GuestGuard.
+            router.replace(
+              redirect
+                ? `/login?redirect=${encodeURIComponent(redirect)}`
+                : "/login",
+            );
+            return;
+          }
+          setFailure(failureOf(err));
           router.replace("/login");
         })
         .finally(() => {
           setIsProcessing(false);
         });
     }
-  }, [searchParams, router, setAuth, setInitialized]);
+  }, [searchParams, router, signedIn]);
 
-  return { isProcessing, failure, clearFailure: () => setFailure(null) };
+  const submitCode = (totp: string) => {
+    if (!pendingCode || isSubmittingCode) return;
+    setIsSubmittingCode(true);
+    setCodeError(null);
+    exchangeOidcCode(pendingCode, totp)
+      .then((result) => {
+        setPendingCode(null);
+        signedIn(result);
+      })
+      .catch((err: unknown) => {
+        const error = err instanceof Error ? err : new Error(String(err));
+        // A wrong code, or too many: the sign-in waits for another try.
+        if (
+          isTwoStepRequired(error) ||
+          (err instanceof HTTPError && err.response.status === 429)
+        ) {
+          setCodeError(error);
+          return;
+        }
+        // Most likely the sign-in ran out: start again from the provider.
+        setPendingCode(null);
+        setFailure(failureOf(err));
+      })
+      .finally(() => setIsSubmittingCode(false));
+  };
+
+  return {
+    isProcessing,
+    failure,
+    clearFailure: () => setFailure(null),
+    needsCode: pendingCode !== null,
+    submitCode,
+    isSubmittingCode,
+    codeError,
+    clearCodeError: () => setCodeError(null),
+    cancelCode: () => {
+      setPendingCode(null);
+      setCodeError(null);
+    },
+  };
 }

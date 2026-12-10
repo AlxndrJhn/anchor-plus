@@ -59,6 +59,8 @@
   "authPasswordTooShort": "{count, plural, other{請至少使用 {count} 個字元。}}",
   "fieldTwoStepCode": "驗證器應用程式中的驗證碼",
   "authTwoStepCodeHelp": "手機遺失了？請改為輸入一組復原碼。",
+  "authProviderCodeTitle": "還差一步",
+  "authProviderCodeSubtitle": "{provider} 已確認你的身分。請輸入驗證器應用程式中的驗證碼以完成登入。",
   "authEnterTwoStepCode": "請輸入驗證器應用程式中的驗證碼。",
   "authWrongTwoStepCode": "驗證碼不正確。請檢查你的驗證器應用程式後再試一次。",
   "authPasskeyOnly": "此帳號使用通行金鑰登入。請先在網頁版登入，然後掃描「設定 › 手機登入」中的 QR 碼。",

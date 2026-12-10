@@ -458,6 +458,18 @@ abstract class AppLocalizations {
   /// **'Lost your phone? Enter one of your recovery codes instead.'**
   String get authTwoStepCodeHelp;
 
+  /// Heading on the sign-in page when a sign-in provider has signed the person in but the account also needs the code from its authenticator app.
+  ///
+  /// In en, this message translates to:
+  /// **'One more step'**
+  String get authProviderCodeTitle;
+
+  /// Under that heading: what is still needed.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} signed you in. Enter the code from your authenticator app to finish.'**
+  String authProviderCodeSubtitle(String provider);
+
   /// Shown under the authenticator code field when the password was right but the account also needs a code.
   ///
   /// In en, this message translates to:

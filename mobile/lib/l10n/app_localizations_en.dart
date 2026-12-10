@@ -215,6 +215,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lost your phone? Enter one of your recovery codes instead.';
 
   @override
+  String get authProviderCodeTitle => 'One more step';
+
+  @override
+  String authProviderCodeSubtitle(String provider) {
+    return '$provider signed you in. Enter the code from your authenticator app to finish.';
+  }
+
+  @override
   String get authEnterTwoStepCode =>
       'Enter the code from your authenticator app.';
 

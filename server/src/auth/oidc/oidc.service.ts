@@ -14,10 +14,13 @@ import { OidcConfigService } from './oidc-config.service';
 import { OidcClientService } from './oidc-client.service';
 import { OidcStateService } from './oidc-state.service';
 import { OidcUserService } from './oidc-user.service';
+import { TwoStepService } from '../two-step.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import { UserStatus } from '../../generated/prisma/enums';
 import type {
   OidcAuthResult,
   OidcIdentityKey,
+  OidcSignIn,
   OidcUserClaims,
 } from './oidc.types';
 import { getErrorMessage } from './oidc.utils';
@@ -36,6 +39,8 @@ export class OidcService {
     private readonly oidcClientService: OidcClientService,
     private readonly oidcStateService: OidcStateService,
     private readonly oidcUserService: OidcUserService,
+    private readonly twoStepService: TwoStepService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /**
@@ -106,13 +111,15 @@ export class OidcService {
   }
 
   /**
-   * Handle OIDC callback - exchange code for tokens and create/link user
+   * Handle OIDC callback - exchange code for tokens and create/link user.
+   * Hands out no session: that happens when the one-time code is exchanged,
+   * after the authenticator app's code when the account has one.
    */
   async handleCallback(
     callbackUrl: string,
     stateFromProvider: string,
     providerId: string = PRIMARY_OIDC_PROVIDER_ID,
-  ): Promise<OidcAuthResult | { linked: true }> {
+  ): Promise<OidcSignIn | { linked: true }> {
     // Retrieve and validate state. It must come back to the callback of the
     // provider it was sent to, so one provider can't answer for another.
     const storedState = this.oidcStateService.getState(stateFromProvider);
@@ -188,25 +195,8 @@ export class OidcService {
         );
       }
 
-      // Generate access and refresh tokens
-      const tokens = await this.authService.createTokenPair(
-        user.id,
-        user.email,
-      );
-
       return {
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          profileImage: user.profileImage,
-          isAdmin: user.isAdmin,
-          status: user.status,
-          createdAt: user.createdAt,
-          updatedAt: user.updatedAt,
-        },
+        userId: user.id,
         redirectUrl:
           this.validateRedirectUrl(storedState.redirectUrl, '/') ?? '/',
       };
@@ -238,42 +228,96 @@ export class OidcService {
   }
 
   /**
-   * Create a short-lived one-time code that can be exchanged for the auth result.
+   * Create a short-lived one-time code that stands for the provider sign-in.
    * Used to avoid passing the JWT in the redirect URL.
    */
-  createExchangeCode(result: OidcAuthResult): string {
+  createExchangeCode(signIn: OidcSignIn): string {
     const code = randomBytes(32).toString('hex');
-    this.oidcStateService.storeExchangeResult(code, {
-      access_token: result.access_token,
-      refresh_token: result.refresh_token,
-      user: result.user,
-      redirectUrl: result.redirectUrl ?? '/',
-    });
+    this.oidcStateService.storeExchangeResult(code, signIn);
     return code;
   }
 
   /**
-   * Exchange a one-time code for the auth result. Code is consumed (single-use).
+   * Exchange a one-time code for a session. An account with an authenticator
+   * app needs its code too ([totp], or a recovery code), answered like the
+   * password sign-in answers. The exchange code survives a missing or wrong
+   * code until it expires, so the person can try again; the authenticator's
+   * own lockout limits the guesses. It is used up once a session is made.
    */
-  exchangeCode(code: string): OidcAuthResult {
-    const result = this.oidcStateService.consumeExchangeCode(code);
-    if (!result) {
+  async exchangeCode(code: string, totp?: string): Promise<OidcAuthResult> {
+    const signIn = this.oidcStateService.peekExchangeCode(code);
+    if (!signIn) {
+      throw this.loginCodeInvalid();
+    }
+    try {
+      await this.twoStepService.checkSignIn(signIn.userId, totp);
+    } catch (error) {
+      if (!totp?.trim()) this.oidcStateService.holdExchangeCode(code);
+      throw error;
+    }
+    // Two requests may have got this far with the same code; one wins.
+    if (!this.oidcStateService.consumeExchangeCode(code)) {
+      throw this.loginCodeInvalid();
+    }
+    return this.issueSession(signIn.userId, signIn.redirectUrl);
+  }
+
+  private loginCodeInvalid() {
+    return coded(
+      new BadRequestException(
+        'Invalid or expired login code. Please sign in again from the login page.',
+      ),
+      ErrorCode.OIDC_LOGIN_CODE_INVALID,
+    );
+  }
+
+  /** The tokens for a provider sign-in that passed every check. */
+  private async issueSession(
+    userId: string,
+    redirectUrl: string,
+  ): Promise<OidcAuthResult> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        profileImage: true,
+        isAdmin: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (!user) {
+      throw this.loginCodeInvalid();
+    }
+    if (user.status === UserStatus.pending) {
       throw coded(
-        new BadRequestException(
-          'Invalid or expired login code. Please sign in again from the login page.',
+        new UnauthorizedException(
+          'Account pending approval. Please wait for an administrator to approve your account.',
         ),
-        ErrorCode.OIDC_LOGIN_CODE_INVALID,
+        ErrorCode.ACCOUNT_PENDING,
       );
     }
-    return result;
+    const tokens = await this.authService.createTokenPair(user.id, user.email);
+    return {
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+      user,
+      redirectUrl,
+    };
   }
 
   /**
-   * Exchange mobile IdP access token for app tokens.
+   * Exchange mobile IdP access token for app tokens. An account with an
+   * authenticator app needs its code too ([totp]); the phone asks for it and
+   * sends the same access token again with it.
    */
   async exchangeMobileToken(
     accessToken: string,
     providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+    totp?: string,
   ): Promise<OidcAuthResult> {
     const provider = await this.requireProvider(providerId);
     const userinfo = await this.oidcClientService.fetchUserInfo(
@@ -309,23 +353,8 @@ export class OidcService {
       );
     }
 
-    const tokens = await this.authService.createTokenPair(user.id, user.email);
-
-    return {
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        profileImage: user.profileImage,
-        isAdmin: user.isAdmin,
-        status: user.status,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      },
-      redirectUrl: '/',
-    };
+    await this.twoStepService.checkSignIn(user.id, totp);
+    return this.issueSession(user.id, '/');
   }
 
   /**

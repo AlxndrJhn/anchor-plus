@@ -97,13 +97,31 @@ final class InvalidCredentialsFailure extends AuthFailure {
   const InvalidCredentialsFailure();
 }
 
-/// A magic login code that ran out, or was used already.
-/// The password was right; the authenticator app's code is still needed, or
-/// the one sent was wrong.
+/// The password (or a sign-in provider) was right; the authenticator app's
+/// code is still needed, or the one sent was wrong.
 final class TwoStepRequiredFailure extends AuthFailure {
-  const TwoStepRequiredFailure({this.wasWrong = false});
+  const TwoStepRequiredFailure({this.wasWrong = false, this.providerSignIn});
 
   final bool wasWrong;
+
+  /// Set when a provider signed the person in: what to send again with the
+  /// code. Null after a password.
+  final ProviderSignIn? providerSignIn;
+}
+
+/// A sign-in provider vouched for the person, but the server wants the
+/// authenticator app's code before it hands out a session.
+final class ProviderSignIn {
+  const ProviderSignIn({
+    required this.accessToken,
+    required this.providerId,
+    required this.providerName,
+  });
+
+  /// The provider's access token, which the server checks again.
+  final String accessToken;
+  final String providerId;
+  final String providerName;
 }
 
 /// The account turned password sign-in off and signs in with passkeys.
