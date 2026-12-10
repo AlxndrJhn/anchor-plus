@@ -207,6 +207,65 @@ describe('AdminService.resetSignInSecurity', () => {
   });
 });
 
+describe('AdminService.resetPassword', () => {
+  const make = (found: object | null) => {
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue(found),
+        update: vi.fn().mockReturnValue('update'),
+      },
+      refreshToken: { deleteMany: vi.fn().mockReturnValue('sessions') },
+      $transaction: vi.fn().mockResolvedValue([]),
+    };
+    const service = new AdminService(
+      prisma as unknown as PrismaService,
+      {} as SettingsService,
+      oidcConfig,
+      {} as SecondFactorService,
+      {} as OidcClientService,
+      noQuota,
+      {} as UserDeletionService,
+    );
+    return { prisma, service };
+  };
+
+  it('sets the new password and signs the person out everywhere at once', async () => {
+    const { prisma, service } = make({ id: 'u1' });
+
+    const result = await service.resetPassword('u1', 'a-new-password');
+
+    const [args] = prisma.user.update.mock.calls[0] as [
+      { where: { id: string }; data: { password: string } },
+    ];
+    expect(args.where).toEqual({ id: 'u1' });
+    expect(args.data.password).toMatch(/^\$2[aby]\$/);
+    expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+    expect(prisma.$transaction).toHaveBeenCalledWith(['update', 'sessions']);
+    expect(result.newPassword).toBeUndefined();
+  });
+
+  it('signs out everywhere with a generated password too', async () => {
+    const { prisma, service } = make({ id: 'u1' });
+
+    const result = await service.resetPassword('u1');
+
+    expect(result.newPassword).toEqual(expect.any(String));
+    expect(prisma.$transaction).toHaveBeenCalledWith(['update', 'sessions']);
+  });
+
+  it('answers not found for someone who is not there', async () => {
+    const { prisma, service } = make(null);
+
+    await expect(service.resetPassword('nobody')).rejects.toThrow(
+      'User not found',
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('AdminService.getPendingUsers', () => {
   it('lists the people waiting, with their profile pictures', async () => {
     const findMany = vi.fn().mockResolvedValue([

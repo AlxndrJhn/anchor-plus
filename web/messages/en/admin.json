@@ -87,7 +87,7 @@
     "shownOf": "{shown} of {total, plural, one {# person} other {# people}}",
     "showMore": "Show more",
     "resetTitle": "Reset {name}’s password?",
-    "resetDescription": "Their current password will stop working right away. You’ll see the new password next.",
+    "resetDescription": "Their current password will stop working right away, and they’re signed out on every device. You’ll see the new password next.",
     "resetting": "Resetting…",
     "resetSecurity": "Reset sign-in security",
     "resetSecurityTitle": "Reset {name}’s sign-in security?",

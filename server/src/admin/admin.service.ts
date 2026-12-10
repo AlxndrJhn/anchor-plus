@@ -387,10 +387,14 @@ export class AdminService {
 
     const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 
-    await this.prisma.user.update({
-      where: { id },
-      data: { password: hashedPassword },
-    });
+    // Whoever is signed in with the old password is signed out everywhere.
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id },
+        data: { password: hashedPassword },
+      }),
+      this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
+    ]);
 
     // Return the new password (only if it was auto-generated)
     return {
