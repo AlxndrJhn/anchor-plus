@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { LoadFailedRow } from "@/components/ui/empty-state";
 import { Field, FormAlert } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Input, PasswordInput } from "@/components/ui/input";
 import { QrImage } from "@/components/ui/qr-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -399,9 +399,19 @@ function TwoStepSetupDialog({
 }) {
   const t = useTranslations("settings.security");
   const tc = useTranslations("common");
+  const [password, setPassword] = React.useState("");
+  const [passwordError, setPasswordError] = React.useState<string | null>(null);
   const [code, setCode] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
-  const setup = useMutation({ mutationFn: startTwoStep });
+  // The password first, so a session alone can't add an app.
+  const setup = useMutation({
+    mutationFn: startTwoStep,
+    onSuccess: () => setPassword(""),
+    onError: (e: Error) => {
+      if (e instanceof HTTPError && e.response.status === 403)
+        setPasswordError(t("wrongPassword"));
+    },
+  });
   const enable = useMutation({
     mutationFn: enableTwoStep,
     onSuccess: onDone,
@@ -415,17 +425,18 @@ function TwoStepSetupDialog({
     },
   });
 
-  // A fresh secret each time the dialog opens.
-  const { mutate: startSetup, reset: resetSetup } = setup;
+  // A fresh secret each time the dialog opens, after the password.
+  const { reset: resetSetup } = setup;
   const { reset: resetEnable } = enable;
   React.useEffect(() => {
     if (!open) return;
+    setPassword("");
+    setPasswordError(null);
     setCode("");
     setError(null);
     resetEnable();
     resetSetup();
-    startSetup();
-  }, [open, startSetup, resetSetup, resetEnable]);
+  }, [open, resetSetup, resetEnable]);
 
   const recoveryCodes = enable.data?.recoveryCodes;
 
@@ -437,16 +448,41 @@ function TwoStepSetupDialog({
             {recoveryCodes ? t("saveCodesTitle") : t("setupTitle")}
           </DialogTitle>
           <DialogDescription>
-            {recoveryCodes ? t("saveCodesText") : t("setupText")}
+            {recoveryCodes
+              ? t("saveCodesText")
+              : setup.data
+                ? t("setupText")
+                : t("setupPasswordText")}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           {recoveryCodes ? (
             <RecoveryCodeList codes={recoveryCodes} />
-          ) : setup.isError ? (
-            <FormAlert>{messageOf(setup.error)}</FormAlert>
           ) : !setup.data ? (
-            <Skeleton className="mx-auto aspect-square w-full max-w-64 rounded-lg" />
+            <form
+              id="two-step-password"
+              className="grid gap-3.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setPasswordError(null);
+                setup.mutate(password);
+              }}
+            >
+              <Field label={t("password")} error={passwordError}>
+                <PasswordInput
+                  autoFocus
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setPasswordError(null);
+                  }}
+                />
+              </Field>
+              {setup.isError && !passwordError && (
+                <FormAlert>{messageOf(setup.error)}</FormAlert>
+              )}
+            </form>
           ) : (
             <form
               id="two-step-setup"
@@ -485,6 +521,20 @@ function TwoStepSetupDialog({
         <DialogFooter>
           {recoveryCodes ? (
             <Button onClick={() => onOpenChange(false)}>{tc("done")}</Button>
+          ) : !setup.data ? (
+            <>
+              <Button variant="quiet" onClick={() => onOpenChange(false)}>
+                {tc("cancel")}
+              </Button>
+              <Button
+                type="submit"
+                form="two-step-password"
+                disabled={!password}
+                busy={setup.isPending && t("checkingPassword")}
+              >
+                {tc("continue")}
+              </Button>
+            </>
           ) : (
             <>
               <Button variant="quiet" onClick={() => onOpenChange(false)}>

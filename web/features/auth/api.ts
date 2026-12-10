@@ -190,8 +190,11 @@ export async function removePasskey(id: string): Promise<void> {
   await api.delete(`api/auth/passkeys/${id}`);
 }
 
-export async function startTwoStep(): Promise<TwoStepSetup> {
-  return api.post("api/auth/two-step/setup").json<TwoStepSetup>();
+/** Asks for the account's password first; 403 when it isn't right. */
+export async function startTwoStep(password: string): Promise<TwoStepSetup> {
+  return api
+    .post("api/auth/two-step/setup", { json: { password } })
+    .json<TwoStepSetup>();
 }
 
 export async function enableTwoStep(code: string): Promise<RecoveryCodes> {

@@ -619,11 +619,12 @@ export class AuthService {
   }
 
   /**
-   * Deletes the person's own account and everything in it. An account with a
-   * password asks for it; one from a sign-in provider has none to ask for. The only admin can't leave while
-   * other people still use the server, or no one could run it.
+   * Before a change a stolen session must not make on its own: an account
+   * with a password has to give it (403 CURRENT_PASSWORD_INCORRECT when it's
+   * wrong or missing); one that signs in only with a provider or a passkey has
+   * none to ask for and passes.
    */
-  async deleteAccount(userId: string, password?: string) {
+  async confirmPassword(userId: string, password?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { password: true, isAdmin: true },
@@ -649,6 +650,17 @@ export class AuthService {
       }
       this.failedLogins.succeed(`user:${userId}`);
     }
+
+    return user;
+  }
+
+  /**
+   * Deletes the person's own account and everything in it. An account with a
+   * password asks for it; one from a sign-in provider has none to ask for. The only admin can't leave while
+   * other people still use the server, or no one could run it.
+   */
+  async deleteAccount(userId: string, password?: string) {
+    const user = await this.confirmPassword(userId, password);
 
     if (user.isAdmin) {
       const [adminCount, userCount] = await Promise.all([

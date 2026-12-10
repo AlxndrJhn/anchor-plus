@@ -24,6 +24,7 @@ import {
   EnableTwoStepDto,
   PasskeySignInDto,
   PasswordSignInDto,
+  StartTwoStepDto,
   TwoStepCodeDto,
 } from './dto/security.dto';
 
@@ -56,7 +57,13 @@ export class SecurityController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @Post('two-step/setup')
-  startTwoStep(@CurrentUser() user: User) {
+  async startTwoStep(
+    @CurrentUser() user: User,
+    @Body() { password }: StartTwoStepDto,
+  ) {
+    // Otherwise a stolen session could put its own app on the account and
+    // lock the owner out. A wrong password isn't a wrong code.
+    await this.authService.confirmPassword(user.id, password);
     return this.twoStepService.start(user.id);
   }
 

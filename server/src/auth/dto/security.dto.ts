@@ -19,6 +19,13 @@ export class TwoStepCodeDto {
   code: string;
 }
 
+export class StartTwoStepDto {
+  /** Asked for when the account has a password it signs in with. */
+  @IsOptional()
+  @IsString()
+  password?: string;
+}
+
 export class EnableTwoStepDto extends TwoStepCodeDto {
   // The session turning it on stays signed in; every other one is signed out.
   @IsOptional()
