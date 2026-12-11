@@ -7,6 +7,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/dio_provider.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/oidc_config.dart';
+import '../../domain/oidc_endpoints.dart';
 
 part 'auth_service.g.dart';
 
@@ -169,6 +170,77 @@ class AuthService {
     ),
   );
 
+  /// The provider's authorization and token endpoints, as the server found
+  /// them. Null when the server predates them.
+  Future<OidcEndpoints?> getOidcEndpoints({
+    String providerId = firstOidcProviderId,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/api/auth/oidc/endpoints',
+        queryParameters: {
+          if (providerId != firstOidcProviderId) 'provider': providerId,
+        },
+      );
+      final endpoints = OidcEndpoints.fromJson(response.data);
+      // Not an Anchor+ server answering: a proxy or a captive portal.
+      if (endpoints == null) throw const ProviderSignInFailure();
+      return endpoints;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return null;
+      throw authFailureOf(error);
+    }
+  }
+
+  /// The server redeems the provider's authorization [code] with its own
+  /// client credentials, so providers that need a client secret work too.
+  /// [nonce] is the one AppAuth sent and [iss] the provider's issuer on the
+  /// redirect, when it sends one. Null when the server predates this.
+  Future<Map<String, dynamic>?> exchangeOidcMobileCode(
+    String code,
+    String codeVerifier, {
+    String? nonce,
+    String? iss,
+    String providerId = firstOidcProviderId,
+  }) async {
+    final trimmedNonce = nonce?.trim();
+    final trimmedIss = iss?.trim();
+    try {
+      final response = await _dio.post(
+        '/api/auth/oidc/exchange/mobile-code',
+        data: {
+          'code': code,
+          'code_verifier': codeVerifier,
+          if (trimmedNonce != null && trimmedNonce.isNotEmpty)
+            'nonce': trimmedNonce,
+          if (trimmedIss != null && trimmedIss.isNotEmpty) 'iss': trimmedIss,
+          if (providerId != firstOidcProviderId) 'provider': providerId,
+        },
+      );
+      final data = response.data;
+      if (data is! Map<String, dynamic>) throw const ProviderSignInFailure();
+      return data;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return null;
+      throw authFailureOf(error);
+    }
+  }
+
+  /// Finishes a provider sign-in with the server's one-time [loginCode] and
+  /// the authenticator app's code.
+  Future<Map<String, dynamic>> exchangeOidcLoginCode(
+    String loginCode, {
+    String? totp,
+  }) => _send(
+    () => _dio.post(
+      '/api/auth/oidc/exchange',
+      data: {
+        'code': loginCode,
+        if (totp != null && totp.isNotEmpty) 'totp': totp,
+      },
+    ),
+  );
+
   /// Settings' magic login on the web: a one-time code for this phone.
   Future<Map<String, dynamic>> redeemMagicLogin(String code) => _send(
     () => _dio.post('/api/auth/magic-login/redeem', data: {'code': code}),
@@ -197,7 +269,7 @@ AuthFailure authFailureOf(DioException exception) {
   final code = body['code'];
   final params = body['params'];
   final fields = body['fields'];
-  return AuthFailure.fromResponse(
+  final failure = AuthFailure.fromResponse(
     exception.response?.statusCode,
     body['message'],
     error: apiError,
@@ -210,4 +282,14 @@ AuthFailure authFailureOf(DioException exception) {
             entry['field'] as String,
     ],
   );
+  final loginCode = body['loginCode'];
+  if (failure is TwoStepRequiredFailure &&
+      loginCode is String &&
+      loginCode.isNotEmpty) {
+    return TwoStepRequiredFailure(
+      wasWrong: failure.wasWrong,
+      loginCode: loginCode,
+    );
+  }
+  return failure;
 }

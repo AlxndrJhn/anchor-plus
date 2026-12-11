@@ -28,8 +28,13 @@ AuthRepository authRepository(Ref ref) {
 class AuthRepository {
   final AuthService _authService;
   final FlutterSecureStorage _storage;
+  final FlutterAppAuth _appAuth;
 
-  AuthRepository(this._authService, this._storage);
+  AuthRepository(
+    this._authService,
+    this._storage, {
+    FlutterAppAuth appAuth = const FlutterAppAuth(),
+  }) : _appAuth = appAuth;
 
   Future<void> _saveUser(User user) async {
     final userJson = user.toJson();
@@ -191,7 +196,7 @@ class AuthRepository {
     final provider = providerId == null
         ? providers.firstOrNull
         : providers.where((p) => p.id == providerId).firstOrNull;
-    final issuerUrl = provider?.issuerUrl;
+    final issuerUrl = provider?.issuerUrl?.trim();
     final clientId = provider?.clientId;
     if (provider == null ||
         issuerUrl == null ||
@@ -201,41 +206,75 @@ class AuthRepository {
       throw const ProviderNotSetUpFailure();
     }
 
-    final request = AuthorizationTokenRequest(
-      clientId,
-      _oidcRedirectUri,
-      issuer: issuerUrl,
-      scopes: ['openid', 'email', 'profile'],
-    );
-
-    final AuthorizationTokenResponse result;
+    final where = await _providerAddress(provider.id, issuerUrl);
+    final AuthorizationResponse result;
     try {
-      result = await FlutterAppAuth().authorizeAndExchangeCode(request);
+      result = await _appAuth.authorize(
+        AuthorizationRequest(
+          clientId,
+          _oidcRedirectUri,
+          serviceConfiguration: where.configuration,
+          issuer: where.issuer,
+          scopes: ['openid', 'email', 'profile'],
+          allowInsecureConnections: where.isInsecure,
+        ),
+      );
     } on FlutterAppAuthUserCancelledException {
       return null;
-    } on FlutterAppAuthPlatformException catch (error) {
-      AppLogger.instance.warn(
-        LogTags.auth,
-        'Provider sign-in failed',
-        error: error,
-      );
-      final details = error.platformErrorDetails;
-      final detail = details.errorDescription ?? error.message;
-      throw ProviderSignInFailure(
-        detail == null || detail.trim().isEmpty ? null : detail.trim(),
+    } catch (error) {
+      throw _providerFailure('Provider sign-in failed', error);
+    }
+    final code = result.authorizationCode;
+    if (code == null || code.isEmpty) return null;
+    final codeVerifier = result.codeVerifier;
+    final iss = result.authorizationAdditionalParameters?['iss'];
+
+    // The server redeems the code, so a client secret stays there.
+    if (codeVerifier != null && codeVerifier.isNotEmpty) {
+      final Map<String, dynamic>? session;
+      try {
+        session = await _authService.exchangeOidcMobileCode(
+          code,
+          codeVerifier,
+          nonce: result.nonce,
+          iss: iss is String ? iss : null,
+          providerId: provider.id,
+        );
+      } on TwoStepRequiredFailure catch (failure) {
+        final loginCode = failure.loginCode;
+        if (loginCode == null) rethrow;
+        throw TwoStepRequiredFailure(
+          wasWrong: failure.wasWrong,
+          providerSignIn: ProviderSignIn(
+            loginCode: loginCode,
+            providerId: provider.id,
+            providerName: provider.name,
+          ),
+        );
+      }
+      if (session != null) return _saveSession(session);
+    }
+
+    // Older servers take the provider's access token instead.
+    final TokenResponse token;
+    try {
+      token = await _appAuth.token(
+        TokenRequest(
+          clientId,
+          _oidcRedirectUri,
+          serviceConfiguration: where.configuration,
+          issuer: where.issuer,
+          authorizationCode: code,
+          codeVerifier: codeVerifier,
+          nonce: result.nonce,
+          allowInsecureConnections: where.isInsecure,
+        ),
       );
     } catch (error) {
-      AppLogger.instance.warn(
-        LogTags.auth,
-        'Provider sign-in failed',
-        error: error,
-      );
-      throw const ProviderSignInFailure();
+      throw _providerFailure('Provider token exchange failed', error);
     }
-    final idpAccessToken = result.accessToken;
-    if (idpAccessToken == null || idpAccessToken.isEmpty) {
-      return null;
-    }
+    final idpAccessToken = token.accessToken;
+    if (idpAccessToken == null || idpAccessToken.isEmpty) return null;
 
     return _exchangeOidc(
       ProviderSignIn(
@@ -243,6 +282,55 @@ class AuthRepository {
         providerId: provider.id,
         providerName: provider.name,
       ),
+    );
+  }
+
+  /// The provider's endpoints from the server when it has them; otherwise
+  /// AppAuth finds them from the issuer, as older servers expect.
+  Future<_ProviderAddress> _providerAddress(
+    String providerId,
+    String issuerUrl,
+  ) async {
+    final endpoints = await _authService.getOidcEndpoints(
+      providerId: providerId,
+    );
+    if (endpoints != null) {
+      return _ProviderAddress(
+        configuration: AuthorizationServiceConfiguration(
+          authorizationEndpoint: endpoints.authorizationEndpoint,
+          tokenEndpoint: endpoints.tokenEndpoint,
+        ),
+        isInsecure:
+            _isHttp(endpoints.authorizationEndpoint) ||
+            _isHttp(endpoints.tokenEndpoint),
+      );
+    }
+    // AppAuth on Android crashes the app on an issuer it can't use, so only
+    // a plain http(s) address reaches it, in Dart's normal form.
+    final issuer = Uri.tryParse(issuerUrl);
+    final scheme = issuer?.scheme;
+    if (issuer == null ||
+        issuer.host.isEmpty ||
+        (scheme != 'http' && scheme != 'https')) {
+      throw const ProviderSignInFailure();
+    }
+    return _ProviderAddress(
+      issuer: issuer.toString(),
+      isInsecure: scheme == 'http',
+    );
+  }
+
+  static bool _isHttp(String url) => Uri.tryParse(url)?.scheme == 'http';
+
+  AuthFailure _providerFailure(String message, Object error) {
+    AppLogger.instance.warn(LogTags.auth, message, error: error);
+    if (error is! FlutterAppAuthPlatformException) {
+      return const ProviderSignInFailure();
+    }
+    final detail =
+        (error.platformErrorDetails.errorDescription ?? error.message)?.trim();
+    return ProviderSignInFailure(
+      detail == null || detail.isEmpty ? null : detail,
     );
   }
 
@@ -255,11 +343,14 @@ class AuthRepository {
   Future<User> _exchangeOidc(ProviderSignIn signIn, {String? code}) async {
     final Map<String, dynamic> session;
     try {
-      session = await _authService.exchangeOidcMobileToken(
-        signIn.accessToken,
-        providerId: signIn.providerId,
-        totp: code,
-      );
+      final loginCode = signIn.loginCode;
+      session = loginCode != null
+          ? await _authService.exchangeOidcLoginCode(loginCode, totp: code)
+          : await _authService.exchangeOidcMobileToken(
+              signIn.accessToken!,
+              providerId: signIn.providerId,
+              totp: code,
+            );
     } on TwoStepRequiredFailure catch (failure) {
       throw TwoStepRequiredFailure(
         wasWrong: failure.wasWrong,
@@ -268,4 +359,20 @@ class AuthRepository {
     }
     return _saveSession(session);
   }
+}
+
+/// Where AppAuth finds the provider: [configuration], or discovery from
+/// [issuer].
+class _ProviderAddress {
+  const _ProviderAddress({
+    this.configuration,
+    this.issuer,
+    this.isInsecure = false,
+  });
+
+  final AuthorizationServiceConfiguration? configuration;
+  final String? issuer;
+
+  /// AppAuth refuses plain http unless told otherwise.
+  final bool isInsecure;
 }
