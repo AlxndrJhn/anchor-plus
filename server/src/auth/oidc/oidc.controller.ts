@@ -48,6 +48,29 @@ function totpOf(value: unknown): string | undefined {
   return value;
 }
 
+/** A required text field of a request. */
+function requiredTextOf(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 4096) {
+    throw coded(
+      new BadRequestException(`Missing or invalid ${what}`),
+      ErrorCode.OIDC_CALLBACK_INVALID,
+    );
+  }
+  return value;
+}
+
+/** An optional text field; blank counts as left out. */
+function optionalTextOf(value: unknown, what: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string' || value.length > 4096) {
+    throw coded(
+      new BadRequestException(`Invalid ${what}`),
+      ErrorCode.OIDC_CALLBACK_INVALID,
+    );
+  }
+  return value.trim() || undefined;
+}
+
 /** The stable code an exception carries, from coded(). */
 function codeOf(error: unknown): string | undefined {
   if (!(error instanceof HttpException)) return undefined;
@@ -281,5 +304,40 @@ export class OidcController {
       providerIdOf(provider),
       totpOf(totp),
     );
+  }
+
+  /**
+   * Redeem the authorization code a phone got from the provider it names
+   * (the first when it names none), with the PKCE verifier and the nonce
+   * AppAuth sent, and the provider's `iss` (RFC 9207) when it sent one. The
+   * server's own client credentials redeem it, so the secret stays here.
+   */
+  @Post('exchange/mobile-code')
+  exchangeMobileCode(
+    @Body('code') code: unknown,
+    @Body('code_verifier') codeVerifier: unknown,
+    @Body('nonce') nonce: unknown,
+    @Body('iss') iss: unknown,
+    @Body('provider') provider: unknown,
+  ) {
+    return this.oidcService.exchangeMobileCode(
+      requiredTextOf(code, 'authorization code'),
+      {
+        codeVerifier: requiredTextOf(codeVerifier, 'PKCE verifier'),
+        nonce: optionalTextOf(nonce, 'nonce'),
+        iss: optionalTextOf(iss, 'issuer'),
+      },
+      providerIdOf(provider),
+    );
+  }
+
+  /**
+   * The authorization and token endpoints of the provider a phone names
+   * (?provider=<id>, the first when left out), so the phone needs no
+   * discovery of its own.
+   */
+  @Get('endpoints')
+  endpoints(@Query('provider') provider: unknown) {
+    return this.oidcService.providerEndpoints(providerIdOf(provider));
   }
 }

@@ -6,12 +6,17 @@ import {
   ConflictException,
   ForbiddenException,
   InternalServerErrorException,
+  HttpException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import type { UserInfoResponse, TokenEndpointResponse } from 'openid-client';
 import { AuthService } from '../auth.service';
 import { OidcConfigService } from './oidc-config.service';
-import { OidcClientService } from './oidc-client.service';
+import {
+  OidcClientService,
+  type MobileCodeChecks,
+  type ProviderEndpoints,
+} from './oidc-client.service';
 import { OidcStateService } from './oidc-state.service';
 import { OidcUserService } from './oidc-user.service';
 import { TwoStepService } from '../two-step.service';
@@ -28,6 +33,16 @@ import { PRIMARY_OIDC_PROVIDER_ID, normalizeIssuer } from './oidc-providers';
 import { coded, ErrorCode } from '../../common/errors/coded';
 
 export type { OidcAuthResult } from './oidc.types';
+
+/** The stable code an exception carries, from coded(). */
+function codeOf(error: HttpException): ErrorCode | undefined {
+  const body = error.getResponse();
+  const code =
+    typeof body === 'object' && body !== null
+      ? (body as { code?: unknown }).code
+      : undefined;
+  return typeof code === 'string' ? (code as ErrorCode) : undefined;
+}
 
 @Injectable()
 export class OidcService {
@@ -153,20 +168,7 @@ export class OidcService {
         providerId,
       );
 
-      // Fetch user info (pass subject from ID token when available for OpenID spec validation)
-      const expectedSubject = (
-        tokenResponse as { claims?: () => { sub?: string } }
-      ).claims?.()?.sub;
-      const userinfo = tokenResponse.access_token
-        ? await this.oidcClientService.fetchUserInfo(
-            tokenResponse.access_token,
-            expectedSubject,
-            providerId,
-          )
-        : null;
-
-      // Extract user claims from token response and userinfo
-      const claims = this.extractUserClaims(tokenResponse, userinfo);
+      const claims = await this.claimsFromTokens(tokenResponse, providerId);
       const identity = this.identityKey(provider);
 
       // A signed-in person connecting their account keeps their session.
@@ -185,15 +187,7 @@ export class OidcService {
         identity,
       );
 
-      // Check if user is pending approval
-      if (user.status === UserStatus.pending) {
-        throw coded(
-          new UnauthorizedException(
-            'Account pending approval. Please wait for an administrator to approve your account.',
-          ),
-          ErrorCode.ACCOUNT_PENDING,
-        );
-      }
+      this.refusePending(user.status);
 
       return {
         userId: user.id,
@@ -202,27 +196,9 @@ export class OidcService {
       };
     } catch (error) {
       this.logger.error('OIDC callback error:', error);
-      if (
-        error instanceof BadRequestException ||
-        error instanceof UnauthorizedException ||
-        error instanceof ConflictException ||
-        error instanceof ForbiddenException
-      ) {
-        throw error;
-      }
-      const msg = getErrorMessage(
+      throw this.signInFailure(
         error,
         'Failed to process OIDC callback. Please try again from the login page.',
-      );
-      const isProviderError =
-        !(error instanceof Error) || (error as { cause?: unknown }).cause;
-      throw coded(
-        new InternalServerErrorException(
-          isProviderError ? `OIDC provider error: ${msg}` : msg,
-        ),
-        isProviderError
-          ? ErrorCode.OIDC_PROVIDER_ERROR
-          : ErrorCode.OIDC_SIGN_IN_FAILED,
       );
     }
   }
@@ -344,7 +320,99 @@ export class OidcService {
       this.identityKey(provider),
     );
 
-    if (user.status === UserStatus.pending) {
+    this.refusePending(user.status);
+
+    await this.twoStepService.checkSignIn(user.id, totp);
+    return this.issueSession(user.id, '/');
+  }
+
+  /**
+   * Redeems the authorization code the phone app got from a provider. The
+   * phone runs the authorization step and checks the state; the server
+   * redeems the code with its own credentials, so providers that require a
+   * client secret work and the secret stays here. PKCE binds the code to the
+   * phone. An account with an authenticator app gets the two-step answer with
+   * a `loginCode`, which the phone exchanges with the code (POST exchange).
+   */
+  async exchangeMobileCode(
+    code: string,
+    checks: MobileCodeChecks,
+    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): Promise<OidcAuthResult> {
+    const provider = await this.requireProvider(providerId);
+    let userId: string;
+    try {
+      const tokenResponse = await this.oidcClientService.exchangeMobileCode(
+        code,
+        checks,
+        providerId,
+      );
+      const claims = await this.claimsFromTokens(tokenResponse, providerId);
+      const user = await this.oidcUserService.findOrCreateUser(
+        claims,
+        this.identityKey(provider),
+      );
+      this.refusePending(user.status);
+      userId = user.id;
+    } catch (error) {
+      this.logger.error('OIDC phone code exchange failed:', error);
+      throw this.signInFailure(
+        error,
+        'Failed to complete the provider sign-in.',
+      );
+    }
+
+    try {
+      await this.twoStepService.checkSignIn(userId, undefined);
+    } catch (error) {
+      // The provider's code is used up, so the second step goes on with a
+      // one-time login code, like the web's.
+      if (error instanceof UnauthorizedException) {
+        const loginCode = this.createExchangeCode({ userId, redirectUrl: '/' });
+        this.oidcStateService.holdExchangeCode(loginCode);
+        const body = error.getResponse();
+        if (typeof body === 'object' && body !== null) {
+          Object.assign(body, { loginCode });
+        }
+      }
+      throw error;
+    }
+    return this.issueSession(userId, '/');
+  }
+
+  /** A provider's endpoints, for the phone app's authorization step. */
+  async providerEndpoints(
+    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): Promise<ProviderEndpoints> {
+    await this.requireProvider(providerId);
+    try {
+      return await this.oidcClientService.endpoints(providerId);
+    } catch (error) {
+      throw this.signInFailure(error, 'Could not reach the OIDC provider.');
+    }
+  }
+
+  /** The person the tokens stand for, checked against the provider. */
+  private async claimsFromTokens(
+    tokenResponse: TokenEndpointResponse,
+    providerId: string,
+  ): Promise<OidcUserClaims> {
+    // Pass the ID token's subject so userinfo is checked against it.
+    const expectedSubject = (
+      tokenResponse as { claims?: () => { sub?: string } | undefined }
+    ).claims?.()?.sub;
+    const userinfo = tokenResponse.access_token
+      ? await this.oidcClientService.fetchUserInfo(
+          tokenResponse.access_token,
+          expectedSubject,
+          providerId,
+        )
+      : null;
+    return this.extractUserClaims(tokenResponse, userinfo);
+  }
+
+  private refusePending(status: string): void {
+    if (status === UserStatus.pending) {
       throw coded(
         new UnauthorizedException(
           'Account pending approval. Please wait for an administrator to approve your account.',
@@ -352,9 +420,37 @@ export class OidcService {
         ErrorCode.ACCOUNT_PENDING,
       );
     }
+  }
 
-    await this.twoStepService.checkSignIn(user.id, totp);
-    return this.issueSession(user.id, '/');
+  /**
+   * Anchor+'s own refusals pass through. Anything else is the provider's
+   * error, whose text goes along as `detail` so the apps can show it, or a
+   * fault of Anchor+'s, which shows only its own message.
+   */
+  private signInFailure(error: unknown, fallback: string): HttpException {
+    if (
+      error instanceof BadRequestException ||
+      error instanceof UnauthorizedException ||
+      error instanceof ConflictException ||
+      error instanceof ForbiddenException
+    ) {
+      return error;
+    }
+    const msg = getErrorMessage(error, fallback);
+    const isProviderError =
+      !(error instanceof Error) || !!(error as { cause?: unknown }).cause;
+    return isProviderError
+      ? coded(
+          new InternalServerErrorException(`OIDC provider error: ${msg}`),
+          ErrorCode.OIDC_PROVIDER_ERROR,
+          { detail: msg },
+        )
+      : coded(
+          new InternalServerErrorException(msg),
+          error instanceof HttpException
+            ? (codeOf(error) ?? ErrorCode.OIDC_SIGN_IN_FAILED)
+            : ErrorCode.OIDC_SIGN_IN_FAILED,
+        );
   }
 
   /**

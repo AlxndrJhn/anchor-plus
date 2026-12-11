@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
+  InternalServerErrorException,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -44,6 +45,18 @@ describe('OidcService redirects', () => {
     ),
     fetchUserInfo: vi.fn(() =>
       Promise.resolve({ sub: 'sub-1', email: 'pat@example.com', name: 'Pat' }),
+    ),
+    exchangeMobileCode: vi.fn(() =>
+      Promise.resolve({
+        access_token: 'idp-token',
+        claims: () => ({ sub: 'sub-1', email: 'pat@example.com' }),
+      }),
+    ),
+    endpoints: vi.fn((providerId: string) =>
+      Promise.resolve({
+        authorizationEndpoint: `${providers[providerId].issuerUrl}/auth`,
+        tokenEndpoint: `${providers[providerId].issuerUrl}/token`,
+      }),
     ),
   };
   const oidcStateService = {
@@ -274,6 +287,98 @@ describe('OidcService redirects', () => {
     });
   });
 
+  describe('when the phone signs in', () => {
+    const checks = { codeVerifier: 'verifier', nonce: 'nonce-1' };
+
+    /** How openid-client reports an error answer from the token endpoint. */
+    const providerRefusal = () => {
+      const body = {
+        error: 'invalid_client',
+        error_description: 'Client authentication failed',
+      };
+      return Object.assign(new Error('server responded with an error'), {
+        ...body,
+        cause: body,
+      });
+    };
+
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    });
+
+    it('redeems its code with the provider it names', async () => {
+      const result = await service.exchangeMobileCode(
+        'app-code',
+        checks,
+        'work',
+      );
+
+      expect(oidcClientService.exchangeMobileCode).toHaveBeenCalledWith(
+        'app-code',
+        checks,
+        'work',
+      );
+      expect(oidcClientService.fetchUserInfo).toHaveBeenCalledWith(
+        'idp-token',
+        'sub-1',
+        'work',
+      );
+      expect(oidcUserService.findOrCreateUser).toHaveBeenCalledWith(
+        expect.anything(),
+        { issuer: 'https://sso.example.org/realms/staff', isPrimary: false },
+      );
+      expect(result).toMatchObject({
+        access_token: 'access',
+        redirectUrl: '/',
+      });
+    });
+
+    it('turns down a provider that is not set up', async () => {
+      await expect(
+        service.exchangeMobileCode('app-code', checks, 'nope'),
+      ).rejects.toThrow(BadRequestException);
+      expect(oidcClientService.exchangeMobileCode).not.toHaveBeenCalled();
+    });
+
+    it("passes the provider's own error text on", async () => {
+      oidcClientService.exchangeMobileCode.mockRejectedValueOnce(
+        providerRefusal(),
+      );
+      const error = await service
+        .exchangeMobileCode('app-code', checks)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(InternalServerErrorException);
+      expect(
+        (error as InternalServerErrorException).getResponse(),
+      ).toMatchObject({
+        code: ErrorCode.OIDC_PROVIDER_ERROR,
+        params: { detail: 'Client authentication failed' },
+      });
+    });
+
+    it('turns down an account still waiting for approval', async () => {
+      oidcUserService.findOrCreateUser.mockResolvedValueOnce({
+        ...user,
+        status: UserStatus.pending,
+      } as never);
+      await expect(
+        service.exchangeMobileCode('app-code', checks),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(authService.createTokenPair).not.toHaveBeenCalled();
+    });
+
+    it('lists the endpoints of the provider it names', async () => {
+      expect(await service.providerEndpoints('work')).toEqual({
+        authorizationEndpoint: 'https://sso.example.org/realms/staff/auth',
+        tokenEndpoint: 'https://sso.example.org/realms/staff/token',
+      });
+      await expect(service.providerEndpoints('nope')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
   describe('two-step on a provider sign-in', () => {
     // A real store, so the exchange code's life is the real one.
     let store: OidcStateService;
@@ -406,6 +511,31 @@ describe('OidcService redirects', () => {
       await expect(
         withStore.exchangeMobileToken('idp-token', 'default', '123456'),
       ).resolves.toMatchObject({ access_token: 'access', redirectUrl: '/' });
+    });
+
+    it("goes on with a login code after redeeming the phone's code", async () => {
+      twoStepOn = true;
+      const missing = await withStore
+        .exchangeMobileCode('app-code', { codeVerifier: 'verifier' }, 'work')
+        .catch((e: unknown) => e);
+      expect(codeOf(missing)).toBe(ErrorCode.TWO_STEP_REQUIRED);
+      expect(authService.createTokenPair).not.toHaveBeenCalled();
+      const { loginCode } = (
+        missing as UnauthorizedException
+      ).getResponse() as {
+        loginCode?: string;
+      };
+      expect(loginCode).toEqual(expect.any(String));
+
+      const wrong = await withStore
+        .exchangeCode(loginCode!, '000000')
+        .catch((e: unknown) => e);
+      expect(codeOf(wrong)).toBe(ErrorCode.TWO_STEP_CODE_WRONG);
+      await expect(
+        withStore.exchangeCode(loginCode!, '123456'),
+      ).resolves.toMatchObject({ access_token: 'access', redirectUrl: '/' });
+      // The provider's code is redeemed once.
+      expect(oidcClientService.exchangeMobileCode).toHaveBeenCalledTimes(1);
     });
   });
 });

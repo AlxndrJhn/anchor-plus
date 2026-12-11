@@ -12,7 +12,9 @@ import {
   randomPKCECodeVerifier,
   calculatePKCECodeChallenge,
   skipSubjectCheck,
+  skipStateCheck,
   allowInsecureRequests,
+  type AuthorizationCodeGrantChecks,
   ClientError,
   type Configuration,
   type UserInfoResponse,
@@ -37,6 +39,27 @@ const PublicClientAuth = (
   body.set('client_secret', '');
 };
 
+/**
+ * The phone app's redirect URI. Must match `appAuthRedirectScheme` in the
+ * Android build and the URL scheme in the iOS Info.plist.
+ */
+export const MOBILE_REDIRECT_URI = 'anchor://oidc/callback';
+
+/** A provider's endpoints, so the phone app needs no discovery of its own. */
+export interface ProviderEndpoints {
+  authorizationEndpoint: string;
+  tokenEndpoint: string;
+}
+
+/** What the phone app's authorization step leaves for the code exchange. */
+export interface MobileCodeChecks {
+  codeVerifier: string;
+  /** The nonce AppAuth sent, which the provider puts in the ID token. */
+  nonce?: string;
+  /** The provider's `iss` parameter on the redirect (RFC 9207). */
+  iss?: string;
+}
+
 export type OidcIssuerTest =
   | { ok: true; issuer: string; supportsPkce: boolean }
   | { ok: false; message: string; issuer?: string };
@@ -50,8 +73,25 @@ export class OidcClientService {
   /**
    * Get a provider's OIDC client configuration via OpenID discovery.
    */
-  async getConfiguration(
+  getConfiguration(
     providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): Promise<Configuration> {
+    return this.configure(providerId, false);
+  }
+
+  /**
+   * The configuration for redeeming a code the phone app was given: its own
+   * public client when it has one, otherwise the main client with its secret.
+   */
+  getMobileConfiguration(
+    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): Promise<Configuration> {
+    return this.configure(providerId, true);
+  }
+
+  private async configure(
+    providerId: string,
+    forPhone: boolean,
   ): Promise<Configuration> {
     const provider = await this.oidcConfigService.getProvider(providerId);
     if (!provider?.issuerUrl || !provider.clientId) {
@@ -62,11 +102,21 @@ export class OidcClientService {
     }
 
     try {
+      if (forPhone && provider.mobileClientId) {
+        return await this.discover(
+          provider.issuerUrl,
+          provider.mobileClientId,
+          undefined,
+          MOBILE_REDIRECT_URI,
+        );
+      }
       return await this.discover(
         provider.issuerUrl,
         provider.clientId,
         provider.clientSecret,
-        this.oidcConfigService.getOidcCallbackUrl(providerId),
+        forPhone
+          ? MOBILE_REDIRECT_URI
+          : this.oidcConfigService.getOidcCallbackUrl(providerId),
       );
     } catch (error) {
       this.logger.error('Failed to initialize OIDC configuration:', error);
@@ -215,6 +265,50 @@ export class OidcClientService {
     }
 
     return authorizationCodeGrant(config, callbackUrl, checks);
+  }
+
+  /**
+   * Redeems an authorization code the provider sent to the phone app's
+   * redirect URI. The phone ran the authorization step with PKCE and checked
+   * the state itself; redeeming it here lets providers that require a client
+   * secret work, and the secret never leaves the server.
+   */
+  async exchangeMobileCode(
+    code: string,
+    checks: MobileCodeChecks,
+    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): Promise<TokenEndpointResponse> {
+    const config = await this.getMobileConfiguration(providerId);
+    const params = new URLSearchParams({ code });
+    if (checks.iss) params.set('iss', checks.iss);
+    const callbackUrl = new URL(`${MOBILE_REDIRECT_URI}?${params.toString()}`);
+    // AppAuth sends a nonce and providers echo it into the ID token, which
+    // openid-client refuses unless it expects that nonce.
+    const grantChecks: AuthorizationCodeGrantChecks = {
+      expectedState: skipStateCheck,
+      pkceCodeVerifier: checks.codeVerifier,
+    };
+    if (checks.nonce) grantChecks.expectedNonce = checks.nonce;
+    return authorizationCodeGrant(config, callbackUrl, grantChecks);
+  }
+
+  /** The provider's authorization and token endpoints, from its discovery. */
+  async endpoints(
+    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): Promise<ProviderEndpoints> {
+    const metadata = (await this.getConfiguration(providerId)).serverMetadata();
+    if (!metadata.authorization_endpoint || !metadata.token_endpoint) {
+      throw coded(
+        new InternalServerErrorException(
+          'The OIDC provider does not list its authorization and token endpoints.',
+        ),
+        ErrorCode.OIDC_MISCONFIGURED,
+      );
+    }
+    return {
+      authorizationEndpoint: metadata.authorization_endpoint,
+      tokenEndpoint: metadata.token_endpoint,
+    };
   }
 
   /**

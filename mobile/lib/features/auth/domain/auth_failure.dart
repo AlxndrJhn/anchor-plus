@@ -86,9 +86,18 @@ AuthFailure? _fromCode(String? code, Map<String, Object?> params) {
     'PASSWORD_UNCHANGED' => const SamePasswordFailure(),
     'USER_EXISTS' => const EmailTakenFailure(),
     'LAST_ADMIN' => const LastAdminFailure(),
+    'OIDC_PROVIDER_ERROR' => ProviderSignInFailure(_textOf(params['detail'])),
+    'OIDC_SIGN_IN_FAILED' ||
+    'OIDC_MISCONFIGURED' => const ProviderSignInFailure(),
+    'OIDC_PROVIDER_NOT_FOUND' ||
+    'OIDC_DISABLED' => const ProviderNotSetUpFailure(),
     _ => null,
   };
 }
+
+/// The provider's own words, like its error description.
+String? _textOf(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;
 
 /// The server ends with "Sign in with Pocket ID." or "Sign up with …".
 final _providerPattern = RegExp(r'with (.+)\.$');
@@ -100,26 +109,40 @@ final class InvalidCredentialsFailure extends AuthFailure {
 /// The password (or a sign-in provider) was right; the authenticator app's
 /// code is still needed, or the one sent was wrong.
 final class TwoStepRequiredFailure extends AuthFailure {
-  const TwoStepRequiredFailure({this.wasWrong = false, this.providerSignIn});
+  const TwoStepRequiredFailure({
+    this.wasWrong = false,
+    this.providerSignIn,
+    this.loginCode,
+  });
 
   final bool wasWrong;
 
   /// Set when a provider signed the person in: what to send again with the
   /// code. Null after a password.
   final ProviderSignIn? providerSignIn;
+
+  /// The server's one-time login code, after it redeemed a provider's
+  /// authorization code, to send with the authenticator app's code.
+  final String? loginCode;
 }
 
 /// A sign-in provider vouched for the person, but the server wants the
-/// authenticator app's code before it hands out a session.
+/// authenticator app's code before it hands out a session. Carries what the
+/// server takes with the code: its own one-time [loginCode] when it redeemed
+/// the provider's authorization code, otherwise the provider's [accessToken].
 final class ProviderSignIn {
   const ProviderSignIn({
-    required this.accessToken,
+    this.accessToken,
+    this.loginCode,
     required this.providerId,
     required this.providerName,
-  });
+  }) : assert(accessToken != null || loginCode != null);
 
   /// The provider's access token, which the server checks again.
-  final String accessToken;
+  final String? accessToken;
+
+  /// The server's one-time login code, good for a few minutes.
+  final String? loginCode;
   final String providerId;
   final String providerName;
 }

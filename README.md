@@ -792,7 +792,7 @@ Anchor supports OpenID Connect (OIDC) authentication for simplified credential m
 - Support for standard OIDC providers (Pocket ID, Authelia, Authentik, Keycloak, etc.)
 - Configuration via environment variables or admin settings UI
 - OIDC only mode: disable local username/password login
-- Support for public OIDC clients (PKCE, no client secret required)
+- Support for public OIDC clients (PKCE, no client secret required) and confidential ones, on the web and in the mobile app
 - Auto create users on first login (if user signup is not disabled)
 - Auto link existing users by email
 - Connect an existing account from Settings, whatever its email
@@ -815,15 +815,17 @@ Anchor+ needs no secret or API key from Pocket ID. The first account to sign in 
 
 ### Configuration
 
-#### Mobile app and Public client
+#### Mobile app
 
-If you want to use OIDC in the mobile app, configure Anchor as a **Public client** (PKCE, no client secret) in your OIDC provider. Add this redirect URI in your OIDC provider:
+To sign in from the mobile app, add this redirect URI in your OIDC provider:
 
 ```
 anchor://oidc/callback
 ```
 
-The same public client can serve web sign-in too. To keep a confidential client with a secret for the web, add a second, public client for the phone app with only the redirect URI above, and put its ID in **Phone app client ID** in the admin settings or in `OIDC_MOBILE_CLIENT_ID`. Both clients must be on the same issuer and give a person the same subject, so they stay one account.
+Both public clients (PKCE, no client secret) and confidential clients work. The app opens the provider's sign-in page and hands the code it gets back to the server, which redeems it with the client's credentials, so a client secret never leaves the server. The app gets the provider's addresses from the server, so the sign-in page's address in the provider's discovery document must be reachable from the phone, not just from the server; plain `http://` addresses on your local network work too. When the provider turns a sign-in down, the app shows the provider's own reason.
+
+App versions from before this needed a public client. To keep those working alongside a confidential client with a secret for the web, add a second, public client for the phone app with only the redirect URI above, and put its ID in **Phone app client ID** in the admin settings or in `OIDC_MOBILE_CLIENT_ID`. Both clients must be on the same issuer and give a person the same subject, so they stay one account.
 
 With Logto, which gives each application one sign-in method, either use one **Native** application with both callback URLs and no secret, or a **Traditional Web** application for the web and a **Native** one for the phone. A Logto **SPA** application won't accept the phone's redirect URI.
 
@@ -1105,3 +1107,6 @@ work start with "(thanks to …)", so `git log --grep "thanks to"` finds them.
   Chinese translations.
 - **[monsterlag](https://github.com/monsterlag)**: the guide to OIDC providers
   with a private CA.
+- **[dylanlangston](https://github.com/dylanlangston)**: the more robust phone
+  sign-in with OIDC providers (plain-http addresses, client secrets kept on the
+  server).
