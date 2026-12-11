@@ -38,4 +38,9 @@ export class UpdateOidcSettingsDto {
   @IsOptional()
   @IsBoolean()
   disableInternalAuth?: boolean;
+
+  /** Signing out of Anchor+ or of the provider signs out of both. */
+  @IsOptional()
+  @IsBoolean()
+  syncSignOut?: boolean;
 }

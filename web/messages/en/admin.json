@@ -191,7 +191,12 @@
     "requestCopyFailed": "Couldn’t copy the request",
     "copyRequest": "Copy a request for your {provider} admin",
     "unsaved": "You have unsaved changes to single sign-on.",
-    "discard": "Discard"
+    "discard": "Discard",
+    "syncSignOut": "Sign out with {provider}",
+    "syncSignOutHelp": "Signing out of one also signs out of the other, on the web and on phones. Sessions started with a password aren’t affected.",
+    "signOutUrls": "Sign-out URLs",
+    "backChannelLogout": "Back-channel logout URL",
+    "signOutHelp": "In {provider}, add this as the back-channel logout URL, and add both callback URLs above as post-logout redirect URLs."
   },
   "otherProviders": {
     "title": "More providers",
@@ -217,6 +222,8 @@
     "fromServer": "Set on the server",
     "callbackUrl": "{provider} callback URL",
     "removeTitle": "Remove {provider}?",
-    "removeDescription": "Its button leaves the sign-in page. Accounts connected to it stay connected, and sign in with it again if you add it back with the same issuer URL."
+    "removeDescription": "Its button leaves the sign-in page. Accounts connected to it stay connected, and sign in with it again if you add it back with the same issuer URL.",
+    "syncSignOut": "Sign out together with this provider",
+    "backChannelLogoutUrl": "{provider} back-channel logout URL"
   }
 }

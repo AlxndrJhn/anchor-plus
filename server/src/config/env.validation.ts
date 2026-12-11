@@ -91,6 +91,10 @@ export class EnvironmentVariables {
   DISABLE_INTERNAL_AUTH?: string;
 
   @IsOptional()
+  @IsString()
+  OIDC_SYNC_SIGN_OUT?: string;
+
+  @IsOptional()
   @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
   HEARTBEAT_URL?: string;
 

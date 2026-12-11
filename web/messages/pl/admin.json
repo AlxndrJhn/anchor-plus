@@ -191,7 +191,12 @@
     "requestCopyFailed": "Nie udało się skopiować prośby",
     "copyRequest": "Skopiuj prośbę do administratora {provider}",
     "unsaved": "Masz niezapisane zmiany w logowaniu jednokrotnym.",
-    "discard": "Odrzuć"
+    "discard": "Odrzuć",
+    "syncSignOut": "Wylogowuj razem z {provider}",
+    "syncSignOutHelp": "Wylogowanie z jednego wylogowuje też z drugiego, w przeglądarce i na telefonach. Sesje rozpoczęte hasłem pozostają.",
+    "signOutUrls": "Adresy URL wylogowania",
+    "backChannelLogout": "URL wylogowania back-channel",
+    "signOutHelp": "W {provider} dodaj ten adres jako URL wylogowania back-channel, a oba adresy callback powyżej jako adresy przekierowania po wylogowaniu."
   },
   "otherProviders": {
     "title": "Więcej dostawców",
@@ -217,6 +222,8 @@
     "fromServer": "Ustawione na serwerze",
     "callbackUrl": "Adres zwrotny {provider}",
     "removeTitle": "Usunąć {provider}?",
-    "removeDescription": "Jego przycisk zniknie ze strony logowania. Połączone konta pozostaną połączone i znów będą się nim logować, jeśli dodasz go ponownie z tym samym adresem wystawcy."
+    "removeDescription": "Jego przycisk zniknie ze strony logowania. Połączone konta pozostaną połączone i znów będą się nim logować, jeśli dodasz go ponownie z tym samym adresem wystawcy.",
+    "syncSignOut": "Wylogowuj razem z tym dostawcą",
+    "backChannelLogoutUrl": "URL wylogowania back-channel dla {provider}"
   }
 }

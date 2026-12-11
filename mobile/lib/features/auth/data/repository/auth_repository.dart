@@ -9,6 +9,7 @@ import '../../../../core/storage/secure_storage_provider.dart';
 import '../../../../core/storage/storage_keys.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/device_session.dart';
+import '../../domain/provider_sign_out.dart';
 import '../../domain/user.dart';
 import '../remote/auth_service.dart';
 
@@ -93,12 +94,41 @@ class AuthRepository {
   Future<User> loginWithMagicCode(String code) async =>
       _saveSession(await _authService.redeemMagicLogin(code));
 
-  Future<void> logout() async {
+  /// Returns how to sign out of the provider too, when the server asks for
+  /// it; see [endProviderSession].
+  Future<ProviderSignOut?> logout() async {
     final refreshToken = await _storage.read(key: StorageKeys.refreshToken);
-    if (refreshToken != null) {
-      await _authService.revokeRefreshToken(refreshToken);
-    }
+    final providerSignOut = await _authService.revokeRefreshToken(refreshToken);
     await _clearSession();
+    return providerSignOut;
+  }
+
+  /// Signs out of the provider in its own browser page, which comes back to
+  /// the app. Never throws: Anchor+ has signed out already.
+  Future<void> endProviderSession(ProviderSignOut signOut) async {
+    try {
+      await _appAuth.endSession(
+        EndSessionRequest(
+          idTokenHint: signOut.idTokenHint,
+          postLogoutRedirectUrl: _oidcRedirectUri,
+          serviceConfiguration: AuthorizationServiceConfiguration(
+            authorizationEndpoint: signOut.authorizationEndpoint,
+            tokenEndpoint: signOut.tokenEndpoint,
+            endSessionEndpoint: signOut.endSessionEndpoint,
+          ),
+          allowInsecureConnections:
+              Uri.tryParse(signOut.endSessionEndpoint)?.scheme == 'http',
+        ),
+      );
+    } on FlutterAppAuthUserCancelledException {
+      // Closing the provider's page early leaves only the provider signed in.
+    } catch (error) {
+      AppLogger.instance.warn(
+        LogTags.auth,
+        'Provider sign-out failed',
+        error: error,
+      );
+    }
   }
 
   /// Deletes the account on the server, then forgets it here.
@@ -281,6 +311,7 @@ class AuthRepository {
         accessToken: idpAccessToken,
         providerId: provider.id,
         providerName: provider.name,
+        idToken: token.idToken,
       ),
     );
   }
@@ -350,6 +381,7 @@ class AuthRepository {
               signIn.accessToken!,
               providerId: signIn.providerId,
               totp: code,
+              idToken: signIn.idToken,
             );
     } on TwoStepRequiredFailure catch (failure) {
       throw TwoStepRequiredFailure(

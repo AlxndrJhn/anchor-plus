@@ -53,6 +53,7 @@ interface ProviderForm {
   clientSecret: string;
   clearSecret: boolean;
   mobileClientId: string;
+  syncSignOut: boolean;
 }
 
 const emptyForm: ProviderForm = {
@@ -64,6 +65,7 @@ const emptyForm: ProviderForm = {
   clientSecret: "",
   clearSecret: false,
   mobileClientId: "",
+  syncSignOut: false,
 };
 
 async function messageOf(error: Error): Promise<string | undefined> {
@@ -83,11 +85,14 @@ async function messageOf(error: Error): Promise<string | undefined> {
 function ProviderEditor({
   provider,
   takenIds,
+  canSyncSignOut,
   onDone,
 }: {
   /** Undefined while adding one. */
   provider?: OidcProviderSettings;
   takenIds: string[];
+  /** The server knows signing out together; older ones don't. */
+  canSyncSignOut: boolean;
   onDone: () => void;
 }) {
   const t = useTranslations("admin.otherProviders");
@@ -105,6 +110,7 @@ function ProviderEditor({
           issuerUrl: provider.issuerUrl ?? "",
           clientId: provider.clientId ?? "",
           mobileClientId: provider.mobileClientId ?? "",
+          syncSignOut: provider.syncSignOut ?? false,
         }
       : emptyForm,
   );
@@ -162,6 +168,7 @@ function ProviderEditor({
       clientId: form.clientId.trim(),
       mobileClientId: form.mobileClientId.trim(),
     };
+    if (canSyncSignOut) dto.syncSignOut = form.syncSignOut;
     if (form.clientSecret.trim()) dto.clientSecret = form.clientSecret.trim();
     else if (form.clearSecret) dto.clientSecret = "";
     save.mutate(dto);
@@ -306,6 +313,21 @@ function ProviderEditor({
           />
         </Field>
       </div>
+      {canSyncSignOut && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Switch
+            id={`${switchId}-sign-out`}
+            checked={form.syncSignOut}
+            onCheckedChange={(syncSignOut) => update({ syncSignOut })}
+          />
+          <label
+            htmlFor={`${switchId}-sign-out`}
+            className="font-semibold text-ui"
+          >
+            {t("syncSignOut")}
+          </label>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Switch
           id={`${switchId}-on`}
@@ -335,8 +357,11 @@ function ProviderEditor({
  */
 export function OtherProviders({
   providers,
+  canSyncSignOut = false,
 }: {
   providers: OidcProviderSettings[];
+  /** The server knows signing out together; older ones don't. */
+  canSyncSignOut?: boolean;
 }) {
   const t = useTranslations("admin.otherProviders");
   const tc = useTranslations("common");
@@ -385,6 +410,7 @@ export function OtherProviders({
                 <ProviderEditor
                   provider={provider}
                   takenIds={takenIds}
+                  canSyncSignOut={canSyncSignOut}
                   onDone={() => setEditing(null)}
                 />
               ) : (
@@ -425,6 +451,14 @@ export function OtherProviders({
                     label={t("callbackUrl", { provider: provider.name })}
                     value={provider.callbackUrl}
                   />
+                  {provider.syncSignOut && provider.backChannelLogoutUrl && (
+                    <CopyAddress
+                      label={t("backChannelLogoutUrl", {
+                        provider: provider.name,
+                      })}
+                      value={provider.backChannelLogoutUrl}
+                    />
+                  )}
                 </>
               )}
             </Row>
@@ -433,6 +467,7 @@ export function OtherProviders({
             <Row className="block">
               <ProviderEditor
                 takenIds={takenIds}
+                canSyncSignOut={canSyncSignOut}
                 onDone={() => setEditing(null)}
               />
             </Row>

@@ -159,7 +159,7 @@ describe('OidcConfigService with several providers', () => {
     );
   });
 
-  it('gives each other provider its own callback URL', async () => {
+  it('gives each other provider its own callback and logout URLs', async () => {
     const { oidc } = service({}, saved(work));
     expect((await oidc.getOidcSettings()).providers).toEqual([
       {
@@ -171,6 +171,9 @@ describe('OidcConfigService with several providers', () => {
         hasClientSecret: true,
         mobileClientId: undefined,
         callbackUrl: 'https://notes.example.com/api/auth/oidc/callback/work',
+        syncSignOut: false,
+        backChannelLogoutUrl:
+          'https://notes.example.com/api/auth/oidc/backchannel-logout/work',
         source: 'database',
       },
     ]);
@@ -276,5 +279,67 @@ describe('OidcConfigService with several providers', () => {
     await expect(oidc.deleteProvider('nope')).rejects.toThrow(
       NotFoundException,
     );
+  });
+});
+
+describe('OidcConfigService signing out together', () => {
+  it('is off unless turned on', async () => {
+    const { oidc } = service(lockedEnv);
+    expect((await oidc.getConfig()).syncSignOut).toBe(false);
+    expect((await oidc.getOidcSettings()).syncSignOut).toBe(false);
+  });
+
+  it('is turned on for the first provider with OIDC_SYNC_SIGN_OUT', async () => {
+    const { oidc } = service({ ...lockedEnv, OIDC_SYNC_SIGN_OUT: 'true' });
+    expect(await oidc.getProvider('default')).toMatchObject({
+      syncSignOut: true,
+    });
+    expect(await oidc.getOidcSettings()).toMatchObject({
+      syncSignOut: true,
+      backChannelLogoutUrl:
+        'https://notes.example.com/api/auth/oidc/backchannel-logout',
+    });
+  });
+
+  it('is saved for the first provider from the admin settings', async () => {
+    const { oidc, upsert } = service({}, savedDb);
+    await oidc.setOidcSettings({ syncSignOut: true });
+    expect(upsert).toHaveBeenCalledWith({
+      where: { key: 'oidc_sync_sign_out' },
+      update: { value: 'true' },
+      create: { key: 'oidc_sync_sign_out', value: 'true' },
+    });
+    const { oidc: after } = service(
+      {},
+      { ...savedDb, oidc_sync_sign_out: 'true' },
+    );
+    expect((await after.getConfig()).syncSignOut).toBe(true);
+  });
+
+  it('is kept per provider for the ones added in the admin UI', async () => {
+    const { oidc, upsert } = service({}, savedDb);
+    await oidc.createProvider('work', {
+      name: 'Work',
+      issuerUrl: 'https://sso.example.org/realms/staff',
+      clientId: 'anchor',
+      syncSignOut: true,
+    });
+    const stored = JSON.parse(
+      (upsert.mock.lastCall?.[0] as { update: { value: string } }).update.value,
+    ) as { id: string; syncSignOut?: boolean }[];
+    expect(stored).toEqual([
+      expect.objectContaining({ id: 'work', syncSignOut: true }),
+    ]);
+
+    const { oidc: after } = service(
+      {},
+      { ...savedDb, oidc_providers: JSON.stringify(stored) },
+    );
+    expect(await after.getProvider('work')).toMatchObject({
+      syncSignOut: true,
+    });
+    expect(await after.getProvider('default')).toMatchObject({
+      syncSignOut: false,
+    });
   });
 });

@@ -14,6 +14,7 @@ import '../../sync/data/sync_manager.dart';
 import '../data/local_account_data.dart';
 import '../data/repository/auth_repository.dart';
 import '../domain/auth_failure.dart';
+import '../domain/provider_sign_out.dart';
 import '../domain/user.dart';
 
 part 'auth_controller.g.dart';
@@ -160,15 +161,21 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> logout() async {
+    final repository = ref.read(authRepositoryProvider);
+    ProviderSignOut? providerSignOut;
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(authRepositoryProvider).logout();
+      providerSignOut = await repository.logout();
       await ref.read(syncManagerProvider.notifier).stop();
       // Closes the user's database; its file stays on disk.
       ref.read(activeUserIdProvider.notifier).set(null);
       ref.read(sessionExpiredProvider.notifier).clear();
       return null;
     });
+    // Not awaited, so the app is on the sign-in screen before the provider's
+    // page opens.
+    final signOut = providerSignOut;
+    if (signOut != null) unawaited(repository.endProviderSession(signOut));
   }
 
   /// Deletes the account on the server, signs out, and removes what it left

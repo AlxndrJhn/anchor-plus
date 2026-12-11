@@ -17,6 +17,7 @@ describe('parseEnvOidcProviders', () => {
       OIDC_2_MOBILE_CLIENT_ID: 'anchor-phone',
       OIDC_2_PROVIDER_NAME: 'Work Keycloak',
       OIDC_2_ID: 'Work',
+      OIDC_2_SYNC_SIGN_OUT: 'TRUE',
     });
     expect(errors).toEqual([]);
     expect(providers).toEqual([
@@ -28,9 +29,14 @@ describe('parseEnvOidcProviders', () => {
         clientId: 'anchor',
         clientSecret: 'shh',
         mobileClientId: 'anchor-phone',
+        syncSignOut: true,
         source: 'env',
       },
-      expect.objectContaining({ id: 'oidc-10', name: 'OIDC Provider' }),
+      expect.objectContaining({
+        id: 'oidc-10',
+        name: 'OIDC Provider',
+        syncSignOut: false,
+      }),
     ]);
   });
 
@@ -104,6 +110,7 @@ describe('parseStoredOidcProviders', () => {
       clientId: 'anchor',
       clientSecret: 'shh',
       mobileClientId: undefined,
+      syncSignOut: true,
       source: 'database' as const,
     };
     expect(
