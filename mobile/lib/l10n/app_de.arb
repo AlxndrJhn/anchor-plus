@@ -760,6 +760,7 @@
   "toolHideKeyboard": "Tastatur ausblenden",
   "editorEmptyItem": "Leerer Eintrag",
   "editorLinkCopied": "Link kopiert",
+  "editorAddItem": "Eintrag hinzufügen",
   "editorCheckedItems": "{count, plural, =1{1 erledigter Eintrag} other{{count} erledigte Einträge}}",
   "linkAdd": "Link hinzufügen",
   "linkEdit": "Link bearbeiten",

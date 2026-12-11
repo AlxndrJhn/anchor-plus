@@ -116,6 +116,7 @@
   },
   "checklist": {
     "emptyItem": "Leerer Eintrag",
+    "addItem": "Eintrag hinzufügen",
     "checkedItems": "{count, plural, one {# erledigter Eintrag} other {# erledigte Einträge}}"
   },
   "scan": {

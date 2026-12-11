@@ -423,6 +423,33 @@ class RichTextEditorState extends State<RichTextEditor>
     _setFolded(!_isFolded);
   }
 
+  /// Puts an empty open item above [line], the first of a checklist whose
+  /// items are all checked, and the cursor in it.
+  void _addItemAbove(Line line) {
+    _consumeNextEditorTap();
+    _sorter.cancelAll();
+    final offset = line.documentOffset;
+    final indent = line.style.attributes[Attribute.indent.key]?.value;
+    _ownUndoStep(() {
+      _controller.compose(
+        Delta()
+          ..retain(offset)
+          ..insert('\n', {
+            Attribute.list.key: Attribute.unchecked.value,
+            Attribute.indent.key: ?indent,
+          }),
+        _controller.selection,
+        ChangeSource.local,
+      );
+      return true;
+    });
+    _controller.updateSelection(
+      TextSelection.collapsed(offset: offset),
+      ChangeSource.local,
+    );
+    widget.focusNode.requestFocus();
+  }
+
   void _setFolded(bool isFolded) {
     if (_isFolded == isFolded) return;
     _isFolded = isFolded;
@@ -1225,6 +1252,7 @@ class RichTextEditorState extends State<RichTextEditor>
       wasJustChecked: _justCheckedTimers.containsKey,
       isFolded: _isFolded,
       onFold: _toggleFold,
+      onAddItem: _addItemAbove,
       isDragged: _isDragged(node),
     );
   }

@@ -226,6 +226,49 @@ void main() {
     expect(find.byType(CheckedFoldRow), findsNothing);
   });
 
+  testWidgets('a list with an open item has no Add item row', (tester) async {
+    await pumpNote(tester, groceries);
+    expect(find.byType(AddChecklistItemRow), findsNothing);
+  });
+
+  testWidgets('a list whose items are all checked offers to add one', (
+    tester,
+  ) async {
+    final state = await pumpNote(tester, const [
+      ('Title', null, 0),
+      ('Eggs', 'checked', 1),
+      ('Butter', 'checked', 1),
+      ('After the list', null, 0),
+    ]);
+    final add = tester.getRect(find.byType(AddChecklistItemRow));
+    final row = tester.getRect(find.byType(CheckedFoldRow));
+    expect(add.bottom, moreOrLessEquals(row.top, epsilon: 0.01));
+    expect(row.bottom, lessThan(textOf(tester, 'Eggs').top));
+
+    await tester.tap(find.byType(AddChecklistItemRow));
+    await tester.pump();
+
+    expect(state.getPlainText(), startsWith('Title\n\nEggs\nButter'));
+    final lines = state.controller.document.root.children
+        .expand((node) => node is Block ? node.children : [node])
+        .cast<Line>()
+        .toList();
+    expect(lines[1].style.attributes[Attribute.list.key]?.value, 'unchecked');
+    expect(lines[1].style.attributes[Attribute.indent.key]?.value, 1);
+    expect(state.controller.selection.baseOffset, 'Title\n'.length);
+    expect(state.controller.selection.isCollapsed, isTrue);
+    expect(focus.hasFocus, isTrue);
+    expect(find.byType(AddChecklistItemRow), findsNothing);
+    expect(find.text('2 checked items'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a note you can only view has no Add item row', (tester) async {
+    await pumpNote(tester, const [('Eggs', 'checked', 0)], canEdit: false);
+    expect(find.byType(CheckedFoldRow), findsOneWidget);
+    expect(find.byType(AddChecklistItemRow), findsNothing);
+  });
+
   testWidgets('with Move checked items to the bottom off there is no row', (
     tester,
   ) async {

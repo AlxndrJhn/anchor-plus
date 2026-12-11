@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, GripVertical } from "lucide-react";
+import { ChevronDown, GripVertical, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import Delta from "quill-delta";
 import {
+  Fragment,
   forwardRef,
   useCallback,
   useEffect,
@@ -66,7 +67,7 @@ import {
   type UndoRedoAction,
   undoRedoActionForKeyEvent,
 } from "../../undo-shortcuts";
-import { checkedItemsLabel } from "./checked-folds";
+import { addItemLabel, checkedItemsLabel } from "./checked-folds";
 import { CodeCopyButtons } from "./code-copy-buttons";
 import { FlowchartTools, type FlowchartToolsHandle } from "./flowchart-tools";
 import { SelectionToolbar } from "./highlight-tools";
@@ -317,6 +318,7 @@ export const RichTextEditor = forwardRef<
       containerEl: editorContainerEl,
       getQuill,
       isEnabled: sortChecklistItems,
+      canAdd: !readOnly,
       noteId,
     });
     const checklistSort = useChecklistSort({
@@ -1198,18 +1200,36 @@ export const RichTextEditor = forwardRef<
             </div>
           )}
           {checkedFolds.rows.map((row, index) => (
-            <button
-              key={index}
-              type="button"
-              className="ck-fold"
-              aria-expanded={!checkedFolds.isFolded}
-              style={{ top: row.top, left: row.left }}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={checkedFolds.toggle}
-            >
-              <ChevronDown aria-hidden />
-              {checkedItemsLabel(row.count)}
-            </button>
+            <Fragment key={index}>
+              {row.canAdd && (
+                <button
+                  type="button"
+                  className="ck-fold ck-add"
+                  style={{ top: row.top, left: row.left }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => checkedFolds.addItem(index)}
+                >
+                  <Plus aria-hidden />
+                  {addItemLabel()}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ck-fold"
+                aria-expanded={!checkedFolds.isFolded}
+                style={{
+                  top: row.canAdd
+                    ? `calc(${row.top}px + var(--fold-row))`
+                    : row.top,
+                  left: row.left,
+                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={checkedFolds.toggle}
+              >
+                <ChevronDown aria-hidden />
+                {checkedItemsLabel(row.count)}
+              </button>
+            </Fragment>
           ))}
           <CodeCopyButtons container={editorContainerEl} />
           {canPlacePictures && (

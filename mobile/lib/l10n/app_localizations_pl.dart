@@ -3182,6 +3182,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get editorLinkCopied => 'Skopiowano link';
 
   @override
+  String get editorAddItem => 'Dodaj pozycję';
+
+  @override
   String editorCheckedItems(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

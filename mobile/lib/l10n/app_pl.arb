@@ -760,6 +760,7 @@
   "toolHideKeyboard": "Ukryj klawiaturę",
   "editorEmptyItem": "Pusta pozycja",
   "editorLinkCopied": "Skopiowano link",
+  "editorAddItem": "Dodaj pozycję",
   "editorCheckedItems": "{count, plural, =1{1 zaznaczona pozycja} few{{count} zaznaczone pozycje} many{{count} zaznaczonych pozycji} other{{count} zaznaczonych pozycji}}",
   "linkAdd": "Dodaj link",
   "linkEdit": "Edytuj link",

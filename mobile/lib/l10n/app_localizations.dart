@@ -4664,6 +4664,12 @@ abstract class AppLocalizations {
   /// **'Link copied'**
   String get editorLinkCopied;
 
+  /// Row above the checked items of a checklist whose items are all checked; adds an open item.
+  ///
+  /// In en, this message translates to:
+  /// **'Add item'**
+  String get editorAddItem;
+
   /// Folded checked items at the end of a checklist.
   ///
   /// In en, this message translates to:

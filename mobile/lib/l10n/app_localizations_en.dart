@@ -3025,6 +3025,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorLinkCopied => 'Link copied';
 
   @override
+  String get editorAddItem => 'Add item';
+
+  @override
   String editorCheckedItems(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

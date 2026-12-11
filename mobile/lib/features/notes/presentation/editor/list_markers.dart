@@ -61,6 +61,7 @@ Widget? buildListMarker(
   required bool Function(Line line) wasJustChecked,
   required bool isFolded,
   required VoidCallback onFold,
+  required void Function(Line line) onAddItem,
   required bool isDragged,
 }) {
   if (config.attrs.containsKey(Attribute.codeBlock.key)) {
@@ -78,18 +79,32 @@ Widget? buildListMarker(
   final muted = palette.muted;
   final endGap = role?.endsList ?? false ? typography.listEndGap : 0.0;
   final checkedBelow = role?.checkedBelow ?? 0;
-  final foldGap = checkedBelow > 0 ? AnchorTokens.sizeControlMedium : 0.0;
+  final canAdd = canEdit && (role?.isAllChecked ?? false);
+  final foldGap = checkedBelow > 0
+      ? AnchorTokens.sizeControlMedium * (canAdd ? 2 : 1)
+      : 0.0;
   final row = checkedBelow > 0
       ? cache._cached(
           cache._rows,
           line,
-          (checkedBelow, isFolded, muted),
-          () => CheckedFoldRow(
-            count: checkedBelow,
-            isFolded: isFolded,
-            color: muted,
-            onTap: onFold,
-          ),
+          (checkedBelow, isFolded, muted, canAdd),
+          () {
+            final fold = CheckedFoldRow(
+              count: checkedBelow,
+              isFolded: isFolded,
+              color: muted,
+              onTap: onFold,
+            );
+            if (!canAdd) return fold;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AddChecklistItemRow(color: muted, onTap: () => onAddItem(line)),
+                fold,
+              ],
+            );
+          },
         )
       : null;
 

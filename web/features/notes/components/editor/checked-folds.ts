@@ -6,6 +6,8 @@ export interface CheckedFold {
   /** 1-based, among the list's items. */
   first: number;
   last: number;
+  /** Every item of the list is checked, so it has no open line to type in. */
+  isAllChecked: boolean;
 }
 
 /** [blocks]: each list's item states (`data-list`), and null for any other block. */
@@ -32,6 +34,7 @@ export function findCheckedFolds(
           block: blockIndex + 1,
           first: firstChecked + 1,
           last: end + 1,
+          isAllChecked: firstChecked === start,
         });
       start = end + 1;
     }
@@ -39,18 +42,24 @@ export function findCheckedFolds(
   return folds;
 }
 
+/** [canAdd]: an all-checked list gets an "Add item" row above its fold row. */
 export function checkedFoldStyles(
   scope: string,
   folds: CheckedFold[],
   isFolded: boolean,
+  canAdd = false,
 ): string {
   return folds
-    .map(({ block, first, last }) => {
+    .map(({ block, first, last, isAllChecked }) => {
       const list = `${scope} .ql-editor > :nth-child(${block}) >`;
       const firstItem = `${list} li:nth-child(${first})`;
-      if (!isFolded) return `${firstItem}{margin-top:var(--fold-row)}`;
+      const room =
+        canAdd && isAllChecked
+          ? "margin-top:calc(var(--fold-row) * 2)"
+          : "margin-top:var(--fold-row)";
+      if (!isFolded) return `${firstItem}{${room}}`;
       return [
-        `${firstItem}{margin-top:var(--fold-row);height:0;padding-block:0;overflow:hidden;visibility:hidden}`,
+        `${firstItem}{${room};height:0;padding-block:0;overflow:hidden;visibility:hidden}`,
         last > first
           ? `${list} li:nth-child(n+${first + 1}):nth-child(-n+${last}){display:none}`
           : "",
@@ -60,6 +69,8 @@ export function checkedFoldStyles(
 }
 
 export const foldCount = (fold: CheckedFold) => fold.last - fold.first + 1;
+
+export const addItemLabel = () => translate("editor.checklist")("addItem");
 
 export const checkedItemsLabel = (count: number) =>
   translate("editor.checklist")("checkedItems", { count });
