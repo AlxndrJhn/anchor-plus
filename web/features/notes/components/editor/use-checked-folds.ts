@@ -330,12 +330,10 @@ export function useCheckedFolds({
       const index = quill.getIndex(line);
       const { indent } = quill.getFormat(index, 0);
       quill.updateContents(
-        new Delta()
-          .retain(index)
-          .insert("\n", {
-            list: "unchecked",
-            ...(indent ? { indent } : {}),
-          }) as QuillDelta,
+        new Delta().retain(index).insert("\n", {
+          list: "unchecked",
+          ...(indent ? { indent } : {}),
+        }) as QuillDelta,
         "user",
       );
       quill.setSelection(index, 0, "user");
