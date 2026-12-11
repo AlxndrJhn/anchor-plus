@@ -264,6 +264,14 @@ textarea.n-title {
   gap: --spacing(2);
   padding-top: --spacing(1.5);
 }
+/* Tags under the title belong to it: close to the meta line, apart from the text. */
+.meta:has(+ .n-tags) {
+  margin-bottom: --spacing(1.5);
+}
+.meta + .n-tags {
+  padding-top: 0;
+  margin-bottom: --spacing(4);
+}
 
 /* Clean note layout */
 .n-head {
