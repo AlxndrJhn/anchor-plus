@@ -136,6 +136,7 @@ final class ProviderSignIn {
     this.loginCode,
     required this.providerId,
     required this.providerName,
+    this.idToken,
   }) : assert(accessToken != null || loginCode != null);
 
   /// The provider's access token, which the server checks again.
@@ -143,6 +144,10 @@ final class ProviderSignIn {
 
   /// The server's one-time login code, good for a few minutes.
   final String? loginCode;
+
+  /// The provider's ID token, sent along with [accessToken] so the session
+  /// can sign out of the provider too.
+  final String? idToken;
   final String providerId;
   final String providerName;
 }

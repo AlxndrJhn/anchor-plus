@@ -315,21 +315,29 @@ model NoteShareLink {
 }
 
 model RefreshToken {
-  id         String   @id @default(uuid())
-  token      String   @unique
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
+  id              String   @id @default(uuid())
+  token           String   @unique
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
   // One sign-in on one device: refreshing hands the new token the same
   // session, with when it began and what the device said it was.
-  sessionId  String   @default(dbgenerated("(gen_random_uuid())::text"))
-  signedInAt DateTime @default(now())
-  userAgent  String?
+  sessionId       String   @default(dbgenerated("(gen_random_uuid())::text"))
+  signedInAt      DateTime @default(now())
+  userAgent       String?
+  // The sign-in provider (OIDC) the session began with, if any: its ID in
+  // Anchor+, the provider's own session ID (`sid`) and the ID token it handed
+  // out. Signing out here can then sign out there, and the provider's
+  // back-channel logout can find the sessions to end.
+  oidcProviderId  String?
+  providerSid     String?
+  providerIdToken String?
 
   @@index([userId])
   @@index([token])
   @@index([sessionId])
+  @@index([providerSid])
 }
 
 model SyncState {

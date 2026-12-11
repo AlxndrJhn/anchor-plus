@@ -11,6 +11,7 @@ import type {
   ChangePasswordCredentials,
   DeviceSession,
   LoginCredentials,
+  LogoutResponse,
   MagicLoginCode,
   OidcConfig,
   OidcExchangeResponse,
@@ -143,11 +144,19 @@ export async function exchangeOidcCode(
     .json<OidcExchangeResponse>();
 }
 
+/** Older servers answer with nothing; that counts as no provider sign-out. */
 export async function revokeRefreshToken(
   refreshToken?: string | null,
-): Promise<void> {
-  if (!refreshToken) return;
-  return api.post("api/auth/logout", { json: { refreshToken } }).json<void>();
+): Promise<LogoutResponse> {
+  if (!refreshToken) return {};
+  const text = await api
+    .post("api/auth/logout", { json: { refreshToken } })
+    .text();
+  try {
+    return (text ? JSON.parse(text) : {}) as LogoutResponse;
+  } catch {
+    return {};
+  }
 }
 
 /** Signs in with a passkey this browser or a phone nearby offers. */

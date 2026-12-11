@@ -47,10 +47,21 @@ describe('AuthService', () => {
     signedInAt: Date;
     userAgent: string | null;
     createdAt: Date;
+    oidcProviderId?: string | null;
+    providerSid?: string | null;
+    providerIdToken?: string | null;
   }
 
   type TokenWhere = Partial<
-    Record<'id' | 'token' | 'userId' | 'sessionId', string | { not: string }>
+    Record<
+      | 'id'
+      | 'token'
+      | 'userId'
+      | 'sessionId'
+      | 'oidcProviderId'
+      | 'providerSid',
+      string | { not: string }
+    >
   >;
 
   const matchesWhere = (record: RefreshTokenRecord, where: TokenWhere) =>
@@ -223,15 +234,29 @@ describe('AuthService', () => {
         },
       ),
       findMany: vi.fn(
-        ({ where }: { where: { userId: string; expiresAt: { gt: Date } } }) =>
-          Promise.resolve(
-            [...refreshTokens.values()]
-              .filter(
-                (r) =>
-                  r.userId === where.userId && r.expiresAt > where.expiresAt.gt,
-              )
-              .sort((a, b) => +b.createdAt - +a.createdAt),
-          ),
+        ({
+          where,
+          distinct,
+        }: {
+          where: TokenWhere & { expiresAt?: { gt: Date } };
+          distinct?: ['userId'];
+        }) => {
+          const { expiresAt, ...rest } = where;
+          const found = [...refreshTokens.values()]
+            .filter(
+              (r) =>
+                matchesWhere(r, rest) &&
+                (!expiresAt || r.expiresAt > expiresAt.gt),
+            )
+            .sort((a, b) => +b.createdAt - +a.createdAt);
+          return Promise.resolve(
+            distinct
+              ? [...new Set(found.map((r) => r.userId))].map((userId) => ({
+                  userId,
+                }))
+              : found,
+          );
+        },
       ),
       deleteMany: vi.fn(({ where }: { where: TokenWhere }) => {
         let count = 0;
@@ -676,6 +701,130 @@ describe('AuthService', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('signing out with a provider', () => {
+    const provider = {
+      providerId: 'default',
+      sid: 'provider-session',
+      idToken: 'id-token',
+    };
+
+    it('keeps the provider sign-in with the session, across a refresh', async () => {
+      addUser({ id: 'u1' });
+      const first = await service.createTokenPair(
+        'u1',
+        'u1@example.com',
+        undefined,
+        undefined,
+        provider,
+      );
+      const { refresh_token } = await service.refreshTokens(
+        first.refresh_token,
+      );
+      expect(refreshTokens.get(refresh_token)).toMatchObject({
+        sessionId: refreshTokens.get(first.refresh_token)!.sessionId,
+        oidcProviderId: 'default',
+        providerSid: 'provider-session',
+        providerIdToken: 'id-token',
+      });
+    });
+
+    it('ends the whole session on sign-out and names its provider sign-in', async () => {
+      addUser({ id: 'u1' });
+      const first = await service.createTokenPair(
+        'u1',
+        'u1@example.com',
+        undefined,
+        undefined,
+        provider,
+      );
+      const { refresh_token } = await service.refreshTokens(
+        first.refresh_token,
+      );
+      addToken('other-device', 'u1');
+
+      expect(await service.revokeRefreshToken(refresh_token)).toEqual(provider);
+      // The token the refresh left for its reuse window is gone too.
+      expect([...refreshTokens.keys()]).toEqual(['other-device']);
+    });
+
+    it('names no provider for a password session', async () => {
+      addUser({ id: 'u1' });
+      addToken('password-session', 'u1');
+      expect(
+        await service.revokeRefreshToken('password-session'),
+      ).toBeUndefined();
+      expect(refreshTokens.size).toBe(0);
+    });
+
+    it('ends the sessions of one provider sign-in and their access tokens', async () => {
+      addUser({ id: 'u1' });
+      addUser({ id: 'u2' });
+      addToken('web', 'u1', {
+        oidcProviderId: 'default',
+        providerSid: 'provider-session',
+      });
+      addToken('phone', 'u1', {
+        oidcProviderId: 'default',
+        providerSid: 'phone-session',
+      });
+      addToken('password', 'u1');
+      addToken('work', 'u1', {
+        oidcProviderId: 'work',
+        providerSid: 'provider-session',
+      });
+      addToken('someone-else', 'u2', { oidcProviderId: 'default' });
+
+      expect(
+        await service.endProviderSessions({
+          providerId: 'default',
+          sid: 'provider-session',
+          userId: 'u1',
+        }),
+      ).toEqual(['u1']);
+      expect([...refreshTokens.keys()].sort()).toEqual([
+        'password',
+        'phone',
+        'someone-else',
+        'work',
+      ]);
+      expect(users.get('u1')!.sessionVersion).toBe(1);
+      expect(users.get('u2')!.sessionVersion).toBe(0);
+    });
+
+    it('ends every session from that provider when it names only the person', async () => {
+      addUser({ id: 'u1' });
+      addToken('web', 'u1', {
+        oidcProviderId: 'default',
+        providerSid: 'provider-session',
+      });
+      addToken('phone', 'u1', { oidcProviderId: 'default' });
+      addToken('password', 'u1');
+
+      await service.endProviderSessions({
+        providerId: 'default',
+        userId: 'u1',
+      });
+
+      expect([...refreshTokens.keys()]).toEqual(['password']);
+    });
+
+    it('ends nothing for a sign-out that names nobody it knows', async () => {
+      addUser({ id: 'u1' });
+      addToken('web', 'u1', { oidcProviderId: 'default' });
+      expect(
+        await service.endProviderSessions({ providerId: 'default' }),
+      ).toEqual([]);
+      expect(
+        await service.endProviderSessions({
+          providerId: 'default',
+          sid: 'unknown',
+        }),
+      ).toEqual([]);
+      expect(refreshTokens.size).toBe(1);
+      expect(users.get('u1')!.sessionVersion).toBe(0);
     });
   });
 

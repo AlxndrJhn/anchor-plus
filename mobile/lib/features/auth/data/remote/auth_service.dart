@@ -8,6 +8,7 @@ import '../../../../core/network/dio_provider.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/oidc_config.dart';
 import '../../domain/oidc_endpoints.dart';
+import '../../domain/provider_sign_out.dart';
 
 part 'auth_service.g.dart';
 
@@ -143,22 +144,33 @@ class AuthService {
     }
   }
 
-  Future<void> revokeRefreshToken(String? refreshToken) async {
-    if (refreshToken == null || refreshToken.isEmpty) return;
+  /// Null unless the server asks the app to sign out of the provider too.
+  Future<ProviderSignOut?> revokeRefreshToken(String? refreshToken) async {
+    if (refreshToken == null || refreshToken.isEmpty) return null;
     try {
-      await _dio.post('/api/auth/logout', data: {'refreshToken': refreshToken});
+      final response = await _dio.post(
+        '/api/auth/logout',
+        data: {'refreshToken': refreshToken},
+      );
+      final data = response.data;
+      return ProviderSignOut.fromJson(
+        data is Map ? data['providerSignOut'] : null,
+      );
     } on Exception {
       // Local sign-out goes ahead anyway.
+      return null;
     }
   }
 
   /// The first provider goes without its ID, so older servers take it too.
   /// [totp] is the authenticator app's code (or a recovery code), for an
-  /// account that has one.
+  /// account that has one. [idToken] is the provider's ID token, which the
+  /// server keeps for signing out of the provider too.
   Future<Map<String, dynamic>> exchangeOidcMobileToken(
     String accessToken, {
     String providerId = firstOidcProviderId,
     String? totp,
+    String? idToken,
   }) => _send(
     () => _dio.post(
       '/api/auth/oidc/exchange/mobile',
@@ -166,6 +178,7 @@ class AuthService {
         'access_token': accessToken,
         if (providerId != firstOidcProviderId) 'provider': providerId,
         if (totp != null && totp.isNotEmpty) 'totp': totp,
+        if (idToken != null && idToken.isNotEmpty) 'id_token': idToken,
       },
     ),
   );

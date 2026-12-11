@@ -63,6 +63,24 @@ export class OidcUserService {
     });
   }
 
+  /**
+   * The account a provider's subject is linked to, if any, without claiming
+   * anything: for a provider's sign-out, which only reads.
+   */
+  async findUserIdBySubject(
+    subject: string,
+    key: OidcIdentityKey,
+  ): Promise<string | undefined> {
+    const issuers =
+      key.isPrimary && key.issuer !== '' ? [key.issuer, ''] : [key.issuer];
+    const identity = await this.prisma.oidcIdentity.findFirst({
+      where: { subject, issuer: { in: issuers } },
+      select: { userId: true },
+      orderBy: { issuer: 'desc' },
+    });
+    return identity?.userId;
+  }
+
   /** The link is to this provider (or, for the first one, from before). */
   private isSameProvider(issuer: string, key: OidcIdentityKey): boolean {
     return issuer === key.issuer || (key.isPrimary && issuer === '');

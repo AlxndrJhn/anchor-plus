@@ -33,6 +33,9 @@ export interface OidcProviderSettings {
   hasClientSecret: boolean;
   mobileClientId?: string;
   callbackUrl: string;
+  syncSignOut: boolean;
+  /** Where the provider reports a sign-out there. */
+  backChannelLogoutUrl: string;
   source: 'env' | 'database';
 }
 
@@ -53,6 +56,7 @@ export interface OidcProviderInput {
   clientId?: string;
   clientSecret?: string;
   mobileClientId?: string;
+  syncSignOut?: boolean;
 }
 
 @Injectable()
@@ -95,6 +99,7 @@ export class OidcConfigService {
         enabled: false,
         providerName: 'OIDC Provider',
         disableInternalAuth: false,
+        syncSignOut: false,
       };
     }
 
@@ -108,6 +113,8 @@ export class OidcConfigService {
       this.configService.get<string>('OIDC_PROVIDER_NAME') || 'OIDC Provider';
     const disableInternalAuth =
       this.getBooleanEnv('DISABLE_INTERNAL_AUTH', false) ?? false;
+    const syncSignOut =
+      this.getBooleanEnv('OIDC_SYNC_SIGN_OUT', false) ?? false;
 
     return {
       enabled: true,
@@ -117,6 +124,7 @@ export class OidcConfigService {
       clientSecret,
       mobileClientId,
       disableInternalAuth,
+      syncSignOut,
     };
   }
 
@@ -129,6 +137,7 @@ export class OidcConfigService {
       'oidc_client_secret',
       'oidc_mobile_client_id',
       'oidc_disable_internal_auth',
+      'oidc_sync_sign_out',
     ]);
 
     const enabled =
@@ -139,6 +148,7 @@ export class OidcConfigService {
         enabled: false,
         providerName: 'OIDC Provider',
         disableInternalAuth: false,
+        syncSignOut: false,
       };
     }
 
@@ -158,6 +168,8 @@ export class OidcConfigService {
     const disableInternalAuth =
       dbSettings.get('oidc_disable_internal_auth')?.toLowerCase() === 'true' ||
       false;
+    const syncSignOut =
+      dbSettings.get('oidc_sync_sign_out')?.toLowerCase() === 'true';
 
     return {
       enabled: true,
@@ -167,6 +179,7 @@ export class OidcConfigService {
       clientSecret,
       mobileClientId,
       disableInternalAuth,
+      syncSignOut,
     };
   }
 
@@ -184,6 +197,19 @@ export class OidcConfigService {
    */
   getOidcCallbackUrl(providerId: string = PRIMARY_OIDC_PROVIDER_ID): string {
     const base = `${this.getAppUrl()}/api/auth/oidc/callback`;
+    return providerId === PRIMARY_OIDC_PROVIDER_ID
+      ? base
+      : `${base}/${encodeURIComponent(providerId)}`;
+  }
+
+  /**
+   * Where a provider reports that someone signed out there (OpenID Connect
+   * Back-Channel Logout), next to the callback URL.
+   */
+  getBackChannelLogoutUrl(
+    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
+  ): string {
+    const base = `${this.getAppUrl()}/api/auth/oidc/backchannel-logout`;
     return providerId === PRIMARY_OIDC_PROVIDER_ID
       ? base
       : `${base}/${encodeURIComponent(providerId)}`;
@@ -212,6 +238,7 @@ export class OidcConfigService {
         clientId: primary.clientId,
         clientSecret: primary.clientSecret,
         mobileClientId: primary.mobileClientId,
+        syncSignOut: primary.syncSignOut,
         source: this.isLockedByEnv() ? 'env' : 'database',
       },
     ];
@@ -287,6 +314,8 @@ export class OidcConfigService {
       hasClientSecret: !!provider.clientSecret,
       mobileClientId: provider.mobileClientId,
       callbackUrl: this.getOidcCallbackUrl(provider.id),
+      syncSignOut: provider.syncSignOut,
+      backChannelLogoutUrl: this.getBackChannelLogoutUrl(provider.id),
       source: provider.source,
     };
   }
@@ -323,6 +352,7 @@ export class OidcConfigService {
       clientId: input.clientId?.trim(),
       clientSecret: input.clientSecret?.trim() || undefined,
       mobileClientId: input.mobileClientId?.trim() || undefined,
+      syncSignOut: input.syncSignOut ?? false,
       source: 'database',
     });
     await this.saveProviders([...(await this.getSavedProviders()), provider]);
@@ -357,6 +387,7 @@ export class OidcConfigService {
         input.mobileClientId !== undefined
           ? input.mobileClientId.trim() || undefined
           : current.mobileClientId,
+      syncSignOut: input.syncSignOut ?? current.syncSignOut,
     });
     saved[index] = provider;
     await this.saveProviders(saved);
@@ -471,7 +502,9 @@ export class OidcConfigService {
     hasClientSecret: boolean;
     mobileClientId?: string;
     callbackUrl: string;
+    backChannelLogoutUrl: string;
     disableInternalAuth: boolean;
+    syncSignOut: boolean;
     isLocked: boolean;
     source: 'env' | 'database' | 'default';
     providers: OidcProviderSettings[];
@@ -490,6 +523,8 @@ export class OidcConfigService {
       hasClientSecret: !!config.clientSecret,
       mobileClientId: config.mobileClientId,
       callbackUrl: this.getOidcCallbackUrl(),
+      backChannelLogoutUrl: this.getBackChannelLogoutUrl(),
+      syncSignOut: config.syncSignOut,
       disableInternalAuth: config.enabled
         ? config.disableInternalAuth
         : await this.getDisableInternalAuth(),
@@ -510,6 +545,7 @@ export class OidcConfigService {
     clientSecret?: string;
     mobileClientId?: string;
     disableInternalAuth?: boolean;
+    syncSignOut?: boolean;
   }): Promise<void> {
     if (this.isLockedByEnv()) {
       throw coded(
@@ -543,6 +579,12 @@ export class OidcConfigService {
       await this.setDbSetting(
         'oidc_disable_internal_auth',
         String(settings.disableInternalAuth),
+      );
+    }
+    if (settings.syncSignOut !== undefined) {
+      await this.setDbSetting(
+        'oidc_sync_sign_out',
+        String(settings.syncSignOut),
       );
     }
   }

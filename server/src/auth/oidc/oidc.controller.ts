@@ -7,6 +7,9 @@ import {
   Query,
   Req,
   Res,
+  Header,
+  HttpCode,
+  HttpStatus,
   BadRequestException,
   HttpException,
   InternalServerErrorException,
@@ -20,6 +23,7 @@ import { OidcService } from './oidc.service';
 import { OidcConfigService } from './oidc-config.service';
 import { getErrorMessage } from './oidc.utils';
 import { PRIMARY_OIDC_PROVIDER_ID } from './oidc-providers';
+import { SIGNED_OUT_STATE } from './oidc.constants';
 import { coded, ErrorCode } from '../../common/errors/coded';
 
 /** The provider a request names; the first one when it names none. */
@@ -53,6 +57,18 @@ function requiredTextOf(value: unknown, what: string): string {
   if (typeof value !== 'string' || !value.trim() || value.length > 4096) {
     throw coded(
       new BadRequestException(`Missing or invalid ${what}`),
+      ErrorCode.OIDC_CALLBACK_INVALID,
+    );
+  }
+  return value;
+}
+
+/** A JWT the phone sends along: a string of sane length, if anything. */
+function idTokenOf(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || value.length > 16384) {
+    throw coded(
+      new BadRequestException('Invalid id_token'),
       ErrorCode.OIDC_CALLBACK_INVALID,
     );
   }
@@ -219,6 +235,11 @@ export class OidcController {
   ) {
     const frontendUrl = this.oidcConfigService.getAppUrl();
 
+    // The provider sends people back here after signing them out there.
+    if (!code && !error && (!state || state === SIGNED_OUT_STATE)) {
+      return res.redirect(`${frontendUrl}/login`);
+    }
+
     // Connecting a signed-in account goes back to Settings, where it began.
     const isLink = !!state && this.oidcService.isLinkState(state);
     // The code, when there is one, lets the app say it in its own language.
@@ -292,6 +313,7 @@ export class OidcController {
     @Body('access_token') accessToken: string | undefined,
     @Body('provider') provider: unknown,
     @Body('totp') totp: unknown,
+    @Body('id_token') idToken: unknown,
   ) {
     if (!accessToken || typeof accessToken !== 'string') {
       throw coded(
@@ -303,6 +325,36 @@ export class OidcController {
       accessToken,
       providerIdOf(provider),
       totpOf(totp),
+      idTokenOf(idToken),
+    );
+  }
+
+  /**
+   * OpenID Connect Back-Channel Logout for the first provider: it calls this
+   * when someone signs out there, and the Anchor+ sessions of that sign-in
+   * end too.
+   */
+  @Post('backchannel-logout')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async backChannelLogout(@Body('logout_token') logoutToken: unknown) {
+    await this.oidcService.handleBackChannelLogout(
+      PRIMARY_OIDC_PROVIDER_ID,
+      logoutTokenOf(logoutToken),
+    );
+  }
+
+  /** The same for another provider. */
+  @Post('backchannel-logout/:provider')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async providerBackChannelLogout(
+    @Param('provider') provider: string,
+    @Body('logout_token') logoutToken: unknown,
+  ) {
+    await this.oidcService.handleBackChannelLogout(
+      provider,
+      logoutTokenOf(logoutToken),
     );
   }
 
@@ -340,4 +392,14 @@ export class OidcController {
   endpoints(@Query('provider') provider: unknown) {
     return this.oidcService.providerEndpoints(providerIdOf(provider));
   }
+}
+
+function logoutTokenOf(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 16384) {
+    throw coded(
+      new BadRequestException('Missing logout_token'),
+      ErrorCode.OIDC_LOGOUT_TOKEN_INVALID,
+    );
+  }
+  return value;
 }

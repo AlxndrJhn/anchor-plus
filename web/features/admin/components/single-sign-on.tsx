@@ -48,6 +48,7 @@ type OidcForm = Required<
     | "clientId"
     | "mobileClientId"
     | "disableInternalAuth"
+    | "syncSignOut"
   >
 > & {
   clientSecret: string;
@@ -74,6 +75,7 @@ export function SingleSignOn({ isHidden = false }: { isHidden?: boolean }) {
             clientId: settings.clientId ?? "",
             mobileClientId: settings.mobileClientId ?? "",
             disableInternalAuth: settings.disableInternalAuth,
+            syncSignOut: settings.syncSignOut ?? false,
             clientSecret: "",
             clearSecret: false,
           }
@@ -164,6 +166,8 @@ export function SingleSignOn({ isHidden = false }: { isHidden?: boolean }) {
       mobileClientId: form.mobileClientId.trim(),
       disableInternalAuth: form.disableInternalAuth,
     };
+    // Older servers don't know the setting, and turn down fields they don't.
+    if (settings.syncSignOut !== undefined) dto.syncSignOut = form.syncSignOut;
     if (form.clientSecret.trim()) dto.clientSecret = form.clientSecret.trim();
     else if (form.clearSecret) dto.clearClientSecret = true;
     save.mutate(dto);
@@ -371,6 +375,27 @@ export function SingleSignOn({ isHidden = false }: { isHidden?: boolean }) {
                 }
               />
             </Row>
+            {settings.syncSignOut !== undefined && (
+              <Row>
+                <div className="grid min-w-50 flex-1 gap-0.5">
+                  <label
+                    htmlFor="oidc-sign-out"
+                    className="font-semibold text-ui"
+                  >
+                    {t("syncSignOut", { provider: providerName })}
+                  </label>
+                  <span className="text-meta text-muted-foreground">
+                    {t("syncSignOutHelp")}
+                  </span>
+                </div>
+                <Switch
+                  id="oidc-sign-out"
+                  checked={form.syncSignOut}
+                  disabled={locked}
+                  onCheckedChange={(syncSignOut) => updateForm({ syncSignOut })}
+                />
+              </Row>
+            )}
             <Row className="block">
               <div className="grid gap-1.5 rounded-lg bg-muted px-3.5 py-3">
                 <b className="font-semibold text-meta">{t("callbackUrls")}</b>
@@ -414,11 +439,28 @@ export function SingleSignOn({ isHidden = false }: { isHidden?: boolean }) {
                   {t("copyRequest", { provider: providerName })}
                 </Button>
               </div>
+              {form.syncSignOut && settings.backChannelLogoutUrl && (
+                <div className="mt-2.5 grid gap-1.5 rounded-lg bg-muted px-3.5 py-3">
+                  <b className="font-semibold text-meta">{t("signOutUrls")}</b>
+                  <CopyAddress
+                    label={t("backChannelLogout")}
+                    value={settings.backChannelLogoutUrl}
+                  />
+                  <FieldDescription>
+                    {t("signOutHelp", { provider: providerName })}
+                  </FieldDescription>
+                </div>
+              )}
             </Row>
           </>
         )}
       </div>
-      {settings.providers && <OtherProviders providers={settings.providers} />}
+      {settings.providers && (
+        <OtherProviders
+          providers={settings.providers}
+          canSyncSignOut={settings.syncSignOut !== undefined}
+        />
+      )}
       {saveBar.mounted && (
         <div
           role="status"

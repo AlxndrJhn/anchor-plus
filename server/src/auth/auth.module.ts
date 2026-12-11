@@ -18,6 +18,7 @@ import { SecurityController } from './security.controller';
 import { SettingsModule } from '../settings/settings.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { UserDeletionModule } from '../users/user-deletion.module';
+import { SyncModule } from '../sync/sync.module';
 import { OidcService } from './oidc/oidc.service';
 import { OidcController } from './oidc/oidc.controller';
 import { OidcConfigService } from './oidc/oidc-config.service';
@@ -39,6 +40,7 @@ import { OidcUserService } from './oidc/oidc-user.service';
     SettingsModule,
     PrismaModule,
     UserDeletionModule,
+    SyncModule,
   ],
   controllers: [AuthController, SecurityController, OidcController],
   providers: [

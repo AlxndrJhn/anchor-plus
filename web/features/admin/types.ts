@@ -78,7 +78,11 @@ export interface OidcSettings {
   hasClientSecret: boolean;
   mobileClientId?: string;
   callbackUrl: string;
+  /** Missing from older servers. */
+  backChannelLogoutUrl?: string;
   disableInternalAuth: boolean;
+  /** Signing out of Anchor+ or of the provider signs out of both. */
+  syncSignOut?: boolean;
   isLocked: boolean;
   source: "env" | "database" | "default";
   /** The providers after the first; missing from older servers. */
@@ -95,6 +99,9 @@ export interface OidcProviderSettings {
   hasClientSecret: boolean;
   mobileClientId?: string;
   callbackUrl: string;
+  /** Missing from older servers. */
+  syncSignOut?: boolean;
+  backChannelLogoutUrl?: string;
   /** "env" ones are set on the server and can't be changed here. */
   source: "env" | "database";
 }
@@ -107,6 +114,7 @@ export interface UpdateOidcProviderDto {
   /** Empty clears it; left out keeps it. */
   clientSecret?: string;
   mobileClientId?: string;
+  syncSignOut?: boolean;
 }
 
 export interface CreateOidcProviderDto extends UpdateOidcProviderDto {
@@ -126,6 +134,7 @@ export interface UpdateOidcSettingsDto {
   clearClientSecret?: boolean;
   mobileClientId?: string;
   disableInternalAuth?: boolean;
+  syncSignOut?: boolean;
 }
 
 export interface SecondFactorSettings {

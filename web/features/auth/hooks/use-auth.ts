@@ -15,7 +15,13 @@ import {
   revokeRefreshToken,
   signInWithPasskey,
 } from "../api";
-import { getRefreshToken, hasAccessToken, useAuthStore } from "../store";
+import {
+  clearAccessToken,
+  clearRefreshToken,
+  getRefreshToken,
+  hasAccessToken,
+  useAuthStore,
+} from "../store";
 import type { LoginCredentials, RegisterCredentials } from "../types";
 
 let recheckTimer: number | undefined;
@@ -95,10 +101,22 @@ export function useAuth() {
   } = useAuthStore();
 
   const logout = useCallback(async () => {
+    let providerSignOutUrl: string | undefined;
     try {
-      await revokeRefreshToken(getRefreshToken());
+      const result = await revokeRefreshToken(getRefreshToken());
+      providerSignOutUrl = result.providerSignOut?.url;
     } catch {
       // Sign out locally anyway.
+    }
+    if (providerSignOutUrl) {
+      // Signs out of the provider too, which sends the browser back to the
+      // sign-in page. Until its page replaces this one, the app stays as it
+      // is rather than flashing the sign-in page first.
+      clearAccessToken();
+      clearRefreshToken();
+      useAuthStore.persist.clearStorage();
+      window.location.assign(providerSignOutUrl);
+      return;
     }
     clearAuth({ hasSignedOut: true });
   }, [clearAuth]);

@@ -49,6 +49,17 @@ import { currentUserAgent } from '../common/utils/request-context';
 import { describeDevice, trimUserAgent } from './utils/device-label.util';
 import { coded, ErrorCode } from '../common/errors/coded';
 import { UserDeletionService } from '../users/user-deletion.service';
+import type { ProviderSession } from './oidc/oidc.types';
+
+/** What a refresh carries on from the token before it. */
+interface CarriedSession {
+  sessionId: string;
+  signedInAt: Date;
+  userAgent: string | null;
+  oidcProviderId?: string | null;
+  providerSid?: string | null;
+  providerIdToken?: string | null;
+}
 
 @Injectable()
 export class AuthService {
@@ -407,15 +418,77 @@ export class AuthService {
     );
   }
 
-  async revokeRefreshToken(refreshToken?: string): Promise<void> {
-    if (!refreshToken) return;
+  /**
+   * Signs this device out: ends the session the token belongs to, with the
+   * tokens a refresh left behind. Returns the provider sign-in the session
+   * began with, if any, so the app can sign out there too; says nothing
+   * about whether the token existed.
+   */
+  async revokeRefreshToken(
+    refreshToken?: string,
+  ): Promise<ProviderSession | undefined> {
+    if (!refreshToken) return undefined;
     try {
-      await this.prisma.refreshToken.deleteMany({
+      const stored = await this.prisma.refreshToken.findUnique({
         where: { token: refreshToken },
+        select: {
+          userId: true,
+          sessionId: true,
+          oidcProviderId: true,
+          providerSid: true,
+          providerIdToken: true,
+        },
       });
+      if (!stored) return undefined;
+      await this.prisma.refreshToken.deleteMany({
+        where: { userId: stored.userId, sessionId: stored.sessionId },
+      });
+      if (!stored.oidcProviderId) return undefined;
+      return {
+        providerId: stored.oidcProviderId,
+        ...(stored.providerSid ? { sid: stored.providerSid } : {}),
+        ...(stored.providerIdToken ? { idToken: stored.providerIdToken } : {}),
+      };
     } catch {
       // Silently ignore - don't leak whether token existed
+      return undefined;
     }
+  }
+
+  /**
+   * Ends the sessions a provider's back-channel logout names: those of its
+   * session ID ([sid]), or, naming only the person, every session they began
+   * with that provider. Their access tokens stop working at once; the
+   * person's other devices get new ones with their refresh tokens. Returns
+   * the people whose sessions ended.
+   */
+  async endProviderSessions(signOut: {
+    providerId: string;
+    sid?: string;
+    userId?: string;
+  }): Promise<string[]> {
+    if (!signOut.sid && !signOut.userId) return [];
+    const where: Prisma.RefreshTokenWhereInput = {
+      oidcProviderId: signOut.providerId,
+      ...(signOut.sid ? { providerSid: signOut.sid } : {}),
+      ...(signOut.userId ? { userId: signOut.userId } : {}),
+    };
+    const owners = await this.prisma.refreshToken.findMany({
+      where,
+      select: { userId: true },
+      distinct: ['userId'],
+    });
+    for (const { userId } of owners) {
+      // The user update goes first, so it holds the lock a refresh takes.
+      await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: userId },
+          data: END_ACCESS_TOKENS,
+        }),
+        this.prisma.refreshToken.deleteMany({ where: { ...where, userId } }),
+      ]);
+    }
+    return owners.map((owner) => owner.userId);
   }
 
   /**
@@ -911,17 +984,19 @@ export class AuthService {
 
   /**
    * Signs a device in, or carries [session] on to its next token. Runs under
-   * the user row's lock (see refreshTokens), inside [tx] when given.
+   * the user row's lock (see refreshTokens), inside [tx] when given. A new
+   * session that began with a sign-in provider keeps [provider] with it.
    */
   async createTokenPair(
     userId: string,
     email: string,
-    session?: { sessionId: string; signedInAt: Date; userAgent: string | null },
+    session?: CarriedSession,
     tx?: Prisma.TransactionClient,
+    provider?: ProviderSession,
   ): Promise<{ access_token: string; refresh_token: string }> {
     if (!tx) {
       return this.prisma.$transaction((inner) =>
-        this.createTokenPair(userId, email, session, inner),
+        this.createTokenPair(userId, email, session, inner, provider),
       );
     }
     const [row] = await lockUser(tx, userId);
@@ -953,7 +1028,16 @@ export class AuthService {
         ...(session && {
           sessionId: session.sessionId,
           signedInAt: session.signedInAt,
+          oidcProviderId: session.oidcProviderId ?? null,
+          providerSid: session.providerSid ?? null,
+          providerIdToken: session.providerIdToken ?? null,
         }),
+        ...(!session &&
+          provider && {
+            oidcProviderId: provider.providerId,
+            providerSid: provider.sid ?? null,
+            providerIdToken: provider.idToken ?? null,
+          }),
         userAgent: trimUserAgent(currentUserAgent()) ?? session?.userAgent,
       },
     });

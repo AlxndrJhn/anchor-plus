@@ -21,12 +21,15 @@ import { OidcStateService } from './oidc-state.service';
 import { OidcUserService } from './oidc-user.service';
 import { TwoStepService } from '../two-step.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SyncEventsService } from '../../sync/sync-events.service';
 import { UserStatus } from '../../generated/prisma/enums';
 import type {
   OidcAuthResult,
   OidcIdentityKey,
   OidcSignIn,
   OidcUserClaims,
+  ProviderSession,
+  ProviderSignOut,
 } from './oidc.types';
 import { getErrorMessage } from './oidc.utils';
 import { PRIMARY_OIDC_PROVIDER_ID, normalizeIssuer } from './oidc-providers';
@@ -56,6 +59,7 @@ export class OidcService {
     private readonly oidcUserService: OidcUserService,
     private readonly twoStepService: TwoStepService,
     private readonly prisma: PrismaService,
+    private readonly syncEvents: SyncEventsService,
   ) {}
 
   /**
@@ -193,6 +197,7 @@ export class OidcService {
         userId: user.id,
         redirectUrl:
           this.validateRedirectUrl(storedState.redirectUrl, '/') ?? '/',
+        provider: this.providerSessionOf(tokenResponse, providerId),
       };
     } catch (error) {
       this.logger.error('OIDC callback error:', error);
@@ -235,7 +240,11 @@ export class OidcService {
     if (!this.oidcStateService.consumeExchangeCode(code)) {
       throw this.loginCodeInvalid();
     }
-    return this.issueSession(signIn.userId, signIn.redirectUrl);
+    return this.issueSession(
+      signIn.userId,
+      signIn.redirectUrl,
+      signIn.provider,
+    );
   }
 
   private loginCodeInvalid() {
@@ -251,6 +260,7 @@ export class OidcService {
   private async issueSession(
     userId: string,
     redirectUrl: string,
+    provider?: ProviderSession,
   ): Promise<OidcAuthResult> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -276,7 +286,13 @@ export class OidcService {
         ErrorCode.ACCOUNT_PENDING,
       );
     }
-    const tokens = await this.authService.createTokenPair(user.id, user.email);
+    const tokens = await this.authService.createTokenPair(
+      user.id,
+      user.email,
+      undefined,
+      undefined,
+      await this.keptProviderSession(provider),
+    );
     return {
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
@@ -288,12 +304,15 @@ export class OidcService {
   /**
    * Exchange mobile IdP access token for app tokens. An account with an
    * authenticator app needs its code too ([totp]); the phone asks for it and
-   * sends the same access token again with it.
+   * sends the same access token again with it. The phone's [idToken] from the
+   * provider, when it sends one and it checks out, is kept with the session
+   * for signing out of the provider too.
    */
   async exchangeMobileToken(
     accessToken: string,
     providerId: string = PRIMARY_OIDC_PROVIDER_ID,
     totp?: string,
+    idToken?: string,
   ): Promise<OidcAuthResult> {
     const provider = await this.requireProvider(providerId);
     const userinfo = await this.oidcClientService.fetchUserInfo(
@@ -323,7 +342,11 @@ export class OidcService {
     this.refusePending(user.status);
 
     await this.twoStepService.checkSignIn(user.id, totp);
-    return this.issueSession(user.id, '/');
+    return this.issueSession(
+      user.id,
+      '/',
+      await this.phoneProviderSession(providerId, claims.subject, idToken),
+    );
   }
 
   /**
@@ -341,6 +364,7 @@ export class OidcService {
   ): Promise<OidcAuthResult> {
     const provider = await this.requireProvider(providerId);
     let userId: string;
+    let session: ProviderSession;
     try {
       const tokenResponse = await this.oidcClientService.exchangeMobileCode(
         code,
@@ -354,6 +378,7 @@ export class OidcService {
       );
       this.refusePending(user.status);
       userId = user.id;
+      session = this.providerSessionOf(tokenResponse, providerId);
     } catch (error) {
       this.logger.error('OIDC phone code exchange failed:', error);
       throw this.signInFailure(
@@ -368,7 +393,11 @@ export class OidcService {
       // The provider's code is used up, so the second step goes on with a
       // one-time login code, like the web's.
       if (error instanceof UnauthorizedException) {
-        const loginCode = this.createExchangeCode({ userId, redirectUrl: '/' });
+        const loginCode = this.createExchangeCode({
+          userId,
+          redirectUrl: '/',
+          provider: session,
+        });
         this.oidcStateService.holdExchangeCode(loginCode);
         const body = error.getResponse();
         if (typeof body === 'object' && body !== null) {
@@ -377,7 +406,7 @@ export class OidcService {
       }
       throw error;
     }
-    return this.issueSession(userId, '/');
+    return this.issueSession(userId, '/', session);
   }
 
   /** A provider's endpoints, for the phone app's authorization step. */
@@ -409,6 +438,21 @@ export class OidcService {
         )
       : null;
     return this.extractUserClaims(tokenResponse, userinfo);
+  }
+
+  /** The provider sign-in to keep with the session, to sign out of it too. */
+  private providerSessionOf(
+    tokenResponse: TokenEndpointResponse,
+    providerId: string,
+  ): ProviderSession {
+    const sid = (
+      tokenResponse as { claims?: () => { sid?: unknown } | undefined }
+    ).claims?.()?.sid;
+    return {
+      providerId,
+      ...(typeof sid === 'string' && sid ? { sid } : {}),
+      ...(tokenResponse.id_token ? { idToken: tokenResponse.id_token } : {}),
+    };
   }
 
   private refusePending(status: string): void {
@@ -451,6 +495,125 @@ export class OidcService {
             ? (codeOf(error) ?? ErrorCode.OIDC_SIGN_IN_FAILED)
             : ErrorCode.OIDC_SIGN_IN_FAILED,
         );
+  }
+
+  /**
+   * What the session keeps of its provider sign-in: always which provider,
+   * and its ID token (which holds the person's name and email) only while
+   * that provider signs out together with Anchor+, the one thing it's for.
+   */
+  private async keptProviderSession(
+    provider?: ProviderSession,
+  ): Promise<ProviderSession | undefined> {
+    if (!provider?.idToken) return provider;
+    const config = await this.oidcConfigService.getProvider(
+      provider.providerId,
+    );
+    if (config?.syncSignOut) return provider;
+    const { idToken: _dropped, ...rest } = provider;
+    return rest;
+  }
+
+  /**
+   * The provider sign-in behind a phone's session. Its ID token counts only
+   * when the provider signed it for this person; otherwise the session is
+   * still known to come from the provider, for a sign-out there that names
+   * the person.
+   */
+  private async phoneProviderSession(
+    providerId: string,
+    subject: string,
+    idToken?: string,
+  ): Promise<ProviderSession> {
+    if (!idToken) return { providerId };
+    const config = await this.oidcConfigService.getProvider(providerId);
+    if (!config?.syncSignOut) return { providerId };
+    try {
+      const { sub, sid } = await this.oidcClientService.verifyIdToken(
+        providerId,
+        idToken,
+      );
+      if (sub !== subject) throw new Error('it is about someone else');
+      return { providerId, idToken, ...(sid ? { sid } : {}) };
+    } catch (error) {
+      this.logger.warn(
+        `Ignoring the phone's ID token from ${providerId}: ${getErrorMessage(error, 'it did not check out')}`,
+      );
+      return { providerId };
+    }
+  }
+
+  /**
+   * How an app signs out of the provider after signing out of Anchor+, for a
+   * session that began with a provider that has signing out together on.
+   * Undefined otherwise, or when the provider has no sign-out page.
+   */
+  async providerSignOut(
+    provider?: ProviderSession,
+  ): Promise<ProviderSignOut | undefined> {
+    if (!provider?.idToken) return undefined;
+    try {
+      const config = await this.oidcConfigService.getProvider(
+        provider.providerId,
+      );
+      if (!config?.syncSignOut) return undefined;
+      return await this.oidcClientService.signOutOf(
+        provider.providerId,
+        provider.idToken,
+      );
+    } catch (error) {
+      this.logger.warn('Could not prepare the provider sign-out:', error);
+      return undefined;
+    }
+  }
+
+  /**
+   * A provider's back-channel logout: ends the Anchor+ sessions of the
+   * provider sign-in its token names, and closes those people's event
+   * streams so their apps notice at once.
+   */
+  async handleBackChannelLogout(
+    providerId: string,
+    logoutToken: string,
+  ): Promise<void> {
+    const provider = await this.oidcConfigService.getProvider(providerId);
+    if (!provider?.issuerUrl) {
+      throw coded(
+        new BadRequestException('Unknown sign-in provider'),
+        ErrorCode.OIDC_PROVIDER_NOT_FOUND,
+      );
+    }
+    if (!provider.syncSignOut) {
+      throw coded(
+        new BadRequestException(
+          'Signing out together with this provider is turned off',
+        ),
+        ErrorCode.OIDC_SIGN_OUT_SYNC_OFF,
+      );
+    }
+    const { sub, sid } = await this.oidcClientService.verifyLogoutToken(
+      providerId,
+      logoutToken,
+    );
+    const userId = sub
+      ? await this.oidcUserService.findUserIdBySubject(
+          sub,
+          this.identityKey({ id: provider.id, issuerUrl: provider.issuerUrl }),
+        )
+      : undefined;
+    if (!userId && !sid) return;
+
+    const ended = await this.authService.endProviderSessions({
+      providerId,
+      sid,
+      userId,
+    });
+    for (const id of ended) this.syncEvents.disconnect(id);
+    if (ended.length > 0) {
+      this.logger.log(
+        `A sign-out at ${providerId} ended the sessions of ${ended.length} account(s)`,
+      );
+    }
   }
 
   /**

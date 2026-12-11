@@ -46,6 +46,11 @@ export class UpdateOidcProviderDto {
   @IsString()
   @MaxLength(500)
   mobileClientId?: string;
+
+  /** Signing out of Anchor+ or of the provider signs out of both. */
+  @IsOptional()
+  @IsBoolean()
+  syncSignOut?: boolean;
 }
 
 /** A sign-in provider the admin adds. */

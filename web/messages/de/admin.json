@@ -191,7 +191,12 @@
     "requestCopyFailed": "Die Anfrage konnte nicht kopiert werden",
     "copyRequest": "Anfrage für den Admin von {provider} kopieren",
     "unsaved": "Du hast ungespeicherte Änderungen am Single Sign-on.",
-    "discard": "Verwerfen"
+    "discard": "Verwerfen",
+    "syncSignOut": "Zusammen mit {provider} abmelden",
+    "syncSignOutHelp": "Wer sich bei einem abmeldet, wird auch beim anderen abgemeldet, im Web und auf Handys. Mit Passwort begonnene Sitzungen bleiben.",
+    "signOutUrls": "Abmelde-URLs",
+    "backChannelLogout": "Back-Channel-Logout-URL",
+    "signOutHelp": "Trage diese URL in {provider} als Back-Channel-Logout-URL ein und beide Callback-URLs oben als Post-Logout-Redirect-URLs."
   },
   "otherProviders": {
     "title": "Weitere Anbieter",
@@ -217,6 +222,8 @@
     "fromServer": "Auf dem Server festgelegt",
     "callbackUrl": "Callback-URL für {provider}",
     "removeTitle": "{provider} entfernen?",
-    "removeDescription": "Die Schaltfläche verschwindet von der Anmeldeseite. Verbundene Konten bleiben verbunden und melden sich wieder damit an, wenn du den Anbieter mit derselben Issuer-URL erneut hinzufügst."
+    "removeDescription": "Die Schaltfläche verschwindet von der Anmeldeseite. Verbundene Konten bleiben verbunden und melden sich wieder damit an, wenn du den Anbieter mit derselben Issuer-URL erneut hinzufügst.",
+    "syncSignOut": "Zusammen mit diesem Anbieter abmelden",
+    "backChannelLogoutUrl": "Back-Channel-Logout-URL für {provider}"
   }
 }

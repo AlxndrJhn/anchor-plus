@@ -18,6 +18,8 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthService } from './auth.service';
+import { OidcService } from './oidc/oidc.service';
+import type { ProviderSignOut } from './oidc/oidc.types';
 import { MagicLoginService } from './magic-login.service';
 import { MagicLoginDto } from './dto/magic-login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -39,6 +41,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly magicLoginService: MagicLoginService,
+    private readonly oidcService: OidcService,
   ) {}
 
   @Get('registration-mode')
@@ -63,10 +66,20 @@ export class AuthController {
     return this.authService.refreshTokens(refreshTokenDto.refresh_token);
   }
 
+  /**
+   * Ends this device's session. When it began with a provider that signs out
+   * together with Anchor+, says how to sign out there too.
+   */
   @HttpCode(HttpStatus.OK)
   @Post('logout')
-  async logout(@Body() logoutDto: LogoutDto): Promise<void> {
-    return this.authService.revokeRefreshToken(logoutDto.refreshToken);
+  async logout(
+    @Body() logoutDto: LogoutDto,
+  ): Promise<{ providerSignOut?: ProviderSignOut }> {
+    const provider = await this.authService.revokeRefreshToken(
+      logoutDto.refreshToken,
+    );
+    const providerSignOut = await this.oidcService.providerSignOut(provider);
+    return providerSignOut ? { providerSignOut } : {};
   }
 
   /** Signs out every device but the one asking. */
