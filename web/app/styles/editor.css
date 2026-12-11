@@ -370,6 +370,9 @@
 .anchor-quill .ck-fold[aria-expanded="false"] svg {
   transform: rotate(-90deg);
 }
+.anchor-quill .ck-add svg {
+  transition: none;
+}
 .anchor-quill .fold-copies {
   position: absolute;
   inset: 0;

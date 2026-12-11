@@ -116,6 +116,7 @@
   },
   "checklist": {
     "emptyItem": "Empty item",
+    "addItem": "Add item",
     "checkedItems": "{count, plural, one {# checked item} other {# checked items}}"
   },
   "scan": {

@@ -760,6 +760,7 @@
   "toolHideKeyboard": "收起鍵盤",
   "editorEmptyItem": "空條目",
   "editorLinkCopied": "連結已複製",
+  "editorAddItem": "新增項目",
   "editorCheckedItems": "{count, plural, other{{count} 個已勾選項目}}",
   "linkAdd": "新增連結",
   "linkEdit": "編輯連結",

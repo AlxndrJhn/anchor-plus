@@ -1,10 +1,11 @@
 "use client";
 
+import Delta from "quill-delta";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePreferencesStore } from "@/features/preferences";
 import { DURATION, EASE } from "@/lib/design/tokens";
 import { isNearScreen, prefersReducedMotion } from "@/lib/motion";
-import type { QuillInstance } from "../../quill";
+import type { QuillDelta, QuillInstance } from "../../quill";
 import {
   type CheckedFold,
   checkedFoldStyles,
@@ -16,6 +17,8 @@ export interface CheckedFoldRow {
   top: number;
   left: number;
   count: number;
+  /** Shows an "Add item" row above the fold row. */
+  canAdd: boolean;
 }
 
 function listStates(root: HTMLElement) {
@@ -139,11 +142,14 @@ export function useCheckedFolds({
   containerEl,
   getQuill,
   isEnabled,
+  canAdd = false,
   noteId,
 }: {
   containerEl: HTMLElement | null;
   getQuill: () => QuillInstance | null;
   isEnabled: boolean;
+  /** Offer an "Add item" row when every item of a list is checked. */
+  canAdd?: boolean;
   noteId?: string;
 }) {
   const scopeId = useId();
@@ -184,6 +190,7 @@ export function useCheckedFolds({
           top: rect.top - box.top - marginTop,
           left: rect.left - box.left,
           count: foldCount(fold),
+          canAdd: canAdd && fold.isAllChecked,
         },
       ];
     });
@@ -193,7 +200,8 @@ export function useCheckedFolds({
         (row, i) =>
           Math.abs(row.top - next[i].top) < 0.5 &&
           Math.abs(row.left - next[i].left) < 0.5 &&
-          row.count === next[i].count,
+          row.count === next[i].count &&
+          row.canAdd === next[i].canAdd,
       )
         ? prev
         : next,
@@ -203,7 +211,7 @@ export function useCheckedFolds({
       .some((animation) => animation.playState === "running");
     if (folds.length && isSliding)
       frameRef.current = requestAnimationFrame(measure);
-  }, [containerEl, getQuill]);
+  }, [canAdd, containerEl, getQuill]);
 
   const measureSoon = useCallback(() => {
     frameRef.current ||= requestAnimationFrame(measure);
@@ -216,10 +224,10 @@ export function useCheckedFolds({
     if (!root || !style) return;
     const folds = isEnabled ? findCheckedFolds(listStates(root)) : [];
     foldsRef.current = folds;
-    const css = checkedFoldStyles(scope, folds, isFoldedRef.current);
+    const css = checkedFoldStyles(scope, folds, isFoldedRef.current, canAdd);
     if (style.textContent !== css) style.textContent = css;
     measureSoon();
-  }, [getQuill, isEnabled, measureSoon, scope]);
+  }, [canAdd, getQuill, isEnabled, measureSoon, scope]);
 
   useEffect(() => {
     isFoldedRef.current = isFolded;
@@ -309,6 +317,32 @@ export function useCheckedFolds({
     [getQuill, setFolded],
   );
 
+  /** Puts an empty open item above fold [row]'s checked items and the cursor in it. */
+  const addItem = useCallback(
+    (row: number) => {
+      const quill = getQuill();
+      const fold = foldsRef.current[row];
+      const firstItem =
+        fold && quill?.root.children[fold.block - 1]?.children[fold.first - 1];
+      if (!quill || !firstItem) return;
+      const line = quill.scroll.find(firstItem);
+      if (!line) return;
+      const index = quill.getIndex(line);
+      const { indent } = quill.getFormat(index, 0);
+      quill.updateContents(
+        new Delta()
+          .retain(index)
+          .insert("\n", {
+            list: "unchecked",
+            ...(indent ? { indent } : {}),
+          }) as QuillDelta,
+        "user",
+      );
+      quill.setSelection(index, 0, "user");
+    },
+    [getQuill],
+  );
+
   const isActive = useCallback(
     () => isFoldedRef.current && foldsRef.current.length > 0,
     [],
@@ -325,6 +359,7 @@ export function useCheckedFolds({
     isFolded,
     isActive,
     toggle,
+    addItem,
     refresh,
     revealSelection,
   };

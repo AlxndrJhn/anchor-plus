@@ -116,6 +116,7 @@
   },
   "checklist": {
     "emptyItem": "Pusta pozycja",
+    "addItem": "Dodaj pozycję",
     "checkedItems": "{count, plural, one {# zaznaczona pozycja} few {# zaznaczone pozycje} many {# zaznaczonych pozycji} other {# zaznaczonej pozycji}}"
   },
   "scan": {

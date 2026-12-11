@@ -2912,6 +2912,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorLinkCopied => '链接已复制';
 
   @override
+  String get editorAddItem => '添加项目';
+
+  @override
   String editorCheckedItems(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7944,6 +7947,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get editorLinkCopied => '連結已複製';
+
+  @override
+  String get editorAddItem => '新增項目';
 
   @override
   String editorCheckedItems(int count) {

@@ -760,6 +760,7 @@
   "toolHideKeyboard": "收起键盘",
   "editorEmptyItem": "空条目",
   "editorLinkCopied": "链接已复制",
+  "editorAddItem": "添加项目",
   "editorCheckedItems": "{count, plural, other{{count} 个已勾选项目}}",
   "linkAdd": "添加链接",
   "linkEdit": "编辑链接",

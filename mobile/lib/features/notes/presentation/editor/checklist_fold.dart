@@ -28,12 +28,20 @@ bool isFoldedLine(Line line) =>
     line.style.attributes[Attribute.list.key] is FoldedCheckedAttribute;
 
 class ListLine {
-  const ListLine({this.endsList = false, this.checkedBelow = 0});
+  const ListLine({
+    this.endsList = false,
+    this.checkedBelow = 0,
+    this.isAllChecked = false,
+  });
 
   final bool endsList;
 
   /// Set on the first of a checklist's trailing checked items, to their count.
   final int checkedBelow;
+
+  /// Set with [checkedBelow] when every item of the checklist is checked, so
+  /// it has no open line to type in.
+  final bool isAllChecked;
 }
 
 class ListLines {
@@ -84,6 +92,7 @@ class ListLines {
         lines[all[k]] = ListLine(
           endsList: k == end,
           checkedBelow: k == head ? end - head + 1 : 0,
+          isAllChecked: k == head && head == i,
         );
         if (kind == _ListKind.checklist) {
           _tag(all[k], isFolded: isFolded && k >= head);
@@ -135,6 +144,72 @@ _ListKind? _kindOf(Line line) =>
 
 bool _isChecked(Line line) =>
     line.style.attributes[Attribute.list.key]?.value == 'checked';
+
+/// Above the fold row of a checklist whose items are all checked.
+class AddChecklistItemRow extends StatelessWidget {
+  const AddChecklistItemRow({
+    super.key,
+    required this.color,
+    required this.onTap,
+  });
+
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => RawGestureDetector(
+    excludeFromSemantics: true,
+    gestures: {
+      // Holding the row would select the text under it.
+      LongPressGestureRecognizer:
+          GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+            LongPressGestureRecognizer.new,
+            (recognizer) => recognizer.onLongPress = () {},
+          ),
+    },
+    child: Pressable(
+      style: PressStyle.plain,
+      onTap: () {
+        Haptics.selection();
+        onTap();
+      },
+      child: Semantics(
+        button: true,
+        child: SizedBox(
+          height: AnchorTokens.sizeControlMedium,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: AnchorTokens.space32,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 5),
+                    // off-scale: centers the plus over the checkboxes
+                    child: Icon(
+                      LucideIcons.plus,
+                      size: AnchorTokens.sizeIconSmall,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ),
+              Text(
+                context.l10n.editorAddItem,
+                maxLines: 1,
+                style: AppTypography.secondary.copyWith(
+                  color: color,
+                  height: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 class CheckedFoldRow extends StatelessWidget {
   const CheckedFoldRow({

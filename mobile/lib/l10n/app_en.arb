@@ -4062,6 +4062,10 @@
   "@editorLinkCopied": {
     "description": "Toast after a link’s web address was copied."
   },
+  "editorAddItem": "Add item",
+  "@editorAddItem": {
+    "description": "Row above the checked items of a checklist whose items are all checked; adds an open item."
+  },
   "editorCheckedItems": "{count, plural, =1{1 checked item} other{{count} checked items}}",
   "@editorCheckedItems": {
     "description": "Folded checked items at the end of a checklist.",
