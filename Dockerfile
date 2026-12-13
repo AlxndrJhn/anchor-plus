@@ -1,4 +1,4 @@
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS base
 
 # pnpm from its official image
 COPY --from=ghcr.io/pnpm/pnpm:12.23.0-alpine /opt/pnpm /opt/pnpm
@@ -66,7 +66,7 @@ RUN node scripts/precompress.mjs out
 # declares a VOLUME for its own data directory, which Docker would create
 # (empty, anonymous) for every container, since Anchor+ keeps the database in
 # /data/postgres. A Dockerfile can't drop an inherited VOLUME.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runner
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
