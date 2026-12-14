@@ -40,6 +40,7 @@ object DebugVideoEncoder {
      */
     private fun encodedSize(codec: MediaCodec, width: Int, height: Int): Pair<Int, Int> {
         val caps = codec.codecInfo.getCapabilitiesForType(MIME).videoCapabilities
+            ?: throw IllegalArgumentException("${codec.name} isn't a video encoder")
         fun down(v: Int, step: Int) = maxOf(step, v - v % step)
         for (step in listOf(2, 16)) {
             val w = down(width, maxOf(step, caps.widthAlignment))

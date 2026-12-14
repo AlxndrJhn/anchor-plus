@@ -11,6 +11,8 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 
 /** `anchorwidget://` links the app opens; see lib/features/home_widget/domain/widget_links.dart. */
 object WidgetLinks {
+    const val SCHEME = "anchorwidget"
+
     fun open(context: Context): Action = start(context, "anchorwidget://open")
 
     fun note(context: Context, id: String): Action = start(context, "anchorwidget://note/${Uri.encode(id)}")

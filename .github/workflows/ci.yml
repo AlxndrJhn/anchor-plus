@@ -142,6 +142,39 @@ jobs:
       - name: Test
         run: flutter test
 
+  # Compiles the Android app's Kotlin, which flutter analyze doesn't look at:
+  # without this a Kotlin error only shows when a release is built.
+  mobile-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      ORG_GRADLE_PROJECT_anchorPlus: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build the Android app
+        run: flutter build apk --debug --target-platform android-arm64
+
   docker:
     permissions:
       contents: read

@@ -16,7 +16,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.alxndrjhn.anchorplus.MainActivity
 import com.alxndrjhn.anchorplus.R
-import com.alxndrjhn.anchorplus.widget.NotesWidgetProvider
+import com.alxndrjhn.anchorplus.widget.WidgetLinks
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 
 /** A note this phone shows its camera in, as a live image. */
@@ -134,7 +134,7 @@ class LiveTransmissionService : Service() {
             requestCode,
             Intent(this, MainActivity::class.java)
                 .setAction(HomeWidgetLaunchIntent.HOME_WIDGET_LAUNCH_ACTION)
-                .setData(Uri.parse("${NotesWidgetProvider.URI_SCHEME}://note/${transmission.noteId}"))
+                .setData(Uri.parse("${WidgetLinks.SCHEME}://note/${transmission.noteId}"))
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
