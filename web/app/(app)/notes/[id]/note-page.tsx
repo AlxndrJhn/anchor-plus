@@ -164,6 +164,7 @@ function NoteEditor({
     refetchNote: editor.refetchNote,
     setIsArchived: editor.setIsArchived,
     readCaret,
+    keepOnLeave: editor.keepOnLeave,
   });
   // A locked note shows its lock screen until it is unlocked this session.
   const unlockedIds = useUnlockedIds();
@@ -561,11 +562,7 @@ function NoteEditor({
             ? editor.background
             : previewBackground) ?? ""
         }
-        data-blank={
-          isNew && !editor.hasUnsavedChanges && !editor.isCreating
-            ? ""
-            : undefined
-        }
+        data-blank={editor.isBlankNew ? "" : undefined}
         aria-label={t("note")}
         onFocus={(e) => {
           if (e.target === editor.titleInputRef.current)

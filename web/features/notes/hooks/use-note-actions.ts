@@ -24,6 +24,7 @@ export function useNoteActions({
   refetchNote,
   setIsArchived,
   readCaret,
+  keepOnLeave,
 }: {
   noteId: string;
   note: Note | null;
@@ -35,6 +36,8 @@ export function useNoteActions({
   setIsArchived: (isArchived: boolean) => void;
   /** Where the caret is in the note, if it has been in it. */
   readCaret: () => NoteCaret | null;
+  /** Keeps a note left empty from going when it closes. */
+  keepOnLeave: () => void;
 }) {
   const t = useTranslations("noteHooks.noteActions");
   const tc = useTranslations("common");
@@ -67,7 +70,10 @@ export function useNoteActions({
     queue({ kind: "archive", noteIds: [noteId], isArchived: archived }).outcome;
 
   const archiveMutation = useMutation({
-    mutationFn: () => setArchived(true),
+    mutationFn: () => {
+      keepOnLeave();
+      return setArchived(true);
+    },
     onSuccess: () => {
       refreshLists();
       leave();
@@ -150,6 +156,7 @@ export function useNoteActions({
         };
       }, leave),
     onMutate: () => {
+      keepOnLeave();
       setConfirmLeaveShare(false);
       // Read before the note closes, for Undo to bring it back.
       return { caret: readCaret() };
@@ -215,7 +222,10 @@ export function useNoteActions({
         () => ({ show: () => {}, done: permanentDeleteNote(noteId) }),
         goBack,
       ),
-    onMutate: () => setConfirmPermanentDelete(false),
+    onMutate: () => {
+      keepOnLeave();
+      setConfirmPermanentDelete(false);
+    },
     onSuccess: () => {
       refreshLists();
       toast.success(t("permanentlyDeleted"));
