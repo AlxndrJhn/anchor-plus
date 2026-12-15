@@ -9,7 +9,14 @@ import {
 import { HTTPError } from "ky";
 import { useSearchParams } from "next/navigation";
 import Delta, { type Op } from "quill-delta";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "@/components/ui/toast";
 import { getAccessToken } from "@/features/auth";
 import { CollabSession } from "@/features/notes/collab/session";
@@ -23,8 +30,14 @@ import {
   flushNoteUpdate,
   getNote,
   isRetryableError,
+  permanentDeleteNote,
   saveNote,
 } from "../api";
+import {
+  discardBlankNote,
+  holdsNothingElse,
+  isDraftBlank,
+} from "../blank-note";
 import { outboxEntry } from "../outbox";
 import { cacheSavedNote } from "../queries";
 import {
@@ -109,6 +122,29 @@ const textChanged = (draft: NoteDraft, saved: NoteDraft) =>
 const sameTags = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
+/**
+ * Hides a note's card until the returned function runs. Lists hear of a cache
+ * change only after they paint.
+ */
+function hideCard(id: string) {
+  const style = document.createElement("style");
+  style.textContent = `.nc[data-flip="${CSS.escape(id)}"]{display:none}`;
+  document.head.append(style);
+  return () => style.remove();
+}
+
+function forgetNote(queryClient: QueryClient, id: string) {
+  queryClient.removeQueries({ queryKey: ["notes", id], exact: true });
+  for (const [key, list] of queryClient.getQueriesData<Note[]>({
+    queryKey: ["notes"],
+  }))
+    if (Array.isArray(list) && list.some((note) => note.id === id))
+      queryClient.setQueryData(
+        key,
+        list.filter((note) => note.id !== id),
+      );
+}
+
 /** While a session is live, it's what changes the title, text and background. */
 function withoutSessionFields(update: UpdateNoteDto, isLive: boolean) {
   if (!isLive) return update;
@@ -136,10 +172,11 @@ export function useNoteEditor({
   const [content, setContent] = useState("");
   const [isPinned, setIsPinned] = useState(false);
   const [isArchived, setIsArchived] = useState(false);
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
+  const [startTagIds] = useState<string[]>(() => {
     const tagIdFromUrl = searchParams.get("tagId");
     return isNew && tagIdFromUrl ? [tagIdFromUrl] : [];
   });
+  const [selectedTagIds, setSelectedTagIds] = useState(startTagIds);
   const [background, setBackground] = useState<string | null>(null);
   const [reminder, setReminder] = useState<NoteReminder | null>(null);
   const [lastSaved, setLastSaved] = useState<NoteDraft | null>(null);
@@ -147,6 +184,10 @@ export function useNoteEditor({
   const [isSaveStuck, setIsSaveStuck] = useState(false);
   const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // A file went to the note on this visit, so leaving it empty keeps it.
+  const [hasHadFiles, setHasHadFiles] = useState(false);
+  // Set once the note is archived, trashed or deleted: leaving keeps it.
+  const keepsNote = useRef(false);
 
   const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
   const hydratedNoteIdRef = useRef<string | null>(null);
@@ -242,6 +283,8 @@ export function useNoteEditor({
   // Editing together, the title, text and background go up through the
   // session; whatever else changes here still goes the usual way.
   const [collab, setCollab] = useState<CollabSession | null>(null);
+  // The session's last edits reaching the server once the note closes.
+  const collabClosing = useRef<Promise<void> | null>(null);
   const [isCollabLive, setIsCollabLive] = useState(false);
   // Typed text the server doesn't have yet, or turned down.
   const [isCollabPending, setIsCollabPending] = useState(false);
@@ -311,7 +354,7 @@ export function useNoteEditor({
     });
     setCollab(session);
     return () => {
-      void session.close();
+      collabClosing.current = session.close();
       collabLive.current = false;
       collabMeta.current = {};
       setIsCollabLive(false);
@@ -625,6 +668,28 @@ export function useNoteEditor({
     },
   });
 
+  // A note made on this visit that holds nothing goes when you leave it, as
+  // if it was never made. One whose saves are stuck on the way up stays.
+  const isBlankNew = isNew
+    ? !hasUnsavedChanges && !createMutation.isPending
+    : createdId !== null &&
+      online &&
+      !isSaveStuck &&
+      !saveFailure &&
+      !hasHadFiles &&
+      !isArchived &&
+      !!note &&
+      isDraftBlank(draft, startTagIds) &&
+      holdsNothingElse(note, startTagIds);
+  const blankToDiscard = useRef<() => string | null>(() => null);
+  blankToDiscard.current = () =>
+    !isNew &&
+    isBlankNew &&
+    !keepsNote.current &&
+    useSyncStatus.getState().online
+      ? noteId
+      : null;
+
   const createAsync = createMutation.mutateAsync;
   const createNewNote = useCallback(() => {
     if (!isNew) {
@@ -839,6 +904,7 @@ export function useNoteEditor({
       return null;
     }
 
+    setHasHadFiles(true);
     if (!isNew) {
       return noteId;
     }
@@ -870,6 +936,18 @@ export function useNoteEditor({
     return () => clearTimeout(timeout);
   }, [canSaveDraft, hasUnsavedChanges, save]);
 
+  // Decided before the next page paints, so the note's card never shows there.
+  const discarding = useRef<{ id: string; showCard: () => void } | null>(null);
+  useLayoutEffect(
+    () => () => {
+      const id = blankToDiscard.current();
+      if (!id) return;
+      discarding.current = { id, showCard: hideCard(id) };
+      forgetNote(queryClient, id);
+    },
+    [queryClient],
+  );
+
   useEffect(() => {
     const retryOnline = () => {
       setIsSaveStuck(false);
@@ -889,9 +967,30 @@ export function useNoteEditor({
       window.removeEventListener("online", retryOnline);
       document.removeEventListener("visibilitychange", saveWhenHidden);
       live.current.save();
+      // Runs after the session's own cleanup, so its last edits are waited for.
+      const leaving = discarding.current;
+      if (leaving)
+        void discardBlankNote({
+          id: leaving.id,
+          startTagIds,
+          settled: () =>
+            Promise.all([queue.settled(), collabClosing.current]).then(() =>
+              queue.settled(),
+            ),
+          hasUnsent: () => !!queue.newestDraft(),
+          knownVersion: () => noteVersionRef.current,
+          getNote,
+          deleteNote: permanentDeleteNote,
+        }).finally(async () => {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["notes"] }),
+            queryClient.invalidateQueries({ queryKey: ["tags"] }),
+          ]);
+          leaving.showCard();
+        });
       releaseSaveQueue(queueId);
     };
-  }, [live, queueId]);
+  }, [live, queueId, queue, queryClient, startTagIds]);
 
   // Closing now would drop the text the retries have not managed to send.
   const unsavedAtRisk = (isSaveStuck || !!saveFailure) && hasUnsavedChanges;
@@ -961,6 +1060,11 @@ export function useNoteEditor({
     reminder,
     changeReminder,
     hasUnsavedChanges,
+    isBlankNew,
+    /** Archiving, trashing or deleting the note: leaving it keeps it. */
+    keepOnLeave: () => {
+      keepsNote.current = true;
+    },
     isSavingDraft,
     isSaveStuck,
     isCollabPending,
