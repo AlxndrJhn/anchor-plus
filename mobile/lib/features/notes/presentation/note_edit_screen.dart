@@ -711,6 +711,21 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     ];
   }
 
+  /// Whether [note] has files; a note not saved yet has none.
+  Future<bool> _hasFiles(Note? note) async {
+    if (note == null) return false;
+    try {
+      final files = await ref
+          .read(noteAttachmentsRepositoryProvider)
+          .watchAttachments(note.id)
+          .first;
+      return files.isNotEmpty;
+    } catch (_) {
+      // Unknown, so the copy stays on offer.
+      return true;
+    }
+  }
+
   /// A new note, not written yet, offers what a saved one does.
   Future<void> _showMore() async {
     final opened = _draft.note;
@@ -721,6 +736,8 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     final editor = _isReadOnly ? null : _editor;
     final checklist = editor?.checklistCount;
     final canShowCheckboxes = editor?.canShowCheckboxes ?? false;
+    final isEmpty = _draft.hasNothingWritten && !await _hasFiles(opened);
+    if (!mounted) return;
     final action = await showNoteMoreSheet(
       context,
       leaveOut: _leftOutOfMore(),
@@ -733,7 +750,8 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       isArchived: opened?.isArchived ?? _draft.newArchived,
       // A note this person froze can't be deleted until it's unfrozen.
       canTrash: opened != null && !opened.isOwnFrozen,
-      canCopy: !isTrashed && !ref.read(isRegularServerProvider),
+      // A copy of a note with nothing in it would be empty too.
+      canCopy: !isTrashed && !isEmpty && !ref.read(isRegularServerProvider),
       // Notes not in the trash can be locked, but not on a regular Anchor
       // server; a locked one can still be unlocked there.
       canLock:
@@ -1880,6 +1898,9 @@ class _EditorContent implements NoteEditorContent {
 
   @override
   String? get plainText => _key.currentState?.getPlainText();
+
+  @override
+  bool? get isBlank => _key.currentState?.isBlank;
 
   @override
   bool? matches(String? content) => _key.currentState?.matchesContent(content);

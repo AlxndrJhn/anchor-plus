@@ -1120,6 +1120,68 @@ void main() {
     await drainSnackbar(tester);
   });
 
+  group('Make a copy on a note with nothing in it', () {
+    Future<void> openMore(
+      WidgetTester tester,
+      String content, {
+      List<NoteAttachment> files = const [],
+    }) async {
+      when(
+        () => attachmentsRepo.watchAttachments(any()),
+      ).thenAnswer((_) => Stream.value(files));
+      await pumpScreen(
+        tester,
+        note: Note(id: 'n1', title: '', content: content),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(barButton('More'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is left out', (tester) async {
+      await openMore(tester, '{"ops":[{"insert":"\\n"}]}');
+
+      expect(find.text('Version history'), findsOneWidget);
+      expect(find.text('Make a copy'), findsNothing);
+    });
+
+    testWidgets('stays for a note with only text', (tester) async {
+      await openMore(tester, '{"ops":[{"insert":"eggs\\n"}]}');
+
+      expect(find.text('Make a copy'), findsOneWidget);
+    });
+
+    testWidgets('stays for a note with only an empty checklist item', (
+      tester,
+    ) async {
+      await openMore(
+        tester,
+        '{"ops":[{"insert":"\\n","attributes":{"list":"unchecked"}}]}',
+      );
+
+      expect(find.text('Make a copy'), findsOneWidget);
+    });
+
+    testWidgets('stays for a note with only a file', (tester) async {
+      await openMore(
+        tester,
+        '{"ops":[{"insert":"\\n"}]}',
+        files: const [
+          NoteAttachment(
+            id: 'f',
+            noteId: 'n1',
+            type: AttachmentType.file,
+            originalFilename: 'Report.pdf',
+            mimeType: 'application/pdf',
+            fileSize: 1024,
+          ),
+        ],
+      );
+
+      expect(find.text('Make a copy'), findsOneWidget);
+    });
+  });
+
   group('the bar\'s Archive and Delete', () {
     const mine = Note(
       id: 'n1',
@@ -1208,14 +1270,11 @@ void main() {
       await tester.tap(barButton('More'));
       await tester.pumpAndSettle();
       // The same options as a saved note.
-      for (final option in [
-        'Share',
-        'Version history',
-        'Send',
-        'Make a copy',
-      ]) {
+      for (final option in ['Share', 'Version history', 'Send']) {
         expect(find.text(option), findsOneWidget);
       }
+      // Nothing in it to copy yet.
+      expect(find.text('Make a copy'), findsNothing);
       // Pin is in the bar, so not in More.
       expect(find.text('Pin'), findsNothing);
       await tester.tapAt(const Offset(10, 10));

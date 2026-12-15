@@ -117,7 +117,10 @@ interface NoteEditorHeaderProps {
   onSend: () => void;
   /** Opens the print dialog with the note. */
   onPrint: () => void;
-  /** Makes a copy of the note; absent for a note not yet saved. */
+  /**
+   * Makes a copy of the note; absent for a note not yet saved or with
+   * nothing in it.
+   */
   onCopy?: () => void;
   onArchive: () => void;
   onUnarchive: () => void;

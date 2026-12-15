@@ -22,6 +22,7 @@ import {
 import {
   deletionDate,
   EditorSkeleton,
+  getNoteAttachments,
   getNoteShares,
   HistoryView,
   type Note,
@@ -63,7 +64,7 @@ import {
 } from "@/features/notes/note-caret";
 import { isLockHidden, useUnlockedNotes } from "@/features/notes/note-lock";
 import { NotePaneHidden } from "@/features/notes/note-pane";
-import { sendNote } from "@/features/notes/note-text";
+import { holdsNothingToCopy, sendNote } from "@/features/notes/note-text";
 import { printNotes } from "@/features/notes/print";
 import { parseStoredContent } from "@/features/notes/quill";
 import { checkboxesAction } from "@/features/notes/quill-checklist";
@@ -202,6 +203,16 @@ function NoteEditor({
     queryFn: () => getNoteShares(noteId),
     enabled: !isNew && isOwner && shareCount > 0,
   });
+  const { data: files } = useQuery({
+    queryKey: ["attachments", noteId],
+    queryFn: () => getNoteAttachments(noteId),
+    enabled: !isNew,
+  });
+  const nothingToCopy = holdsNothingToCopy(
+    editor.title,
+    editor.content,
+    files?.length ?? note?.attachmentCount ?? 0,
+  );
 
   // Usable at once, offline too; the server gets it when it can.
   const createNewTag = (name: string) => {
@@ -651,7 +662,7 @@ function NoteEditor({
               ]).catch(() => toast.error(t("couldNotPrint")));
             }}
             onCopy={
-              isNew || trashed
+              isNew || trashed || nothingToCopy
                 ? undefined
                 : async () => {
                     try {

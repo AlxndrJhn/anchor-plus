@@ -1,4 +1,4 @@
-import { parseStoredContent } from "./quill";
+import { isContentBlank, parseStoredContent } from "./quill";
 import { deltaToLines, getLineText, indentOf } from "./quill-lines";
 
 /**
@@ -29,6 +29,18 @@ export function noteToPlainText(title: string, content: string | null) {
     .trim();
   const heading = title.trim();
   return [heading, body].filter(Boolean).join("\n\n");
+}
+
+/**
+ * Whether the note has no title, text, list, flowchart, inline picture or
+ * file, so a copy of it would be empty.
+ */
+export function holdsNothingToCopy(
+  title: string,
+  content: string | null,
+  fileCount: number,
+): boolean {
+  return title.trim() === "" && isContentBlank(content) && fileCount === 0;
 }
 
 /**
