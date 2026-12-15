@@ -2935,6 +2935,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolStrikethrough => 'Strikethrough';
 
   @override
+  String get toolInlineCode => 'Inline code';
+
+  @override
   String get toolHighlight => 'Highlight';
 
   @override

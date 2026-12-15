@@ -128,6 +128,7 @@ export const QUILL_FORMATS = [
   "align", // center, right or justify; a line block's text-align
   "link",
   "highlight",
+  "code",
   "color",
   "font",
   "note-image",
@@ -237,6 +238,7 @@ const CLEARED_FORMATS = [
   "underline",
   "strike",
   "highlight",
+  "code",
   "color",
   "font",
 ];

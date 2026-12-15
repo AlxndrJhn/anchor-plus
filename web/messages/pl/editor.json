@@ -13,6 +13,7 @@
     "italic": "Kursywa ({shortcut})",
     "underline": "Podkreślenie ({shortcut})",
     "strikethrough": "Przekreślenie",
+    "inlineCode": "Kod w tekście",
     "heading": "Nagłówek {level}",
     "checklist": "Lista kontrolna (zaznacz: {shortcut})",
     "bulletList": "Lista punktowana",

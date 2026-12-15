@@ -2,7 +2,6 @@
 
 import {
   CalendarDays,
-  Code,
   Heading1,
   Heading2,
   Heading3,
@@ -16,6 +15,7 @@ import {
   Quote,
   Radio,
   ScanLine,
+  SquareCode,
   Type,
   Workflow,
 } from "lucide-react";
@@ -98,7 +98,7 @@ const ITEMS: {
   },
   {
     kind: "code",
-    icon: <Code />,
+    icon: <SquareCode />,
     format: { "code-block": "plain" },
   },
   {

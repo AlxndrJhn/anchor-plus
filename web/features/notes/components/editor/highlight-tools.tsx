@@ -5,6 +5,7 @@ import {
   Bold,
   ChevronDown,
   ChevronLeft,
+  Code,
   Eraser,
   Highlighter,
   Italic,
@@ -355,11 +356,28 @@ interface Place {
   below: boolean;
 }
 
+/** Typed marks that turn the words between them into a format. */
+const TYPED_MARKS = [
+  {
+    mark: "==",
+    pattern: /==(\S(?:[^=\n]*\S)?)==$/,
+    format: "highlight",
+    value: "yellow",
+  },
+  {
+    mark: "`",
+    pattern: /(?<!`)`([^`\s](?:[^`\n]*[^`\s])?)`$/,
+    format: "code",
+    value: true,
+  },
+] as const;
+
 const FORMATS = [
   { key: "bold", icon: <Bold /> },
   { key: "italic", icon: <Italic /> },
   { key: "underline", icon: <Underline /> },
   { key: "strike", icon: <Strikethrough /> },
+  { key: "code", icon: <Code /> },
 ] as const;
 
 export function SelectionToolbar({
@@ -430,18 +448,21 @@ export function SelectionToolbar({
       if (quill.getFormat(selection.index, 0)["code-block"]) return;
       const [, offset] = quill.getLine(selection.index);
       const start = selection.index - offset;
-      const match = /==(\S(?:[^=\n]*\S)?)==$/.exec(
-        quill.getText(start, offset),
-      );
-      if (!match) return;
+      const text = quill.getText(start, offset);
+      const mark = TYPED_MARKS.find((option) => option.pattern.test(text));
+      const match = mark?.pattern.exec(text);
+      if (!mark || !match) return;
       const from = start + match.index;
+      const size = mark.mark.length;
+      // Backticks typed inside inline code stay text.
+      if (mark.format === "code" && quill.getFormat(from, 1).code) return;
       quill.history.cutoff();
-      quill.deleteText(selection.index - 2, 2, "user");
-      quill.deleteText(from, 2, "user");
-      quill.formatText(from, match[1].length, "highlight", "yellow", "user");
+      quill.deleteText(selection.index - size, size, "user");
+      quill.deleteText(from, size, "user");
+      quill.formatText(from, match[1].length, mark.format, mark.value, "user");
       quill.history.cutoff();
       quill.setSelection(from + match[1].length, 0, "silent");
-      quill.format("highlight", false, "api");
+      quill.format(mark.format, false, "api");
       rememberConversion(quill);
     };
 
@@ -455,7 +476,7 @@ export function SelectionToolbar({
         if (
           source === "user" &&
           !quill?.history.ignoreChange &&
-          delta.ops.some((op) => op.insert === "=")
+          delta.ops.some((op) => op.insert === "=" || op.insert === "`")
         )
           queueMicrotask(convertMarks);
       }

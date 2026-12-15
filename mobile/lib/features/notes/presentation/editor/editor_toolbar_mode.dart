@@ -38,6 +38,7 @@ enum EditorTool {
   italic(LucideIcons.italic),
   underline(LucideIcons.underline),
   strikethrough(LucideIcons.strikethrough),
+  code(LucideIcons.code),
   highlight(LucideIcons.highlighter),
   link(LucideIcons.link),
   clearFormatting(LucideIcons.removeFormatting),
@@ -75,6 +76,7 @@ enum EditorTool {
     EditorTool.italic => l10n.toolItalic,
     EditorTool.underline => l10n.toolUnderline,
     EditorTool.strikethrough => l10n.toolStrikethrough,
+    EditorTool.code => l10n.toolInlineCode,
     EditorTool.highlight => l10n.toolHighlight,
     EditorTool.link => l10n.editorLink,
     EditorTool.clearFormatting => l10n.toolClearFormatting,
@@ -97,6 +99,9 @@ enum EditorTool {
     underline,
     strikethrough,
   ];
+
+  /// The tools that show whether the text has their style.
+  static const List<EditorTool> textStyles = [...inline, code];
 
   static const List<EditorTool> colors = [yellow, green, blue, pink, purple];
 }
@@ -176,13 +181,14 @@ EditorToolbarMode toolbarModeOf({
       EditorTool.link,
       EditorTool.clearFormatting,
     ],
-    // Aa trades Link (one tap back) for the text's color and font.
+    // Aa trades Highlight and Link (one tap back) for inline code and the
+    // text's color and font.
     EditorToolbarMode.styles => [
       EditorTool.styles,
-      if (!isInCode) ...[...EditorTool.inline, EditorTool.align],
-      if (!isInCode && hasWords) ...[
-        EditorTool.highlight,
-        EditorTool.textStyle,
+      if (!isInCode) ...[
+        ...EditorTool.textStyles,
+        EditorTool.align,
+        if (hasWords) EditorTool.textStyle,
       ],
     ],
     EditorToolbarMode.colors => const [
@@ -251,7 +257,7 @@ class EditorToolbarModel {
         if (submenu == EditorSubmenu.styles) EditorTool.styles,
         if (kind == LineKind.checklist) EditorTool.checklist,
         if (kind == LineKind.bullet) EditorTool.bullet,
-        ...formats.where(EditorTool.inline.contains),
+        ...formats.where(EditorTool.textStyles.contains),
         if (hasTextStyle) EditorTool.textStyle,
         if (align != LineAlign.left) EditorTool.align,
         if (highlight != null) ...[

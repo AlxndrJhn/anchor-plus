@@ -9,6 +9,7 @@ const MARKDOWN_FORMATS = new Set([
   'underline',
   'strike',
   'highlight',
+  'code',
   'link',
   'header',
   'list',

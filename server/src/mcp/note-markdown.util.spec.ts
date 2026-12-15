@@ -48,6 +48,7 @@ describe('markdownCanCarry', () => {
       markdownCanCarry(
         delta([
           { insert: 'x', attributes: { bold: true, highlight: 'green' } },
+          { insert: 'npm test', attributes: { code: true } },
           { insert: '\n', attributes: { list: 'checked', indent: 1 } },
         ]),
       ),

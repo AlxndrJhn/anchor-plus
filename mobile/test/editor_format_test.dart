@@ -322,4 +322,35 @@ void main() {
       expect(LineAlign.justify.next, LineAlign.left);
     });
   });
+
+  group('clearInlineFormats', () {
+    test('takes inline code off with the other styles and keeps links', () {
+      final controller =
+          controllerAt(0, [
+            {
+              'insert': 'npm test',
+              'attributes': {'code': true, 'bold': true},
+            },
+            {
+              'insert': ' site',
+              'attributes': {'link': 'https://example.com', 'code': true},
+            },
+            {'insert': '\n'},
+          ])..updateSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 13),
+            ChangeSource.local,
+          );
+
+      controller.clearInlineFormats();
+
+      expect(controller.document.toDelta().toJson(), [
+        {'insert': 'npm test'},
+        {
+          'insert': ' site',
+          'attributes': {'link': 'https://example.com'},
+        },
+        {'insert': '\n'},
+      ]);
+    });
+  });
 }

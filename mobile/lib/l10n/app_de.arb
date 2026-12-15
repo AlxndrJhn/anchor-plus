@@ -734,6 +734,7 @@
   "toolItalic": "Kursiv",
   "toolUnderline": "Unterstrichen",
   "toolStrikethrough": "Durchgestrichen",
+  "toolInlineCode": "Inline-Code",
   "toolHighlight": "Hervorheben",
   "toolTextStyle": "Farbe und Schrift",
   "textStyleNone": "Keine",

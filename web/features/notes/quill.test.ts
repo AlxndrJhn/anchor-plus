@@ -218,6 +218,7 @@ describe("clearTextFormats", () => {
     underline: true,
     strike: true,
     highlight: "yellow",
+    code: true,
     color: "#e03131",
     font: "serif",
   };

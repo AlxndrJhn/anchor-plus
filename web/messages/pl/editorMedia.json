@@ -108,7 +108,8 @@
       "bold": "Pogrubienie",
       "italic": "Kursywa",
       "underline": "Podkreślenie",
-      "strike": "Przekreślenie"
+      "strike": "Przekreślenie",
+      "code": "Kod w tekście"
     },
     "formatSelection": "Formatuj zaznaczenie",
     "clearFormatting": "Wyczyść formatowanie"

@@ -13,6 +13,7 @@
     "italic": "Italic ({shortcut})",
     "underline": "Underline ({shortcut})",
     "strikethrough": "Strikethrough",
+    "inlineCode": "Inline code",
     "heading": "Heading {level}",
     "checklist": "Checklist (tick with {shortcut})",
     "bulletList": "Bullet list",

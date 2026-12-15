@@ -154,6 +154,7 @@ bool _isToggle(EditorTool tool) => switch (tool) {
   EditorTool.italic ||
   EditorTool.underline ||
   EditorTool.strikethrough ||
+  EditorTool.code ||
   EditorTool.highlight ||
   EditorTool.textStyle ||
   EditorTool.align => true,

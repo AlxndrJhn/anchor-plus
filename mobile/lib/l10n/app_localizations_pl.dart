@@ -3092,6 +3092,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get toolStrikethrough => 'Przekreślenie';
 
   @override
+  String get toolInlineCode => 'Kod w tekście';
+
+  @override
   String get toolHighlight => 'Wyróżnienie';
 
   @override
