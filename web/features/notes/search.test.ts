@@ -48,4 +48,52 @@ describe("matchesSearch", () => {
     expect(matchesSearch(locked, "dentist")).toBe(true);
     expect(matchesSearch(locked, "birne")).toBe(false);
   });
+
+  describe("tag names", () => {
+    const names = new Map([
+      ["t-work", "Work"],
+      ["t-trip", "Lisbon trip"],
+      ["t-cafe", "Café"],
+    ]);
+    const tagNameOf = (id: string) => names.get(id);
+
+    it("finds a note by one of its tag names, with or without #", () => {
+      const plan = note({ tagIds: ["t-trip", "t-work"] });
+      expect(matchesSearch(plan, "work", tagNameOf)).toBe(true);
+      expect(matchesSearch(plan, "#wo", tagNameOf)).toBe(true);
+      expect(matchesSearch(plan, "#lisbon trip", tagNameOf)).toBe(true);
+      expect(matchesSearch(plan, "on tr", tagNameOf)).toBe(true);
+      expect(matchesSearch(plan, "#garden", tagNameOf)).toBe(false);
+    });
+
+    it("ignores case and accents in tag names", () => {
+      const tagged = note({ tagIds: ["t-cafe"] });
+      expect(matchesSearch(tagged, "#cafe", tagNameOf)).toBe(true);
+      expect(matchesSearch(tagged, "CAFÉ", tagNameOf)).toBe(true);
+    });
+
+    it("still finds # typed in the text", () => {
+      const hashInText = note({
+        content: JSON.stringify({ ops: [{ insert: "Ask about #work\n" }] }),
+      });
+      expect(matchesSearch(hashInText, "#work", tagNameOf)).toBe(true);
+      expect(matchesSearch(hashInText, "#trip", tagNameOf)).toBe(false);
+    });
+
+    it("skips tags that are gone and notes without tags", () => {
+      expect(
+        matchesSearch(note({ tagIds: ["t-gone"] }), "gone", tagNameOf),
+      ).toBe(false);
+      expect(matchesSearch(note({}), "work", tagNameOf)).toBe(false);
+      expect(matchesSearch(note({ tagIds: ["t-work"] }), "work")).toBe(false);
+    });
+
+    it("finds a renamed tag by its new name only", () => {
+      const tagged = note({ tagIds: ["t-work"] });
+      expect(matchesSearch(tagged, "work", tagNameOf)).toBe(true);
+      const renamed = (id: string) => (id === "t-work" ? "Office" : undefined);
+      expect(matchesSearch(tagged, "office", renamed)).toBe(true);
+      expect(matchesSearch(tagged, "work", renamed)).toBe(false);
+    });
+  });
 });
