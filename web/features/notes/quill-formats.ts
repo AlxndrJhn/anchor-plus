@@ -66,6 +66,18 @@ export function registerNoteFormats(Quill: QuillStatic) {
   }
   Quill.register(Highlight, true);
 
+  const Code = Quill.import("formats/code") as typeof Inline;
+  /** Spell check stays out of inline code, as in code blocks. */
+  class InlineCode extends Code {
+    static create(value: unknown) {
+      // biome-ignore lint/complexity/noThisInStatic: Parchment's create reads this.tagName
+      const node = super.create(value);
+      node.setAttribute("spellcheck", "false");
+      return node;
+    }
+  }
+  Quill.register(InlineCode, true);
+
   // A picture placed in the text on Android. Kept as it came, so editing the
   // note here never drops it; the picture loads in showInlineImages.
   const Embed = Quill.import("blots/embed") as {

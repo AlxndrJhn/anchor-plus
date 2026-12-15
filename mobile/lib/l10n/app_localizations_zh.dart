@@ -2822,6 +2822,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolStrikethrough => '删除线';
 
   @override
+  String get toolInlineCode => '行内代码';
+
+  @override
   String get toolHighlight => '高亮';
 
   @override
@@ -7857,6 +7860,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolStrikethrough => '刪除線';
+
+  @override
+  String get toolInlineCode => '行內程式碼';
 
   @override
   String get toolHighlight => '醒目提示';

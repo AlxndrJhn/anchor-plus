@@ -730,6 +730,7 @@
   "toolItalic": "斜體",
   "toolUnderline": "底線",
   "toolStrikethrough": "刪除線",
+  "toolInlineCode": "行內程式碼",
   "toolHighlight": "醒目提示",
   "toolAlignLeft": "靠左對齊",
   "toolAlignCenter": "置中對齊",

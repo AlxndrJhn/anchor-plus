@@ -110,10 +110,11 @@ export function linkTypedAddress(quill: QuillInstance, change: QuillDelta) {
   const url = typedAddressLink(found.word);
   if (!url) return;
   const start = lineStart + found.start;
-  const isLinked = quill
+  // An address in inline code stays text.
+  const isLinkedOrCode = quill
     .getContents(start, found.word.length)
-    .ops.some((op) => op.attributes?.link);
-  if (isLinked) return;
+    .ops.some((op) => op.attributes?.link || op.attributes?.code);
+  if (isLinkedOrCode) return;
   quill.history.cutoff();
   quill.formatText(start, found.word.length, "link", url, "user");
   quill.history.cutoff();

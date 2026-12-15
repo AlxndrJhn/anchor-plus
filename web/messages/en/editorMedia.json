@@ -108,7 +108,8 @@
       "bold": "Bold",
       "italic": "Italic",
       "underline": "Underline",
-      "strike": "Strikethrough"
+      "strike": "Strikethrough",
+      "code": "Inline code"
     },
     "formatSelection": "Format selection",
     "clearFormatting": "Clear formatting"

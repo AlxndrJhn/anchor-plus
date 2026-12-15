@@ -734,6 +734,7 @@
   "toolItalic": "Kursywa",
   "toolUnderline": "Podkreślenie",
   "toolStrikethrough": "Przekreślenie",
+  "toolInlineCode": "Kod w tekście",
   "toolHighlight": "Wyróżnienie",
   "toolTextStyle": "Kolor i czcionka",
   "textStyleNone": "Brak",

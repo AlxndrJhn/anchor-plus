@@ -143,7 +143,8 @@ const INSTRUCTIONS =
   "Anchor is the user's note taking app. Notes have a title and a body, " +
   'which these tools read and write as markdown: headings, lists, ' +
   'checklists ("- [ ] item", "- [x] done"), bold, italic, ~~strike~~, ' +
-  '<u>underline</u>, ==highlight==, links, quotes and code blocks. ' +
+  '<u>underline</u>, ==highlight==, `inline code`, links, quotes and code ' +
+  'blocks. ' +
   "Start with list_notes: its results already hold each note's text " +
   '(long ones cut off and marked truncated), so call get_note only for a ' +
   'truncated note or before update_note. To add to a note use ' +

@@ -310,6 +310,20 @@ describe("linkTypedAddress", () => {
     );
     linkTypedAddress(linked.quill, { ops: [{ retain: 15 }, { insert: " " }] });
     expect(linked.ops()[0].attributes).toEqual({ link: "https://other.org" });
+    const inlineCode = fakeQuill(
+      [
+        { insert: "www.example.com", attributes: { code: true } },
+        { insert: " \n" },
+      ],
+      16,
+    );
+    linkTypedAddress(inlineCode.quill, {
+      ops: [{ retain: 15 }, { insert: " " }],
+    });
+    expect(inlineCode.ops()[0]).toEqual({
+      insert: "www.example.com",
+      attributes: { code: true },
+    });
   });
 
   it("links only after a single typed space or line break", () => {

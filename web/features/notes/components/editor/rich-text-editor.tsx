@@ -142,6 +142,7 @@ const TEXT_FORMATS = [
   "underline",
   "strike",
   "highlight",
+  "code",
   "color",
   "font",
 ];

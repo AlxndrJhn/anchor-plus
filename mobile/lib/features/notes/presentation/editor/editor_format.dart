@@ -64,6 +64,7 @@ final _clearedFormats = [
   Attribute.italic.key,
   Attribute.underline.key,
   Attribute.strikeThrough.key,
+  Attribute.inlineCode.key,
   highlightKey,
   Attribute.color.key,
   Attribute.font.key,
@@ -236,8 +237,9 @@ extension EditorFormat on QuillController {
 
   void setHighlight(String? name) => formatSelection(highlightAttribute(name));
 
-  /// Takes bold, italic, underline, strikethrough, the highlight, the text
-  /// color and the font off the selected words, in one undo step. Links stay.
+  /// Takes bold, italic, underline, strikethrough, inline code, the
+  /// highlight, the text color and the font off the selected words, in one
+  /// undo step. Links stay.
   void clearInlineFormats() {
     final range = selection;
     if (range.isCollapsed) return;

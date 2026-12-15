@@ -108,7 +108,8 @@
       "bold": "Fett",
       "italic": "Kursiv",
       "underline": "Unterstrichen",
-      "strike": "Durchgestrichen"
+      "strike": "Durchgestrichen",
+      "code": "Inline-Code"
     },
     "formatSelection": "Auswahl formatieren",
     "clearFormatting": "Formatierung entfernen"

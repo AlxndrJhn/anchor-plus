@@ -18,6 +18,33 @@ describe('parseInline', () => {
       { insert: 'snake_case_name' },
     ]);
   });
+
+  it('keeps == inside inline code as text', () => {
+    expect(parseInline('`a ==b==` c')).toEqual([
+      { insert: 'a ==b==', attributes: { code: true } },
+      { insert: ' c' },
+    ]);
+    expect(parseInline('==`a==b`==')).toEqual([
+      { insert: 'a==b', attributes: { highlight: 'yellow', code: true } },
+    ]);
+  });
+
+  it('reads backticks as inline code', () => {
+    expect(parseInline('run `npm test` now')).toEqual([
+      { insert: 'run ' },
+      { insert: 'npm test', attributes: { code: true } },
+      { insert: ' now' },
+    ]);
+    expect(parseInline('`a * b`')).toEqual([
+      { insert: 'a * b', attributes: { code: true } },
+    ]);
+    expect(parseInline('`` a `b` ``')).toEqual([
+      { insert: 'a `b`', attributes: { code: true } },
+    ]);
+    expect(parseInline('`https://example.com`')).toEqual([
+      { insert: 'https://example.com', attributes: { code: true } },
+    ]);
+  });
 });
 
 describe('markdownToDelta', () => {

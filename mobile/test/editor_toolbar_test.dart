@@ -141,19 +141,20 @@ void main() {
         'italic',
         'underline',
         'strikethrough',
+        'code',
         'align',
         'space',
         'hideKeyboard',
       ]);
-      // Aa trades Link for Color and font.
+      // Aa trades Highlight and Link for inline code and Color and font.
       expect(keysOf(EditorToolbarMode.styles, hasWords: true), [
         'styles',
         'bold',
         'italic',
         'underline',
         'strikethrough',
+        'code',
         'align',
-        'highlight',
         'textStyle',
         'space',
         'hideKeyboard',
@@ -239,6 +240,16 @@ void main() {
           canRedo: false,
         ).activeTools,
         {EditorTool.styles, EditorTool.textStyle},
+      );
+    });
+
+    test('inline code shows as on in the Aa row', () {
+      expect(
+        modelOf(
+          submenu: EditorSubmenu.styles,
+          formats: {EditorTool.code},
+        ).activeTools,
+        {EditorTool.styles, EditorTool.code},
       );
     });
 

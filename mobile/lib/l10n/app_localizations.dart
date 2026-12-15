@@ -4484,6 +4484,12 @@ abstract class AppLocalizations {
   /// **'Strikethrough'**
   String get toolStrikethrough;
 
+  /// Screen reader label of the toolbar button that shows the selected words as computer code, in a fixed-width font, inside the line.
+  ///
+  /// In en, this message translates to:
+  /// **'Inline code'**
+  String get toolInlineCode;
+
   /// Screen reader label of the toolbar button that marks text with a color.
   ///
   /// In en, this message translates to:

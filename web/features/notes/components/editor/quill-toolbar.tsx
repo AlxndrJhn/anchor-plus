@@ -21,6 +21,7 @@ import {
   Radio,
   Redo2,
   ScanLine,
+  SquareCode,
   Strikethrough,
   Underline,
   Undo2,
@@ -316,6 +317,12 @@ export function QuillToolbar({
         () => quill && toggleInlineFormat(quill, "strike"),
         { active: !!format.strike, toggle: true, disabled: isInCode },
       )}
+      {toolButton(
+        t("inlineCode"),
+        <Code />,
+        () => quill && toggleInlineFormat(quill, "code"),
+        { active: !!format.code, toggle: true, disabled: isInCode },
+      )}
       <HighlightSplitButton
         getQuill={getQuill}
         disabled={isInCode}
@@ -399,7 +406,7 @@ export function QuillToolbar({
       )}
       {toolButton(
         t("codeBlock"),
-        <Code />,
+        <SquareCode />,
         () => quill && toggleBlock(quill, "code-block"),
         { active: !!format["code-block"], toggle: true },
       )}
