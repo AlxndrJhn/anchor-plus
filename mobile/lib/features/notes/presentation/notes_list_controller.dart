@@ -102,6 +102,20 @@ VisibleNotes visibleNotes(Ref ref) {
   final filters = ref.watch(noteFiltersControllerProvider);
   // Filters search too: they bring in matching archived notes, open.
   final isSearching = words.isNotEmpty || !filters.isEmpty;
+  // Tag names match as #name, so "#wo" finds notes tagged Work. They're read
+  // from the tags on each search, not kept with the note, so a renamed tag
+  // is found by its new name.
+  final tagNames = words.isEmpty
+      ? const <String, String>{}
+      : {
+          for (final tag in ref.watch(tagsControllerProvider).value ?? [])
+            tag.id: '#${tag.name}',
+        };
+  bool hasTagMatching(Note note, bool Function(String name) test) =>
+      note.tagIds.any((id) {
+        final name = tagNames[id];
+        return name != null && test(name);
+      });
   bool matches(Note note) {
     // Locked notes too, by what's in them: a lock only keeps a note's text
     // off the screen until it's opened, it isn't a secret store.
@@ -110,10 +124,18 @@ VisibleNotes visibleNotes(Ref ref) {
     // Plain words in any case: the quick way, on lower case text.
     if (searchOptions.isDefault) {
       return note.title.toLowerCase().contains(words) ||
-          searchText.of(note).contains(words);
+          searchText.of(note).contains(words) ||
+          hasTagMatching(note, (name) => name.toLowerCase().contains(words));
     }
+    // A regular expression meets the name without its # too, so "^Work"
+    // finds the tag.
     return pattern.hasMatch(note.title) ||
-        pattern.hasMatch(searchText.asWritten(note));
+        pattern.hasMatch(searchText.asWritten(note)) ||
+        hasTagMatching(
+          note,
+          (name) =>
+              pattern.hasMatch(name) || pattern.hasMatch(name.substring(1)),
+        );
   }
 
   final comparator = noteComparator(options);

@@ -8,6 +8,7 @@ import {
   usePreferencesStore,
   type ViewMode,
 } from "@/features/preferences";
+import { useTagMap } from "@/features/tags/hooks";
 import { NOTES_WILL_CHANGE } from "@/lib/destroy";
 import { hasOverlay, isTypingTarget } from "@/lib/hooks/use-shortcuts";
 import { hasShortcutKey } from "@/lib/platform";
@@ -19,7 +20,7 @@ import {
   type NoteFilters,
   writeFilterParams,
 } from "../note-filters";
-import { matchesSearch } from "../search";
+import { matchesSearch, type TagNameOf } from "../search";
 import { compareNotes } from "../sort";
 import type { Note } from "../types";
 import { QUERY_PARAM } from "../url-with-query";
@@ -42,20 +43,23 @@ const NO_NOTES: Note[] = [];
 
 interface Finding {
   term: string;
+  tagNameOf: TagNameOf;
   filters: NoteFilters;
   activeFilters: number;
 }
 
 function findAndSort(
   notes: Note[],
-  { term, filters, activeFilters }: Finding,
+  { term, tagNameOf, filters, activeFilters }: Finding,
   sortBy: SortBy,
   sortOrder: SortOrder,
 ) {
   const found =
     term || activeFilters
       ? notes.filter(
-          (note) => matchesSearch(note, term) && matchesFilters(note, filters),
+          (note) =>
+            matchesSearch(note, term, tagNameOf) &&
+            matchesFilters(note, filters),
         )
       : notes;
   return [...found].sort(compareNotes(sortBy, sortOrder));
@@ -115,9 +119,15 @@ export function useNoteList(
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const lastPick = React.useRef<string | null>(null);
 
+  // A renamed tag gives a new map, so the search runs again with its new name.
+  const tagMap = useTagMap();
+  const tagNameOf = React.useCallback(
+    (tagId: string) => tagMap.get(tagId)?.name,
+    [tagMap],
+  );
   const finding = React.useMemo(
-    () => ({ term, filters, activeFilters }),
-    [term, filters, activeFilters],
+    () => ({ term, tagNameOf, filters, activeFilters }),
+    [term, tagNameOf, filters, activeFilters],
   );
   const visible = React.useMemo(
     () => findAndSort(notes, finding, sortBy, sortOrder),

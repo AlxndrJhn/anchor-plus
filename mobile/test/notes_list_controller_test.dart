@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:anchor/core/search/search_pattern.dart';
 import 'package:anchor/features/notes/domain/note.dart';
 import 'package:anchor/features/notes/domain/note_filters.dart';
@@ -7,6 +9,7 @@ import 'package:anchor/features/notes/presentation/notes_list_controller.dart';
 import 'package:anchor/features/notes/presentation/notes_view_options.dart';
 import 'package:anchor/features/picture_search/picture_search.dart';
 import 'package:anchor/features/reminders/data/notification_gateway.dart';
+import 'package:anchor/features/tags/domain/tag.dart';
 import 'package:anchor/features/tags/presentation/tags_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +28,15 @@ class _Tag extends SelectedTagFilter {
 
   @override
   String? build() => tagId;
+}
+
+class _Tags extends TagsController {
+  _Tags(this.tags);
+
+  final Stream<List<Tag>> tags;
+
+  @override
+  Stream<List<Tag>> build() => tags;
 }
 
 class _OpenTags extends OpenArchivedTags {
@@ -70,10 +82,14 @@ void main() {
     FakeGateway? gateway,
     String? tagId,
     Set<String> openTags = const {},
+    Stream<List<Tag>>? tags,
   }) {
     final container = ProviderContainer(
       overrides: [
         selectedTagFilterProvider.overrideWith(() => _Tag(tagId)),
+        tagsControllerProvider.overrideWith(
+          () => _Tags(tags ?? Stream.value(const [])),
+        ),
         openArchivedTagsProvider.overrideWith(() => _OpenTags(openTags)),
         notesProvider.overrideWith((ref) => Stream.value(active ?? notes)),
         allActiveNotesProvider.overrideWith(
@@ -148,6 +164,65 @@ void main() {
     container.read(searchQueryProvider.notifier).set('dentist');
     final shown = await visibleIn(container);
     expect(shown.notes.map((n) => n.id), ['n3']);
+  });
+
+  group('tag names', () {
+    const work = Tag(id: 'work', name: 'Work');
+    const trip = Tag(id: 'trip', name: 'Lisbon trip');
+    List<Note> tagged() => [
+      notes[0].copyWith(tagIds: const ['work']),
+      notes[1].copyWith(tagIds: const ['trip']),
+      notes[2].copyWith(content: delta('#work ideas')),
+    ];
+
+    Future<List<String>> found(
+      ProviderContainer container,
+      String query,
+    ) async {
+      container.read(searchQueryProvider.notifier).set(query);
+      final shown = await visibleIn(container);
+      return [for (final note in shown.notes) note.id];
+    }
+
+    test('a search finds notes by tag name, and # matches tags', () async {
+      final container = containerWith(
+        active: tagged(),
+        tags: Stream.value(const [work, trip]),
+      );
+      expect(await found(container, 'work'), ['n1', 'n3']);
+      expect(await found(container, '#wo'), ['n1', 'n3']);
+      expect(await found(container, '#lisbon t'), ['n2']);
+      expect(await found(container, '#garden'), isEmpty);
+    });
+
+    test('with match case or a regular expression too', () async {
+      final container = containerWith(
+        active: tagged(),
+        tags: Stream.value(const [work, trip]),
+      );
+      final search = container.read(searchOptionsControllerProvider.notifier);
+      search.set(const SearchOptions(matchCase: true));
+      expect(await found(container, 'Lisbon t'), ['n2']);
+      expect(await found(container, 'lisbon t'), isEmpty);
+
+      search.set(const SearchOptions(regex: true));
+      expect(await found(container, r'^lisbon\s'), ['n2']);
+      expect(await found(container, r'^#wor'), ['n1', 'n3']);
+      expect(await found(container, r'^gar'), isEmpty);
+    });
+
+    test('a renamed tag is found by its new name', () async {
+      final tags = StreamController<List<Tag>>();
+      addTearDown(tags.close);
+      tags.add(const [work, trip]);
+      final container = containerWith(active: tagged(), tags: tags.stream);
+      expect(await found(container, 'office'), isEmpty);
+
+      tags.add([work.copyWith(name: 'Office'), trip]);
+      await Future<void>.delayed(Duration.zero);
+      expect(await found(container, 'office'), ['n1']);
+      expect(await found(container, '#work'), ['n3']);
+    });
   });
 
   test('Archive shows its notes in one group', () async {
