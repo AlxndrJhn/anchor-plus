@@ -25,6 +25,9 @@ class FakeEditor implements NoteEditorContent {
   String? get plainText => text;
 
   @override
+  bool? get isBlank => text.trim().isEmpty;
+
+  @override
   bool? matches(String? content) => content == this.content;
 
   @override

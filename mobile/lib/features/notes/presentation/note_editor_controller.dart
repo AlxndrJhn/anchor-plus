@@ -24,6 +24,10 @@ abstract interface class NoteEditorContent implements CollabEditor {
 
   String? get plainText;
 
+  /// Whether the text has nothing in it: no words, list, flowchart or
+  /// picture.
+  bool? get isBlank;
+
   /// Whether the editor's text matches [content], however it was written.
   bool? matches(String? content);
 }
@@ -194,6 +198,12 @@ class NoteEditorController extends ChangeNotifier {
       _background == null &&
       !_newPinned &&
       !_newArchived;
+  /// Whether the note has no title and nothing in its text, so a copy
+  /// would be empty unless it has files.
+  bool get hasNothingWritten =>
+      storedTitleOf(title.text).isEmpty &&
+      (editor.isBlank ?? (editor.plainText ?? '').isEmpty);
+
   bool get isLoaded => _isLoaded;
   bool get isActive => _note?.isActive ?? true;
   bool get isTrashed => _note?.isTrashed ?? false;
