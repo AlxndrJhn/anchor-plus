@@ -9,6 +9,7 @@ import {
   Eraser,
   Highlighter,
   Italic,
+  Link as LinkIcon,
   RemoveFormatting,
   Strikethrough,
   Underline,
@@ -383,11 +384,14 @@ const FORMATS = [
 export function SelectionToolbar({
   getQuill,
   container,
+  onLink,
 }: {
   getQuill: () => QuillInstance | null;
   container: HTMLDivElement | null;
+  onLink: () => void;
 }) {
   const t = useTranslations("editorMedia.highlight");
+  const tToolbar = useTranslations("editor.toolbar");
   const [place, setPlace] = React.useState<Place | null>(null);
   const [format, setFormat] = React.useState<Record<string, unknown>>({});
   const [canErase, setCanErase] = React.useState(false);
@@ -566,6 +570,9 @@ export function SelectionToolbar({
   };
 
   if (!place || isColorsMenuOpen) return null;
+  const linkLabel = tToolbar(format.link ? "editLink" : "link", {
+    shortcut: isMac() ? "⌘K" : "Ctrl+K",
+  });
   return (
     <div
       ref={bar}
@@ -589,6 +596,17 @@ export function SelectionToolbar({
         current={format.highlight}
         onPick={(color) => run((quill) => applyHighlight(quill, color))}
       />
+      <Tip label={t("remove")}>
+        <button
+          type="button"
+          className="fb"
+          aria-label={t("remove")}
+          aria-disabled={!canErase || undefined}
+          onClick={() => canErase && run((quill) => removeHighlight(quill))}
+        >
+          <Eraser aria-hidden />
+        </button>
+      </Tip>
       <span className="dv" aria-hidden />
       {FORMATS.map((option) => (
         <Tip key={option.key} label={t(`format.${option.key}`)}>
@@ -608,18 +626,6 @@ export function SelectionToolbar({
         </Tip>
       ))}
       <TextStyleButton getQuill={getQuill} className="fb" inBubble />
-      <span className="dv" aria-hidden />
-      <Tip label={t("remove")}>
-        <button
-          type="button"
-          className="fb"
-          aria-label={t("remove")}
-          aria-disabled={!canErase || undefined}
-          onClick={() => canErase && run((quill) => removeHighlight(quill))}
-        >
-          <Eraser aria-hidden />
-        </button>
-      </Tip>
       <Tip label={t("clearFormatting")}>
         <button
           type="button"
@@ -629,6 +635,18 @@ export function SelectionToolbar({
           onClick={() => canClear && run(clearTextFormats)}
         >
           <RemoveFormatting aria-hidden />
+        </button>
+      </Tip>
+      <span className="dv" aria-hidden />
+      <Tip label={linkLabel}>
+        <button
+          type="button"
+          className="fb"
+          aria-label={linkLabel}
+          aria-pressed={!!format.link}
+          onClick={onLink}
+        >
+          <LinkIcon aria-hidden />
         </button>
       </Tip>
     </div>
