@@ -196,6 +196,10 @@ void main() {
                 ),
                 routes: [
                   GoRoute(
+                    path: 'note/:id/history',
+                    builder: (_, _) => const Text('History'),
+                  ),
+                  GoRoute(
                     path: 'note/:id',
                     builder: (_, state) => reopens
                         ? NoteEditScreen(
@@ -1253,6 +1257,155 @@ void main() {
       verifyNever(() => notesRepo.createNote(any()));
       verifyNever(() => notesRepo.trash(any()));
       expect(find.text('Notes'), findsOneWidget);
+    });
+
+    group('an empty new note', () {
+      Future<void> openEmpty(WidgetTester tester) async {
+        await pumpScreen(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      testWidgets('Back closes it and keeps nothing', (tester) async {
+        await openEmpty(tester);
+        await leaveNote(tester);
+        verifyNever(() => notesRepo.createNote(any()));
+      });
+
+      testWidgets('Pin marks it; pinned it is kept, unpinned again it is not', (
+        tester,
+      ) async {
+        await openEmpty(tester);
+        await tester.tap(barButton('Pin'));
+        await tester.pump();
+        expect(barButton('Unpin'), findsOneWidget);
+        await tester.tap(barButton('Unpin'));
+        await tester.pump(const Duration(seconds: 3));
+        expect(barButton('Pin'), findsOneWidget);
+        verifyNever(() => notesRepo.createNote(any()));
+      });
+
+      testWidgets('Archive marks it; archived again off, nothing is kept', (
+        tester,
+      ) async {
+        await openEmpty(tester);
+        await tester.tap(barButton('Archive'));
+        await tester.pump();
+        expect(barButton('Unarchive'), findsOneWidget);
+        await tester.tap(barButton('Unarchive'));
+        await tester.pump(const Duration(seconds: 3));
+        expect(barButton('Archive'), findsOneWidget);
+        verifyNever(() => notesRepo.createNote(any()));
+      });
+
+      testWidgets('Add a reminder opens the sheet; closed without one, '
+          'nothing is kept', (tester) async {
+        await openEmpty(tester);
+        await tester.tap(barButton('Add a reminder'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tomorrow morning'), findsWidgets);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+        verifyNever(() => notesRepo.createNote(any()));
+      });
+
+      testWidgets('a reminder set keeps the note, with the reminder', (
+        tester,
+      ) async {
+        when(
+          () => notesRepo.setReminder(any(), any()),
+        ).thenAnswer((_) async {});
+        await openEmpty(tester);
+        await remindTomorrow(tester);
+        final created =
+            verify(() => notesRepo.createNote(captureAny())).captured.single
+                as Note;
+        verify(() => notesRepo.setReminder(created.id, any())).called(1);
+      });
+
+      testWidgets('pinned, then Move to trash: kept, then trashed with Undo', (
+        tester,
+      ) async {
+        await openEmpty(tester);
+        await tester.tap(barButton('Pin'));
+        await tester.pump();
+        await tester.tap(barButton('Move to trash'));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final created =
+            verify(() => notesRepo.createNote(captureAny())).captured.single
+                as Note;
+        expect(created.isPinned, isTrue);
+        verify(() => notesRepo.trash([created.id])).called(1);
+        expect(find.text('Undo'), findsOneWidget);
+        await drainSnackbar(tester);
+      });
+
+      testWidgets('with Delete in More, More offers it and it just closes the '
+          'note', (tester) async {
+        when(() => prefsRepo.setQuickActions(any())).thenAnswer((_) async {});
+        when(() => prefsRepo.setHiddenActions(any())).thenAnswer((_) async {});
+        await openEmpty(tester);
+        await ProviderScope.containerOf(
+          tester.element(find.byType(NoteEditScreen)),
+        ).read(editorPreferencesControllerProvider.notifier).setQuickActions([
+          QuickAction.pin,
+          QuickAction.reminder,
+          QuickAction.archive,
+        ]);
+        await tester.pumpAndSettle();
+        expect(barButton('Move to trash'), findsNothing);
+
+        await pickFromMore(tester, 'Move to trash');
+
+        verifyNever(() => notesRepo.createNote(any()));
+        verifyNever(() => notesRepo.trash(any()));
+        expect(find.text('Notes'), findsOneWidget);
+      });
+
+      testWidgets('More › Version history, then back: the note made for it '
+          'goes again', (tester) async {
+        Note? created;
+        when(() => notesRepo.createNote(any())).thenAnswer((invocation) async {
+          created = invocation.positionalArguments.single as Note;
+        });
+        when(() => notesRepo.getNote(any())).thenAnswer((_) async => created);
+        when(() => notesRepo.deleteForever(any())).thenAnswer((_) async {});
+        await openEmpty(tester);
+        await pickFromMore(tester, 'Version history');
+        expect(find.text('History'), findsOneWidget);
+        Navigator.of(tester.element(find.text('History'))).pop();
+        await tester.pumpAndSettle();
+
+        // Its watch is let go of outside the test's clock.
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+        final gone =
+            verify(() => notesRepo.deleteForever(captureAny())).captured.single
+                as List<String>;
+        expect(gone, [created!.id]);
+        await leaveNote(tester);
+        // Left empty, it isn't made again.
+        verify(() => notesRepo.createNote(any())).called(1);
+      });
+
+      testWidgets('More › Send says there is nothing to send and keeps '
+          'nothing', (tester) async {
+        await openEmpty(tester);
+        await tester.tap(barButton('More'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Send'));
+        await tester.pumpAndSettle();
+        // Not settled: the message would come and go.
+        await tester.tap(find.text('Send'));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('There’s nothing to send yet'), findsOneWidget);
+        await drainSnackbar(tester);
+        verifyNever(() => notesRepo.createNote(any()));
+      });
     });
 
     testWidgets('a new note shows the filter\'s tag before anything is '

@@ -748,8 +748,9 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       canRemind: _draft.isActive,
       canArchive: true,
       isArchived: opened?.isArchived ?? _draft.newArchived,
-      // A note this person froze can't be deleted until it's unfrozen.
-      canTrash: opened != null && !opened.isOwnFrozen,
+      // As in the bar, a new note too. A note this person froze can't be
+      // deleted until it's unfrozen.
+      canTrash: !(opened?.isOwnFrozen ?? false),
       // A copy of a note with nothing in it would be empty too.
       canCopy: !isTrashed && !isEmpty && !ref.read(isRegularServerProvider),
       // Notes not in the trash can be locked, but not on a regular Anchor
@@ -811,6 +812,10 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       case NoteAction.print:
         await _print();
         return;
+      // Saves a new note first, unless there's nothing in it to keep.
+      case NoteAction.trash:
+        await _trash();
+        return;
       // A picture saves the note as it goes in.
       case NoteAction.addImage:
         await _addImages();
@@ -845,6 +850,11 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       default:
         break;
     }
+    // Share and Version history only look; a note made for them with
+    // nothing in it goes again after, as it does for the tag picker.
+    final isPeekAtBlank =
+        _draft.isBlankNew &&
+        (action == NoteAction.share || action == NoteAction.history);
     if (_draft.isNew) {
       await _draft.createNote();
       // Sharing asks the server about the note.
@@ -868,11 +878,10 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         await unlockOpenNote(context, ref, note);
       case NoteAction.freeze:
         await _setFrozen(isFrozen: !note.isFrozen);
-      case NoteAction.trash:
-        await _trash();
       default:
         break;
     }
+    if (isPeekAtBlank && mounted) await _draft.discardIfBlank();
   }
 
   /// Freezes or unfreezes the note; what is typed so far goes up first.
