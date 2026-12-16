@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/motion/haptics.dart';
 import '../../../../core/motion/pop_in.dart';
 import '../../../../core/motion/springs.dart';
 import '../../../../core/theme/context_extensions.dart';
@@ -19,6 +20,7 @@ class EditorToolButton extends StatefulWidget {
     required this.width,
     required this.onPressed,
     this.popsIn = false,
+    this.rowsAbove = 0,
   });
 
   final String label;
@@ -38,6 +40,9 @@ class EditorToolButton extends StatefulWidget {
 
   /// Read once.
   final bool popsIn;
+
+  /// Rows of tools above this one, which its name rises above.
+  final int rowsAbove;
 
   @override
   State<EditorToolButton> createState() => _EditorToolButtonState();
@@ -124,6 +129,20 @@ class _EditorToolButtonState extends State<EditorToolButton> {
       child: content,
     );
     if (_popsIn) content = PopIn(from: 0.8, child: content);
+    // A long press names the tool above the bar, dimmed ones too, and
+    // doesn't use it.
+    content = Tooltip(
+      message: widget.label,
+      triggerMode: TooltipTriggerMode.longPress,
+      preferBelow: false,
+      verticalOffset:
+          AnchorTokens.sizeControlMedium * (widget.rowsAbove + 0.5) +
+          AnchorTokens.space8,
+      excludeFromSemantics: true,
+      enableFeedback: false,
+      onTriggered: Haptics.medium,
+      child: content,
+    );
     // A full target even where nine tools narrow the slots: the room
     // overlaps the tools beside it.
     return MinTapTarget(

@@ -113,6 +113,7 @@ class _EditorToolbarState extends State<EditorToolbar> {
                   isDisabled: model.disabledTools.contains(tool),
                   width: slot,
                   popsIn: popsIn,
+                  rowsAbove: model.hasLineStyles ? 1 : 0,
                   onPressed: () => _press(tool),
                 );
               }
