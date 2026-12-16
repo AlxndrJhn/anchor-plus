@@ -1211,12 +1211,48 @@ void main() {
       expect(find.text('Move to trash'), findsNothing);
     });
 
-    testWidgets('a new note has Archive, not Move to trash', (tester) async {
+    testWidgets('a new note has the bar a saved note has, Move to trash '
+        'included', (tester) async {
       await pumpScreen(tester);
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(barButton('Archive'), findsOneWidget);
-      expect(barButton('Move to trash'), findsNothing);
+      expect(barButton('Move to trash'), findsOneWidget);
+    });
+
+    testWidgets('Move to trash on a new note saves it once, trashes it and '
+        'offers Undo', (tester) async {
+      await pumpScreen(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(titleField, 'Gone');
+      await tester.pump();
+
+      await tester.tap(barButton('Move to trash'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      final created =
+          verify(() => notesRepo.createNote(captureAny())).captured.single
+              as Note;
+      verify(() => notesRepo.trash([created.id])).called(1);
+      expect(find.text('Notes'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      verify(() => notesRepo.restore([created.id])).called(1);
+      await drainSnackbar(tester);
+    });
+
+    testWidgets('Move to trash on a new note with nothing in it just closes '
+        'it', (tester) async {
+      await pumpScreen(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(barButton('Move to trash'));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => notesRepo.createNote(any()));
+      verifyNever(() => notesRepo.trash(any()));
+      expect(find.text('Notes'), findsOneWidget);
     });
 
     testWidgets('a new note shows the filter\'s tag before anything is '

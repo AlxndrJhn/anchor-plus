@@ -910,8 +910,18 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
   }
 
   /// The bar's Delete: moves your note to the trash, or takes a note shared
-  /// with you out of your notes, and leaves it.
+  /// with you out of your notes, and leaves it. A new note is saved first,
+  /// so it goes to the trash (and Undo brings it back) as a saved one does;
+  /// one with nothing in it yet is just closed.
   Future<void> _trash() async {
+    if (_draft.isNew) {
+      if (_draft.isBlankNew) {
+        _back();
+        return;
+      }
+      await _draft.createNote();
+      if (!mounted) return;
+    }
     final note = _draft.note;
     if (note == null) return;
     // Undo opens the note again, the caret where it was; with nothing to go
@@ -1498,6 +1508,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
           !note.isSynced &&
           !_isReadOnly &&
           !ref.watch(isLocalOnlyProvider),
+      isOnline: ref.watch(isOnlineProvider),
       isTrashed: isTrashed,
       isReadOnly: _isReadOnly,
       isArchived: note?.isArchived ?? _draft.newArchived,
@@ -1507,8 +1518,9 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       onBackground: _showBackground,
       onReminder: _showReminder,
       onArchive: isNew || note != null ? _toggleArchived : null,
-      // A note this person froze can't be deleted until it's unfrozen.
-      onTrash: isNew || note == null || note.isOwnFrozen ? null : _trash,
+      // Also on a new note, so its bar is the one a saved note has. A note
+      // this person froze can't be deleted until it's unfrozen.
+      onTrash: note != null && note.isOwnFrozen ? null : _trash,
       onMore: _showMore,
       quickActions: _barActions(
         ref.watch(
