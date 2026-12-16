@@ -11,6 +11,8 @@ void main() {
     WidgetTester tester, {
     required double width,
     bool hasArchiveAndDelete = true,
+    bool isUnsynced = true,
+    bool isOnline = true,
   }) async {
     tester.view
       ..physicalSize = Size(width, 700)
@@ -26,7 +28,8 @@ void main() {
                 appearance: NoteAppearance.of(context, null),
                 scrollOffset: ScrollOffset(ScrollController()),
                 reminder: null,
-                isUnsynced: true,
+                isUnsynced: isUnsynced,
+                isOnline: isOnline,
                 isTrashed: false,
                 isReadOnly: false,
                 // The bar these widths were measured with.
@@ -80,5 +83,38 @@ void main() {
     // Without Archive and Delete, the width that hid its words is enough.
     await pumpBar(tester, width: 420, hasArchiveAndDelete: false);
     expect(find.text('On this phone'), findsOneWidget);
+  });
+
+  testWidgets('online, a save that syncs right away never shows the badge', (
+    tester,
+  ) async {
+    const badge = 'Changes not synced yet';
+    await pumpBar(tester, width: 600, isUnsynced: false);
+    // The note is saved: unsynced until the push comes back.
+    await pumpBar(tester, width: 600);
+    expect(find.bySemanticsLabel(badge), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    await pumpBar(tester, width: 600, isUnsynced: false);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.bySemanticsLabel(badge), findsNothing);
+  });
+
+  testWidgets('online, a note that stays unsynced shows the badge after a '
+      'moment', (tester) async {
+    const badge = 'Changes not synced yet';
+    await pumpBar(tester, width: 600, isUnsynced: false);
+    await pumpBar(tester, width: 600);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.bySemanticsLabel(badge), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.bySemanticsLabel(badge), findsOneWidget);
+  });
+
+  testWidgets('offline, the badge shows as soon as the note is unsynced', (
+    tester,
+  ) async {
+    await pumpBar(tester, width: 600, isUnsynced: false, isOnline: false);
+    await pumpBar(tester, width: 600, isOnline: false);
+    expect(find.bySemanticsLabel('Changes not synced yet'), findsOneWidget);
   });
 }

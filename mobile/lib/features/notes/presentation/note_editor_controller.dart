@@ -198,6 +198,7 @@ class NoteEditorController extends ChangeNotifier {
       _background == null &&
       !_newPinned &&
       !_newArchived;
+
   /// Whether the note has no title and nothing in its text, so a copy
   /// would be empty unless it has files.
   bool get hasNothingWritten =>
@@ -463,7 +464,18 @@ class NoteEditorController extends ChangeNotifier {
     _notify();
   }
 
-  Future<String> createNote() async {
+  /// The save that is creating the note, while it runs.
+  Future<String>? _creating;
+
+  /// Creates the new note. A second call while the first is still running
+  /// (autosave, then a tap on Delete) gets the same note, not another one.
+  Future<String> createNote() {
+    final note = _note;
+    if (!_isNew && note != null) return Future.value(note.id);
+    return _creating ??= _create().whenComplete(() => _creating = null);
+  }
+
+  Future<String> _create() async {
     final note = Note(
       id: newId(),
       title: storedTitleOf(title.text),

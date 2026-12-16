@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -41,6 +42,7 @@ class NoteBar extends StatelessWidget {
     this.isFrozen = false,
     this.onFrozen,
     this.nudge,
+    this.isOnline = true,
   });
 
   final NoteAppearance appearance;
@@ -91,6 +93,10 @@ class NoteBar extends StatelessWidget {
   /// Runs when a change was refused; the snowflake shakes along.
   final Animation<double>? nudge;
 
+  /// Online, a note that just became unsynced is given a moment to sync
+  /// before the "On this phone" badge shows; offline it shows at once.
+  final bool isOnline;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -119,11 +125,14 @@ class NoteBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         PageBackButton(onPressed: onBack),
-        if (isUnsynced)
-          _UnsyncedBadge(
+        _DelayedUnsyncedBadge(
+          isUnsynced: isUnsynced,
+          isOnline: isOnline,
+          badge: () => _UnsyncedBadge(
             appearance: appearance,
             isCompact: !_badgeFits(context, actions.length),
           ),
+        ),
       ],
     );
     return PageBar(
@@ -218,6 +227,61 @@ class NoteBar extends StatelessWidget {
     return 2 * PageBar.inset + buttons + badge <=
         MediaQuery.sizeOf(context).width;
   }
+}
+
+/// Shows the badge only when the note is stuck on this phone: unsynced
+/// when the bar first shows, unsynced while offline, or still unsynced
+/// [grace] after a save made online. A save that syncs right away, as
+/// creating a note or typing in one does, never flashes it.
+class _DelayedUnsyncedBadge extends StatefulWidget {
+  const _DelayedUnsyncedBadge({
+    required this.isUnsynced,
+    required this.isOnline,
+    required this.badge,
+  });
+
+  final bool isUnsynced;
+  final bool isOnline;
+  final Widget Function() badge;
+
+  static const grace = Duration(seconds: 3);
+
+  @override
+  State<_DelayedUnsyncedBadge> createState() => _DelayedUnsyncedBadgeState();
+}
+
+class _DelayedUnsyncedBadgeState extends State<_DelayedUnsyncedBadge> {
+  late bool _isShown = widget.isUnsynced;
+  Timer? _grace;
+
+  @override
+  void didUpdateWidget(_DelayedUnsyncedBadge old) {
+    super.didUpdateWidget(old);
+    if (!widget.isUnsynced) {
+      _grace?.cancel();
+      _grace = null;
+      _isShown = false;
+    } else if (!widget.isOnline) {
+      _grace?.cancel();
+      _grace = null;
+      _isShown = true;
+    } else if (!_isShown && _grace == null) {
+      _grace = Timer(_DelayedUnsyncedBadge.grace, () {
+        _grace = null;
+        if (mounted && widget.isUnsynced) setState(() => _isShown = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _grace?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _isShown ? widget.badge() : const SizedBox.shrink();
 }
 
 class _UnsyncedBadge extends StatelessWidget {
