@@ -136,7 +136,7 @@ describe("default keybindings", () => {
   });
 
   it("give every command a title in each language", async () => {
-    for (const locale of ["en", "de", "pl"]) {
+    for (const locale of ["en", "de", "pl", "da"]) {
       const messages = (await import(`@/messages/${locale}/keybindings.json`))
         .default;
       for (const id of COMMAND_IDS) {

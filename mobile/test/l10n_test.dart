@@ -113,11 +113,14 @@ void main() {
               jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
     };
 
-    test('German, Polish and both Chinese scripts are there', () {
-      expect(translations.keys, containsAll(['de', 'pl', 'zh', 'zh_Hant']));
+    test('German, Polish, Danish and both Chinese scripts are there', () {
+      expect(
+        translations.keys,
+        containsAll(['de', 'pl', 'da', 'zh', 'zh_Hant']),
+      );
       expect(
         AppLocalizations.supportedLocales.map((l) => l.languageCode),
-        containsAll(['en', 'de', 'pl', 'zh']),
+        containsAll(['en', 'de', 'pl', 'da', 'zh']),
       );
     });
 

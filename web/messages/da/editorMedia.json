@@ -1,0 +1,188 @@
+{
+  "codeCopy": {
+    "copy": "Kopiér",
+    "copied": "Kopieret",
+    "selected": "Markeret"
+  },
+  "drawing": {
+    "cleared": "Tegningen er ryddet",
+    "saveFailed": "Tegningen kunne ikke gemmes",
+    "titleOnPicture": "Tegn på billedet",
+    "title": "Tegn et billede",
+    "tools": "Tegneværktøjer",
+    "tool": {
+      "pen": "Pen",
+      "marker": "Tusch",
+      "eraser": "Viskelæder",
+      "text": "Tekst",
+      "emoji": "Emoji"
+    },
+    "undoWithKey": "Fortryd ({key})",
+    "redoWithKey": "Gentag ({key})",
+    "clear": "Fjern",
+    "padText": "Tegneflade: klik der, hvor teksten skal stå",
+    "padEmoji": "Tegneflade: klik der, hvor emojien skal stå",
+    "padDraw": "Tegneflade: tegn med musen, en finger eller en pen",
+    "textInput": "Tekst, der skal på tegningen",
+    "insert": "Indsæt"
+  },
+  "emoji": {
+    "search": "Søg efter emoji",
+    "categories": "Emoji-kategorier",
+    "category": {
+      "recent": "Senest brugte",
+      "people": "Smileys og personer",
+      "nature": "Dyr og natur",
+      "food": "Mad og drikke",
+      "activity": "Aktiviteter",
+      "travel": "Rejser og steder",
+      "objects": "Objekter",
+      "symbols": "Symboler",
+      "flags": "Flag"
+    },
+    "loadFailed": "Emojierne kunne ikke indlæses",
+    "loading": "Indlæser emojier …",
+    "none": "Ingen emoji fundet",
+    "skinTone": "{emoji}: hudfarve"
+  },
+  "flowchart": {
+    "edit": "Redigér rutediagram",
+    "new": "Nyt rutediagram",
+    "help": "Træk felter for at flytte dem. Vælg et felt, og træk derefter en af dets prikker hen til et andet felt for at forbinde dem, eller klik på en prik for at tilføje næste trin. Dobbeltklik for at skrive.",
+    "removeFromNote": "Fjern fra noten",
+    "addToNote": "Tilføj til noten",
+    "newText": {
+      "box": "Trin",
+      "round": "Slut",
+      "diamond": "Beslutning"
+    },
+    "tools": "Rutediagramværktøjer",
+    "add": {
+      "box": "Tilføj trin",
+      "round": "Tilføj start eller slut",
+      "diamond": "Tilføj beslutning"
+    },
+    "addAfter": {
+      "box": "Tilføj trin efter det valgte",
+      "round": "Tilføj start eller slut efter det valgte",
+      "diamond": "Tilføj beslutning efter det valgte"
+    },
+    "shapeLabel": "Form",
+    "makeIt": {
+      "box": "Gør det til et trin",
+      "round": "Gør det til start eller slut",
+      "diamond": "Gør det til en beslutning"
+    },
+    "shape": {
+      "box": "Trin",
+      "round": "Start eller slut",
+      "diamond": "Beslutning"
+    },
+    "deleteBox": "Slet felt",
+    "deleteArrow": "Slet pil",
+    "deleteWithKey": "{what} (Delete)",
+    "undoWithKey": "Fortryd ({key})",
+    "redoWithKey": "Gentag ({key})",
+    "zoomOut": "Zoom ud",
+    "zoomIn": "Zoom ind",
+    "fit": "Vis hele diagrammet",
+    "textInBox": "Tekst i boksen",
+    "textOnArrow": "Tekst på pilen",
+    "edgeLabel": "Etiket",
+    "canvasHelp": "{boxes, plural, one {# felt} other {# felter}}, {arrows, plural, one {# pil} other {# pile}}. Piletasterne flytter det valgte felt, Enter skriver i det, Tab tilføjer et trin efter det, Delete fjerner det."
+  },
+  "highlight": {
+    "color": {
+      "yellow": "Gul",
+      "green": "Grøn",
+      "blue": "Blå",
+      "pink": "Pink",
+      "purple": "Lilla"
+    },
+    "withKey": "Fremhæv ({key})",
+    "colors": "Fremhævningsfarver",
+    "withColorKey": "Fremhæv med {color} ({key})",
+    "backToFormatting": "Tilbage til formatering",
+    "remove": "Fjern fremhævning",
+    "format": {
+      "bold": "Fed",
+      "italic": "Kursiv",
+      "underline": "Understreget",
+      "strike": "Gennemstreget",
+      "code": "Indlejret kode"
+    },
+    "formatSelection": "Formatér markering",
+    "clearFormatting": "Ryd formatering"
+  },
+  "inlineImage": {
+    "editCaption": "Redigér billedtekst",
+    "addCaption": "Tilføj billedtekst",
+    "caption": "Billedtekst",
+    "cropTitle": "Beskær billede",
+    "beingCropped": "Beskæres",
+    "corner": {
+      "nw": "Øverste venstre hjørne",
+      "ne": "Øverste højre hjørne",
+      "sw": "Nederste venstre hjørne",
+      "se": "Nederste højre hjørne"
+    },
+    "reset": "Nulstil",
+    "crop": "Beskær",
+    "changeFailed": "Billedet kunne ikke ændres",
+    "deleted": "Billedet er slettet",
+    "addFailed": "Billedet kunne ikke tilføjes",
+    "openFailed": "Billedet kunne ikke åbnes",
+    "resizeLabel": "Træk for at ændre billedets størrelse",
+    "resize": "Træk for at ændre størrelse",
+    "menu": "Billede",
+    "viewFull": "Vis i fuld størrelse",
+    "replace": "Erstat …",
+    "cropMenu": "Beskær …",
+    "draw": "Tegn på det …",
+    "mirrorHorizontally": "Spejlvend vandret",
+    "mirrorVertically": "Spejlvend lodret",
+    "editCaptionMenu": "Redigér billedtekst …",
+    "addCaptionMenu": "Tilføj billedtekst …",
+    "fullWidth": "Fuld bredde"
+  },
+  "liveImage": {
+    "errorScreenRefused": "Der blev ikke valgt en skærm, eller deling blev ikke tilladt.",
+    "errorScreenUnavailable": "Denne enhed kan ikke dele sin skærm her.",
+    "errorCameraRefused": "Brug af kameraet blev ikke tilladt. Tillad det i browserens webstedsindstillinger, og prøv igen.",
+    "errorCameraUnavailable": "Intet kamera kunne slås til.",
+    "errorMicRefused": "Brug af mikrofonen blev ikke tilladt. Tillad det i browserens webstedsindstillinger, eller tilføj det uden lyd.",
+    "errorMicUnavailable": "Ingen mikrofon kunne slås til.",
+    "addTitle": "Tilføj livebillede",
+    "addHelp": "Viser et kamera eller en skærm fra denne enhed live i noten på alle enheder, der åbner den. Videoen går direkte mellem enhederne, mens Anchor er åben her.",
+    "whatToShow": "Hvad skal vises",
+    "camera": "Kamera",
+    "cameraHelp": "Et kamera på denne enhed, der er tændt, mens nogen ser med.",
+    "screen": "Skærm eller vindue",
+    "screenHelp": "Deles, indtil du stopper det eller lukker Anchor her.",
+    "cameraN": "Kamera {n}",
+    "microphone": "Mikrofon",
+    "microphoneHelp": "Sender også lyden fra denne enhed; du kan slå den fra, mens den er live.",
+    "whichMicrophone": "Hvilken mikrofon",
+    "usualMicrophone": "Den sædvanlige",
+    "microphoneN": "Mikrofon {n}",
+    "opening": "Åbner …",
+    "previewHint": "Vælg kameraet eller en skærm for at se det her.",
+    "chooseScreen": "Vælg en skærm …",
+    "turnCameraOn": "Slå kameraet til",
+    "addToNote": "Tilføj til noten",
+    "deleted": "Livebilledet er slettet",
+    "cropWhenVideo": "Beskær det, når videoen vises",
+    "resizeLabel": "Træk for at ændre livebilledets størrelse",
+    "resize": "Træk for at ændre størrelse",
+    "menu": "Livebillede",
+    "cropMenu": "Beskær …",
+    "fullWidth": "Fuld bredde",
+    "muteMic": "Slå mikrofonen fra",
+    "unmuteMic": "Slå mikrofonen til",
+    "stopScreen": "Stop skærmdeling",
+    "turnCameraOff": "Slå kameraet fra",
+    "startFailed": "Videoen kunne ikke startes",
+    "shareAgain": "Del skærmen igen …",
+    "cropTitle": "Beskær livebillede"
+  }
+}

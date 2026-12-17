@@ -1113,10 +1113,11 @@ CI runs it with `--check` and fails if the built files are out of date.
 
 ### Translations
 
-Anchor+ speaks English, German (`de`) and Polish (`pl`). English is the source
-text; the other languages are translations of it. Native speakers are very
-welcome to fix wording: the German and Polish texts were machine-made and still
-need a careful read.
+Anchor+ speaks English, German (`de`), Polish (`pl`) and Danish (`da`); the phone
+app also speaks Simplified and Traditional Chinese (`zh`, `zh-Hant`). English is
+the source text; the other languages are translations of it. Native speakers are
+very welcome to fix wording: the German and Polish texts were machine-made and
+still need a careful read.
 
 - **Web app (and the desktop app, which shows it):** `web/messages/<language>/`,
   one JSON file per part of the app (`notes.json`, `settings.json`, …). Messages
@@ -1178,3 +1179,4 @@ work start with "(thanks to …)", so `git log --grep "thanks to"` finds them.
 - **[dylanlangston](https://github.com/dylanlangston)**: the more robust phone
   sign-in with OIDC providers (plain-http addresses, client secrets kept on the
   server).
+- **[SirBogner](https://github.com/SirBogner)**: the Danish translation.

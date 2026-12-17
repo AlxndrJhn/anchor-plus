@@ -1,0 +1,212 @@
+{
+  "reminder": {
+    "recurrence": {
+      "none": "Aldrig",
+      "daily": "Dagligt",
+      "weekly": "Ugentligt",
+      "monthly": "Månedligt",
+      "yearly": "Årligt"
+    },
+    "presets": {
+      "later": "Senere i dag",
+      "tomorrow": "I morgen",
+      "weekend": "I weekenden",
+      "monday": "Næste mandag",
+      "week": "Næste uge",
+      "month": "Næste måned"
+    },
+    "today": "I dag",
+    "tomorrow": "I morgen",
+    "inMinutes": "Om {count, plural, one {# minut} other {# minutter}}",
+    "inHours": "Om {count, plural, one {# time} other {# timer}}",
+    "inDays": "Om {count, plural, one {# dag} other {# dage}}",
+    "repeatsDaily": "Hver dag",
+    "repeatsWeekly": "Hver {weekday}",
+    "repeatsMonthly": "Gentages månedligt den {day, selectordinal, one {#.} two {#.} few {#.} other {#.}}",
+    "repeatsYearly": "Hvert år den {date}",
+    "none": "Ingen påmindelse",
+    "pickWhen": "Hvornår vil du påmindes?",
+    "passed": "Dette tidspunkt er allerede passeret"
+  },
+  "history": {
+    "cause": {
+      "edit": "Tidligere version",
+      "conflict": "Ikke gemt",
+      "restore": "Før gendannelse"
+    },
+    "someone": "Ukendt",
+    "you": "Du",
+    "dayAtTime": "{day} kl. {time}",
+    "today": "I dag",
+    "yesterday": "I går"
+  },
+  "drawing": {
+    "colors": {
+      "black": "Sort",
+      "red": "Rød",
+      "orange": "Orange",
+      "green": "Grøn",
+      "blue": "Blå",
+      "purple": "Lilla"
+    },
+    "sizes": {
+      "thin": "Tynd",
+      "medium": "Mellem",
+      "thick": "Tyk"
+    }
+  },
+  "textStyle": {
+    "colors": {
+      "red": "Rød",
+      "orange": "Orange",
+      "amber": "Rav",
+      "green": "Grøn",
+      "teal": "Blågrøn",
+      "blue": "Blå",
+      "purple": "Lilla",
+      "pink": "Pink",
+      "gray": "Grå"
+    },
+    "fonts": {
+      "serif": "Serif",
+      "monospace": "Monospace",
+      "comic": "Comic Sans",
+      "handwriting": "Håndskrift",
+      "typewriter": "Skrivemaskine",
+      "rounded": "Afrundet",
+      "slab": "Slab",
+      "marker": "Tusch"
+    }
+  },
+  "emoji": {
+    "categories": {
+      "people": "Smileys og personer",
+      "nature": "Dyr og natur",
+      "food": "Mad og drikke",
+      "activity": "Aktiviteter",
+      "travel": "Rejser og steder",
+      "objects": "Objekter",
+      "symbols": "Symboler",
+      "flags": "Flag"
+    }
+  },
+  "flowchart": {
+    "start": "Start",
+    "step": "Trin",
+    "label": "Rutediagram",
+    "labelWithText": "Rutediagram: {text}"
+  },
+  "quillFormats": {
+    "picture": "Billede",
+    "liveScreen": "Liveskærm",
+    "liveCamera": "Livekamera",
+    "live": "Live",
+    "downloadPdf": "Download PDF"
+  },
+  "scans": {
+    "scan": "Scanning",
+    "pages": "{count, plural, one {# side} other {# sider}}",
+    "profiles": {
+      "bw": "Sort-hvid",
+      "whiteboard": "Whiteboard",
+      "text": "Farvet tekst",
+      "color": "Fuld farve"
+    }
+  },
+  "noteLock": {
+    "kinds": {
+      "biometric": {
+        "label": "Fingeraftryk eller ansigt",
+        "description": "På nettet åbnes den med adgangskoden til din konto."
+      },
+      "pin": {
+        "label": "PIN",
+        "description": "Dine noters pinkode åbner den."
+      },
+      "pattern": {
+        "label": "Mønster",
+        "description": "Dine noters mønster åbner den."
+      },
+      "tap": {
+        "label": "Bare et tryk",
+        "description": "Et tryk åbner den."
+      }
+    },
+    "pinHint": "4 til 12 cifre."
+  },
+  "liveHub": {
+    "deviceOn": "{app} på {system}",
+    "aBrowser": "en browser"
+  },
+  "saveQueues": {
+    "offlineEditFailed": "En ændring foretaget offline kunne ikke gemmes.",
+    "conflictCopyKept": "„{title}“ blev også ændret et andet sted. Din version er gemt som en ny note.",
+    "untitled": "Uden titel"
+  },
+  "print": {
+    "locked": "Denne note er låst.",
+    "failed": "{count, plural, one {Noten kunne ikke udskrives} other {Noterne kunne ikke udskrives}}"
+  },
+  "checklistActions": {
+    "couldNotUndo": "Det kunne ikke fortrydes",
+    "uncheck": "{count, plural, one {Afkrydsning fjernet} other {# afkrydsninger fjernet}}",
+    "delete": "{count, plural, one {Afkrydset element slettet} other {# afkrydsede elementer slettet}}",
+    "sort": "{count, plural, one {Element sorteret fra A til Å} other {# elementer sorteret fra A til Å}}",
+    "sortAlready": "Allerede sorteret A til Å"
+  },
+  "noteActions": {
+    "archived": "Noten er arkiveret",
+    "archiveFailed": "Noten kunne ikke arkiveres",
+    "unarchived": "Noten er hentet fra arkivet",
+    "unarchiveFailed": "Noten kunne ikke hentes fra arkivet",
+    "movedToTrash": "Noten er flyttet til papirkurven",
+    "removedFromYours": "Den delte note er fjernet",
+    "trashFailed": "Noten kunne ikke flyttes til papirkurven",
+    "removeFailed": "Den delte note kunne ikke fjernes",
+    "restored": "Noten er gendannet",
+    "followIt": "Gå dertil",
+    "restoreFailed": "Noten kunne ikke gendannes",
+    "permanentlyDeleted": "Noten er slettet permanent",
+    "deleteFailed": "Noten kunne ikke slettes"
+  },
+  "liveImages": {
+    "whoDefault": "den enhed, der tilføjede det",
+    "starting": "Tænder kameraet …",
+    "connecting": "Forbinder til {who} …",
+    "waiting": "Venter på {who}. Åbn Anchor der for at vise det.",
+    "pausedScreen": "{who} deler ikke sin skærm lige nu.",
+    "pausedCamera": "{who} kan ikke vise sit kamera lige nu.",
+    "screenNotShared": "Din skærm deles ikke.",
+    "cameraOff": "Dit kamera er slået fra.",
+    "denied": "Denne enhed fik ikke lov til at bruge kameraet.",
+    "shareScreen": "Del skærm",
+    "turnCameraOn": "Slå kameraet til",
+    "tryAgain": "Prøv igen",
+    "unmuteMic": "Slå mikrofonen til",
+    "muteMic": "Slå mikrofonen fra",
+    "micMuted": "Mikrofonen er slået fra",
+    "soundOn": "Slå lyden til",
+    "soundOff": "Slå lyden fra",
+    "unsupported": "Denne browser kan ikke vise livebilleder.",
+    "shareFailed": "Skærmen kunne ikke deles",
+    "cameraFailed": "Kameraet kunne ikke slås til",
+    "stillAdded": "Stillbillede føjet til de vedhæftede filer",
+    "stillFailed": "Stillbilledet af livebilledet kunne ikke gemmes"
+  },
+  "noteEditor": {
+    "changedElsewhereKept": "Denne note er blevet ændret et andet sted. Din version bevares, og den anden finder du i historikken.",
+    "history": "Historik",
+    "changedElsewhereReloaded": "Denne note er blevet ændret et andet sted og er blevet genindlæst.",
+    "reminderRemoved": "Påmindelsen er fjernet"
+  },
+  "attachmentBlob": {
+    "failedToLoad": "Kunne ikke indlæses"
+  },
+  "publicLink": {
+    "edit": "Offentlig: Alle med linket kan redigere den",
+    "view": "Offentlig: Alle med linket kan se den"
+  },
+  "actionQueue": {
+    "offlineActionFailed": "En ændring foretaget offline kunne ikke gemmes."
+  }
+}

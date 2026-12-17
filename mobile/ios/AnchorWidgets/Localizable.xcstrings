@@ -5,6 +5,12 @@
       "comment": "Home screen widget gallery: name of the widget that shows notes as cards. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -41,6 +47,12 @@
       "comment": "Home screen widget gallery: the sentence under the Notes widget’s name.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine noter som kort: alle, de fastgjorte eller en etiket."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -77,6 +89,12 @@
       "comment": "Home screen widget gallery: name of the widget that shows one note. Also the name of the setting that picks the note. Short noun.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -113,6 +131,12 @@
       "comment": "Home screen widget gallery: the sentence under the Note widget’s name.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En note på din startskærm, med tjekliste til at afkrydse."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -149,6 +173,12 @@
       "comment": "Home screen widget gallery: name of the widget with buttons that start a note, checklist, photo or recording. Short noun phrase.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hurtig notering"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -185,6 +215,12 @@
       "comment": "Home screen widget gallery: the sentence under the Quick capture widget’s name.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skriv en note, start en tjekliste, tag et billede eller optag en stemmenote med ét tryk."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -221,6 +257,12 @@
       "comment": "Home screen widget gallery: name of the widget that lists upcoming reminders. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Påmindelser"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -257,6 +299,12 @@
       "comment": "Home screen widget gallery: the sentence under the Reminders widget’s name.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine kommende påmindelser, hver i sin notens farve."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -293,6 +341,12 @@
       "comment": "Home screen widget: label under the button that starts a new note. Short: a small tile.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -329,6 +383,12 @@
       "comment": "Home screen widget: label under the button that opens the camera for a new note. Short: a small tile.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Billede"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -365,6 +425,12 @@
       "comment": "Home screen widget: label under the button that starts recording a voice note. Short: a small tile.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optagelse"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -401,6 +467,12 @@
       "comment": "Home screen widget: how many checklist items are not ticked yet, next to the note’s title. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tilbage"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -437,6 +509,12 @@
       "comment": "Home screen widget: how many ticked items are folded away at the end of a checklist. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ afkrydsede"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -473,6 +551,12 @@
       "comment": "Home screen widget: how many more items or reminders there are than the widget shows. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ flere"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -509,6 +593,12 @@
       "comment": "Home screen widget: shown when nobody is signed in to the app. A button that opens the app follows.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log ind for at se dine noter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -545,6 +635,12 @@
       "comment": "Home screen widget: heading shown when there are no notes to show.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen noter endnu"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -581,6 +677,12 @@
       "comment": "Home screen widget: line under “No notes yet”. Keep the + sign: it is the button that starts a note.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk på + for at skrive din første."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -617,6 +719,12 @@
       "comment": "Home screen widget: heading when the note the widget shows was deleted, archived or is no longer shared with the person.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne note er ikke tilgængelig"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -653,6 +761,12 @@
       "comment": "Home screen widget on iPhone: line under “This note is gone”, telling how to edit the widget.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk og hold nede for at vælge en anden note."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -689,6 +803,12 @@
       "comment": "Home screen widget: small label on a note shared with you that you can’t change, so its checklist can’t be ticked. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun visning"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -725,6 +845,12 @@
       "comment": "Home screen widget: shown when no reminder is set for the next weeks.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen kommende påmindelser"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -761,6 +887,12 @@
       "comment": "Home screen widget: spoken label of the + button that opens the note with a new checklist item. Verb phrase.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj element"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -797,6 +929,12 @@
       "comment": "Home screen widget settings: name of the setting that picks which notes the Notes widget shows. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -833,6 +971,12 @@
       "comment": "Home screen widget settings: choice for “Show”: every note.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle noter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -869,6 +1013,12 @@
       "comment": "Home screen widget settings: choice for “Show”: only pinned notes.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fastgjorte noter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -905,6 +1055,12 @@
       "comment": "Home screen widget settings: choice for “Show”: the notes with one tag, picked next.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter med en etiket"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -941,6 +1097,12 @@
       "comment": "Home screen widget settings: name of the setting that picks the tag. Short noun.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiketter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -977,6 +1139,12 @@
       "comment": "Home screen widget on iPhone: title of the settings that pick what the Notes widget shows.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg, hvad widget'en viser"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1013,6 +1181,12 @@
       "comment": "Home screen widget: title of the list that picks the note a widget shows.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg note"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1049,6 +1223,12 @@
       "comment": "Home screen widget on iPhone: name of the action that checks or unchecks a checklist item. Verb phrase.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afkryds element"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1085,6 +1265,12 @@
       "comment": "Home screen widget on iPhone: Control Center button that starts a note with a checklist. Short.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ny tjekliste"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1121,6 +1307,12 @@
       "comment": "Home screen widget on iPhone: Control Center button that starts recording a voice note. Verb phrase.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optag stemmenote"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1157,6 +1349,12 @@
       "comment": "Item in the side menu and title of the main list of notes.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1193,6 +1391,12 @@
       "comment": "Heading of the pinned notes.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fastgjort"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1229,6 +1433,12 @@
       "comment": "Button that starts a new note, on the empty list and the plus button.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ny note"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1265,6 +1475,12 @@
       "comment": "Line style with checkboxes; also a starter button in an empty note.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tjekliste"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1301,6 +1517,12 @@
       "comment": "Name of an audio recording made in the app.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stemmenote"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1337,6 +1559,12 @@
       "comment": "Shown for a note without a title.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uden titel"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1373,6 +1601,12 @@
       "comment": "Button in that sheet, beside Cancel, that opens the app to sign in.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åbn Anchor"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1409,6 +1643,12 @@
       "comment": "The current day, as a date heading, on a note card or in a reminder time.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dag"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1445,6 +1685,12 @@
       "comment": "The next day, in a reminder time or as a quick reminder choice.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I morgen"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1481,6 +1727,12 @@
       "comment": "Home screen widget: shown until the app has been opened once since it was installed or updated, so the widget has nothing to show yet. A button that opens the app follows.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine noter vises her"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1517,6 +1769,12 @@
       "comment": "Home screen widget: heading when the widget shows pinned notes and none are pinned.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen fastgjorte noter"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1553,6 +1811,12 @@
       "comment": "Home screen widget: line under “No pinned notes”.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fastgør en note for at se den her."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1589,6 +1853,12 @@
       "comment": "Home screen widget: heading when the widget shows one tag and no note has it. The tag's name is shown above.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen noter med denne etiket"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1625,6 +1895,12 @@
       "comment": "Empty-screen help when the list shows a tag that no note has yet.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nye noter, du opretter her, får denne etiket."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1661,6 +1937,12 @@
       "comment": "Home screen widget: read by screen readers after a checklist item that is checked.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afkrydset"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -1697,6 +1979,12 @@
       "comment": "Home screen widget: read by screen readers after a checklist item that is not checked.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikke afkrydset"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",

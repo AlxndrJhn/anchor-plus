@@ -1,0 +1,154 @@
+{
+  "title": "Tastaturgenveje",
+  "intro": "Alle kommandoer, deres taster, og hvornår de virker. Klik på en tast for at ændre den, eller redigér dem alle som JSON. Kun på denne enhed.",
+  "search": "Søg efter kommandoer, taster eller when-betingelser",
+  "onlyChanged": "Kun ændrede",
+  "recordKeys": {
+    "toggle": "Optag taster",
+    "waiting": "Tryk på taster for at se de kommandoer, der ligger på dem"
+  },
+  "showJson": "Redigér som JSON",
+  "showTable": "Tilbage til listen",
+  "resetAll": "Nulstil alle",
+  "resetAllConfirm": "Nulstille alle tastaturgenveje?",
+  "resetAllText": "Alle taster, du har ændret eller tilføjet, sættes tilbage til standard.",
+  "count": "{count, plural, one {# kommando} other {# kommandoer}}",
+  "noMatch": "Ingen kommando matcher",
+  "columns": {
+    "command": "Kommando",
+    "key": "Tastebinding",
+    "when": "Tidspunkt",
+    "source": "Kilde"
+  },
+  "source": {
+    "default": "Standard",
+    "user": "Bruger"
+  },
+  "unbound": "Ikke angivet",
+  "categories": {
+    "app": "Overalt",
+    "list": "Noter",
+    "note": "I en note",
+    "editor": "Når du skriver i en note"
+  },
+  "row": {
+    "change": "Ændr tastebinding",
+    "add": "Tilføj tastebinding",
+    "editWhen": "Ændr when-udtryk",
+    "remove": "Fjern tastebinding",
+    "reset": "Nulstil til standard",
+    "actions": "Mere for {command}",
+    "changeKey": "{command}: {key}, ændr",
+    "addKey": "{command}: ikke angivet, tilføj en tast",
+    "whenPlaceholder": "Altid",
+    "whenHelp": "Enter for at gemme, Esc for at annullere",
+    "conflicts": "{count, plural, one {En anden kommando har denne tast} other {# andre kommandoer har denne tast}}",
+    "singleKeysOff": "Genveje med én tast er slået fra, så denne tast virker ikke"
+  },
+  "record": {
+    "title": "Tryk på tasterne",
+    "text": "Tryk på en tastekombination og derefter Enter. Ved en sekvens som G N trykker du tasterne efter hinanden.",
+    "waiting": "Venter på taster …",
+    "save": "Gem",
+    "cancel": "Annuller",
+    "clear": "Start forfra",
+    "conflicts": "Også på {count, plural, one {# kommando} other {# kommandoer}}:",
+    "noModifier": "Uden Ctrl, Alt eller ⌘ virker en tast ikke, mens du skriver i et felt.",
+    "whenLabel": "Tidspunkt"
+  },
+  "json": {
+    "title": "keybindings.json",
+    "intro": "Dine ændringer i forhold til standarden, som i VS Code: hver linje har en tast, en kommando og, hvis du vil, en when-betingelse. En kommando, der starter med -, fjerner en standardtast. Senere linjer vinder.",
+    "save": "Gem",
+    "saved": "Gemt",
+    "revert": "Fortryd ændringer",
+    "invalidJson": "Det er ikke gyldig JSON: {error}",
+    "line": "Regel {index}: {problem}",
+    "defaults": "Standardtastaturgenveje",
+    "contextKeys": "Kontekstnøgler til when",
+    "copy": "Kopiér"
+  },
+  "context": {
+    "view": "Siden: notes, archive, trash, settings eller note",
+    "inputFocus": "Skriver i et tekstfelt",
+    "editorFocus": "Skriver i en notes titel eller tekst",
+    "cardFocus": "Et notekort har fokus",
+    "notesList": "En liste med noter vises",
+    "selecting": "Noter er valgt",
+    "searching": "Der søges i noter",
+    "inTag": "Noter med én etiket vises",
+    "notePane": "En note er åben ved siden af listen",
+    "noteOpen": "En note er åben",
+    "checklistItem": "På et tjeklistepunkt",
+    "searchField": "Siden har et søgefelt",
+    "isMac": "På en Mac"
+  },
+  "commands": {
+    "app": {
+      "newNote": "Ny note",
+      "search": "Søg, eller gå til en side eller etiket efter navn",
+      "goToNotes": "Gå til Noter",
+      "goToArchive": "Gå til Arkiv",
+      "goToTrash": "Gå til Papirkurv",
+      "goToSettings": "Gå til Indstillinger",
+      "goToTag": "Gå til en etiket: skriv et par bogstaver af den",
+      "toggleSidebar": "Vis eller skjul sidebjælken",
+      "showShortcuts": "Vis tastaturgenveje",
+      "openKeybindings": "Skift tastaturgenveje",
+      "recordBug": "Optag en fejl, eller stop optagelsen"
+    },
+    "list": {
+      "newNote": "Ny note her",
+      "newList": "Ny liste her",
+      "focusFirst": "Første note",
+      "focusLast": "Sidste note",
+      "focusUp": "Noten ovenover",
+      "focusDown": "Noten nedenunder",
+      "focusLeft": "Noten til venstre",
+      "focusRight": "Noten til højre",
+      "open": "Åbn noten",
+      "toggleSelect": "Vælg noten",
+      "selectRange": "Vælg frem til noten",
+      "moveEarlier": "Flyt noten frem",
+      "moveLater": "Flyt noten tilbage",
+      "togglePin": "Fastgør eller frigør",
+      "toggleArchive": "Arkivér eller fjern fra arkivet",
+      "trash": "Flyt til papirkurven; i Papirkurv slet permanent",
+      "clearSearch": "Ryd søgningen",
+      "leaveTag": "Forlad en etiket for at se alle noter"
+    },
+    "note": {
+      "close": "Luk noten",
+      "editText": "Tilbage til teksten",
+      "togglePin": "Fastgør eller frigør",
+      "toggleArchive": "Arkivér eller fjern fra arkivet",
+      "trash": "Flyt til papirkurven"
+    },
+    "editor": {
+      "insertDate": "Indsæt dagens dato",
+      "insertDateTime": "Indsæt dato og klokkeslæt",
+      "insertLink": "Tilføj et link til den markerede tekst"
+    }
+  },
+  "errors": {
+    "mustBeList": "skal være en liste: {shape}",
+    "mustBeRule": "skal være {shape}",
+    "needsCommand": "mangler en \"command\"",
+    "noCommand": "ingen kommando \"{id}\"",
+    "needsKey": "mangler en \"key\"",
+    "keyNotText": "\"key\" skal være tekst",
+    "inKey": "\"{key}\": {problem}",
+    "whenNotText": "\"when\" skal være tekst",
+    "unknownContext": "ukendt kontekstnøgle \"{key}\"",
+    "inWhen": "\"when\": {problem}",
+    "emptyKey": "tom tast",
+    "unknownModifier": "ukendt modifikationstast \"{part}\"",
+    "unknownKey": "ukendt tast \"{part}\"",
+    "chordTooLong": "en tastekombination har højst to anslag",
+    "quoteOpen": "et anførselstegn er ikke lukket",
+    "unexpected": "uventet \"{text}\"",
+    "expectedValue": "forventede en værdi",
+    "parenOpen": "en parentes er ikke lukket",
+    "endsTooSoon": "slutter for tidligt"
+  }
+}
