@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../core/motion/motion_speed.dart';
+import '../core/network/saved_server.dart';
 import '../core/theme/custom_theme.dart';
 import '../core/theme/display_density.dart';
 import '../core/theme/material_you.dart';
@@ -29,6 +30,7 @@ class AppBootstrap {
     this.userId,
     this.initialRoute = AppRoutes.home,
     this.notesViewOptions,
+    this.server = const SavedServer(),
   });
 
   final ThemeMode themeMode;
@@ -58,6 +60,10 @@ class AppBootstrap {
   /// The notes list's options, so it shows with the first frame; null reads
   /// them when the list first asks.
   final NotesViewOptions? notesViewOptions;
+
+  /// The server's settings, so the first request already goes out with
+  /// them.
+  final SavedServer server;
 }
 
 /// Overridden in `main` with what `initializeApp` read.

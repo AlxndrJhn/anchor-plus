@@ -68,7 +68,7 @@ final class ServerIsRegularProvider
   }
 }
 
-String _$serverIsRegularHash() => r'8a7cf2709db66cf1b478ae20ae8e6fdfcb46e11a';
+String _$serverIsRegularHash() => r'4259f5c2c574ebc2104acad4f65bc73f4ff386b2';
 
 /// Whether the server is a regular Anchor server rather than an Anchor+ one.
 ///

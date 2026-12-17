@@ -1,5 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../app/app_bootstrap.dart';
 import '../logging/app_logger.dart';
 import '../logging/log_tags.dart';
 import '../storage/preferences_repository.dart';
@@ -14,10 +15,9 @@ part 'server_config_provider.g.dart';
 
 @Riverpod(keepAlive: true)
 class ServerConfig extends _$ServerConfig {
+  /// Read at launch, so the first request already goes to the server.
   @override
-  Future<String?> build() async {
-    return ref.watch(secureStorageProvider).read(key: StorageKeys.serverUrl);
-  }
+  FutureOr<String?> build() => ref.watch(appBootstrapProvider).server.url;
 
   /// Makes [url] the server's main address. Another server than the one
   /// connected starts with only that address. To connect any of the
@@ -68,12 +68,38 @@ class ServerAddresses extends _$ServerAddresses {
   bool get lastCheckAnswered => _lastCheckAnswered;
   bool _lastCheckAnswered = true;
 
+  /// Whether the addresses read at launch were used: they are only good
+  /// for the first build.
+  bool _launchAddressesUsed = false;
+
   @override
-  Future<ServerAddressList?> build() async {
-    final primary = await ref.watch(serverConfigProvider.future);
+  FutureOr<ServerAddressList?> build() {
     _checkedAt = null;
+    final atLaunch = _launchAddressesUsed
+        ? null
+        : ref.read(appBootstrapProvider).server.addresses;
+    _launchAddressesUsed = true;
+    // Read at launch, so the first request already goes to the address in
+    // use, with its headers.
+    if (ref.watch(serverConfigProvider) case AsyncData(:final value)) {
+      return _addressesOf(value, atLaunch);
+    }
+    return ref
+        .watch(serverConfigProvider.future)
+        .then((primary) => _addressesOf(primary, atLaunch));
+  }
+
+  FutureOr<ServerAddressList?> _addressesOf(
+    String? primary,
+    ServerAddressList? atLaunch,
+  ) {
     if (primary == null || primary.isEmpty) return null;
-    final storage = ref.watch(secureStorageProvider);
+    if (atLaunch != null && atLaunch.primary == primary) return atLaunch;
+    return _read(primary);
+  }
+
+  Future<ServerAddressList> _read(String primary) async {
+    final storage = ref.read(secureStorageProvider);
     try {
       return ServerAddressList(
         primary: primary,
@@ -241,21 +267,10 @@ String? serverUrl(Ref ref) {
 
 @Riverpod(keepAlive: true)
 class AllowSelfSignedCert extends _$AllowSelfSignedCert {
+  /// Read at launch, so the first request already trusts the server.
   @override
-  Future<bool> build() async {
-    try {
-      return await ref
-          .watch(preferencesRepositoryProvider)
-          .getAllowSelfSignedCert();
-    } catch (error) {
-      AppLogger.instance.warn(
-        LogTags.settings,
-        'Reading the self-signed setting failed',
-        error: error,
-      );
-      return false;
-    }
-  }
+  FutureOr<bool> build() =>
+      ref.watch(appBootstrapProvider).server.allowSelfSignedCert;
 
   Future<void> toggle(bool value) async {
     state = AsyncData(value);
@@ -276,19 +291,10 @@ class AllowSelfSignedCert extends _$AllowSelfSignedCert {
 /// The extra headers saved with a server, if any.
 @Riverpod(keepAlive: true)
 class SavedServerHeaders extends _$SavedServerHeaders {
+  /// Read at launch, so the first request already carries them.
   @override
-  Future<ServerHeaders?> build() async {
-    try {
-      return await ref.watch(preferencesRepositoryProvider).getServerHeaders();
-    } catch (error) {
-      AppLogger.instance.warn(
-        LogTags.settings,
-        'Reading the server headers failed',
-        error: error,
-      );
-      return null;
-    }
-  }
+  FutureOr<ServerHeaders?> build() =>
+      ref.watch(appBootstrapProvider).server.headers;
 
   /// Blank [text] forgets them.
   Future<void> save(String server, String text) async {

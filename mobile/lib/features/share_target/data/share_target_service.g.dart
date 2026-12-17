@@ -40,7 +40,7 @@ final class ShareImportProvider extends $NotifierProvider<ShareImport, void> {
   }
 }
 
-String _$shareImportHash() => r'2b7f691300e12533d78032ba4e4250d3a41183db';
+String _$shareImportHash() => r'33dfa535fee4625a4d3771ab20ecfbd7069ebf11';
 
 abstract class _$ShareImport extends $Notifier<void> {
   void build();

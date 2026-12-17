@@ -1,3 +1,5 @@
+import 'package:anchor/app/app_bootstrap.dart';
+import 'package:anchor/core/network/saved_server.dart';
 import 'package:anchor/core/network/server_addresses.dart';
 import 'package:anchor/core/network/server_config_provider.dart';
 import 'package:anchor/core/storage/storage_keys.dart';
@@ -18,7 +20,13 @@ void main() {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        appBootstrapProvider.overrideWithValue(
+          AppBootstrap(server: SavedServer.fromStorage(stored)),
+        ),
+      ],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(

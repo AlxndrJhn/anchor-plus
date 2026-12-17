@@ -1,9 +1,18 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:anchor/app/app_bootstrap.dart';
 import 'package:anchor/core/network/dio_provider.dart';
+import 'package:anchor/core/network/saved_server.dart';
+import 'package:anchor/core/network/server_addresses.dart';
 import 'package:anchor/core/network/server_headers.dart';
+import 'package:anchor/core/session/session_expired_provider.dart';
+import 'package:anchor/core/storage/storage_keys.dart';
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeServer implements HttpClientAdapter {
@@ -27,6 +36,47 @@ class _FakeServer implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+class _RealHttp extends HttpOverrides {}
+
+/// A proxy that answers 401 without `X-Proxy-Key`, in front of a server
+/// whose access token has run out.
+Future<HttpServer> _proxiedServer(List<String> seen) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((request) async {
+    await request.drain<void>();
+    final isAllowed = request.headers.value('X-Proxy-Key') == 'key-1';
+    seen.add(
+      '${request.method} ${request.uri.path} '
+      '${isAllowed ? 'with' : 'without'} the header',
+    );
+    final response = request.response;
+    if (!isAllowed) {
+      response
+        ..statusCode = HttpStatus.unauthorized
+        ..headers.contentType = ContentType.html
+        ..write('<h1>401 Unauthorized</h1>');
+    } else if (request.uri.path == '/api/auth/refresh') {
+      response
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode({
+            'access_token': 'new-access',
+            'refresh_token': 'new-refresh',
+          }),
+        );
+    } else {
+      final isFresh =
+          request.headers.value('Authorization') == 'Bearer new-access';
+      response
+        ..statusCode = isFresh ? HttpStatus.ok : HttpStatus.unauthorized
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode({'message': isFresh ? 'ok' : 'Unauthorized'}));
+    }
+    await response.close();
+  });
+  return server;
 }
 
 void main() {
@@ -127,6 +177,81 @@ void main() {
     final sent = server.asked.single.headers;
     expect(sent['CF-Access-Client-Id'], 'abc');
     expect(sent['Accept'], 'application/json');
+  });
+
+  group('right after launch', () {
+    test('the first request and its refresh carry them', () async {
+      final seen = <String>[];
+      final server = await _proxiedServer(seen);
+      addTearDown(() => server.close(force: true));
+      final url = 'http://127.0.0.1:${server.port}';
+      FlutterSecureStorage.setMockInitialValues({
+        StorageKeys.accessToken: 'old-access',
+        StorageKeys.refreshToken: 'old-refresh',
+      });
+      final container = ProviderContainer(
+        overrides: [
+          appBootstrapProvider.overrideWithValue(
+            AppBootstrap(
+              server: SavedServer(
+                url: url,
+                addresses: ServerAddressList(primary: url),
+                headers: ServerHeaders(server: url, text: 'X-Proxy-Key: key-1'),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final response = await HttpOverrides.runWithHttpOverrides(
+        () => container.read(dioProvider).get<Object?>('/api/health'),
+        _RealHttp(),
+      );
+
+      expect(response.statusCode, 200);
+      expect(seen, [
+        'GET /api/health with the header',
+        'POST /api/auth/refresh with the header',
+        'GET /api/health with the header',
+      ]);
+      expect(container.read(sessionExpiredProvider), isFalse);
+    });
+
+    test('the first request goes to the address in use, with them', () {
+      const home = 'https://notes.home.example';
+      const away = 'https://notes.example.com';
+      FlutterSecureStorage.setMockInitialValues({});
+      final container = ProviderContainer(
+        overrides: [
+          appBootstrapProvider.overrideWithValue(
+            const AppBootstrap(
+              server: SavedServer(
+                url: home,
+                addresses: ServerAddressList(
+                  primary: home,
+                  others: [away],
+                  lastWorking: away,
+                ),
+                allowSelfSignedCert: true,
+                headers: ServerHeaders(server: away, text: 'X-Proxy-Key: 1'),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final dio = container.read(dioProvider);
+
+      expect(dio.options.baseUrl, away);
+      expect(dio.options.headers['X-Proxy-Key'], '1');
+      // Trusts the server's own certificate.
+      expect(
+        (dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient,
+        isNotNull,
+      );
+    });
   });
 
   group('serverHeaderProblemOf', () {

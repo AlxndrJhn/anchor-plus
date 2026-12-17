@@ -48,7 +48,7 @@ final class VisibleNotesProvider
   }
 }
 
-String _$visibleNotesHash() => r'45ece9a0c4091b23c8e92a11c112455aa4599912';
+String _$visibleNotesHash() => r'0f8213d5dede717269ab4ffe32c248b2f9fd0e87';
 
 /// The tags whose page shows its archived notes.
 
