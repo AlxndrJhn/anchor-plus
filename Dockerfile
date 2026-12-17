@@ -70,7 +70,9 @@ FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25d
 WORKDIR /app
 
 ENV NODE_ENV=production
-ENV PGDATA=/data/postgres
+# The database is in DATA_DIR/postgres (see docker/anchor-env.sh). Postgres
+# listens on 127.0.0.1 only, with no socket, so that's where psql goes.
+ENV PGHOST=127.0.0.1
 # The entrypoint refuses a database from another major version.
 ENV PG_MAJOR=18
 # As in the postgres image, so a new database gets the same encoding (UTF8)
@@ -81,15 +83,16 @@ ENV LANG=en_US.utf8
 COPY --from=base /usr/local/bin/node /usr/local/bin/node
 
 # Postgres 18 (its package adds the postgres user with uid and gid 70, as in
-# the postgres image, so existing data keeps its owner), su-exec to run it as
-# that user, curl for HEALTHCHECK, supervisor for process management.
+# the postgres image, so existing data keeps its owner), su-exec to run
+# everything as that user, nss_wrapper for initdb under a `user:` that has
+# no name. The health check uses busybox's wget.
 # Upgrading first takes Alpine's fixes ahead of the base image's next
 # rebuild; CI passes a new day each day so the build cache doesn't keep an
 # old upgrade.
 ARG APK_UPGRADE_DAY
 RUN apk upgrade --no-cache \
   && apk add --no-cache postgresql18 postgresql18-client su-exec tzdata \
-    curl supervisor libstdc++ libatomic libc6-compat \
+    nss_wrapper libstdc++ libatomic libc6-compat \
   && [ "$(id -u postgres):$(id -g postgres)" = "70:70" ]
 
 # Server runtime files
@@ -105,7 +108,6 @@ ENV WEB_DIR=/app/web
 
 COPY docker/docker-entrypoint.sh /app/docker-entrypoint.sh
 COPY docker/anchor-env.sh /app/anchor-env.sh
-COPY docker/supervisord.conf /etc/supervisord.conf
 # `docker exec -it anchor-plus reset-password <email>` for a locked-out account
 COPY docker/reset-password /usr/local/bin/reset-password
 # `docker compose exec -T anchor-plus backup > anchor-backup.tar`, and `restore <`
@@ -124,8 +126,9 @@ VOLUME ["/data"]
 
 EXPOSE 3000
 
-# Validates the server, which serves the web app and /api, and the database
-HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=30s \
-  CMD curl -f http://localhost:3000/api/health/ready || exit 1
+# Validates the server, which serves the web app and /api, and the database.
+# Checked every 2s while starting (Docker 25 and later), so it's healthy soon.
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=2m --start-interval=2s \
+  CMD wget -q -Y off -O /dev/null http://127.0.0.1:3000/api/health/ready || exit 1
 
 ENTRYPOINT ["/app/docker-entrypoint.sh"]

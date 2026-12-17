@@ -505,7 +505,7 @@ wait_for_anchor() {
   local tries=90
   while [ "$tries" -gt 0 ]; do
     tries=$((tries - 1))
-    if docker compose exec -T "$1" curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+    if docker compose exec -T "$1" wget -q -Y off -O /dev/null http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
       return
     fi
     sleep 2

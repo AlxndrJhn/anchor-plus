@@ -294,7 +294,7 @@ The [desktop app](#desktop-app) installs with winget too.
    |----------|----------|---------|-------------|
    | `APP_URL` | No | `http://localhost:3001` | Base URL where Anchor is served |
    | `JWT_SECRET` | No | (auto-generated) | Auth token secret. Min 16 characters when set. Authenticator app keys are stored encrypted with a key made from it: changing it signs everyone out, and people with an authenticator app then sign in with a recovery code and set the app up again |
-   | `DATA_DIR` | No | `/data` | Root directory for persisted uploads |
+   | `DATA_DIR` | No | `/data` | Where Anchor+ keeps its data in the container: database, pictures and files, sign-in secret. Mount the volume there. See [Running as Another User](#running-as-another-user) |
    | `STORAGE_QUOTA_FREE_MB` | No | (no limit) | How much each account on the Free plan may upload (pictures, recordings and files), in MB. For a server many people sign up to; admins change an account's plan or limit under Admin › People |
    | `STORAGE_QUOTA_PLUS_MB` | No | (no limit) | The same for accounts on the Plus plan |
    | `PICTURE_TEXT` | No | `on` | `off` stops reading the text in pictures for search |
@@ -307,7 +307,7 @@ The [desktop app](#desktop-app) installs with winget too.
    | `PG_HOST` | No | (empty) | External Postgres host (leave empty for embedded) |
    | `PG_PORT` | No | `5432` | Postgres port |
    | `PG_USER` | No | `anchor` | Postgres username |
-   | `PG_PASSWORD` | No | `password` | Postgres password |
+   | `PG_PASSWORD` | No | `password` | Postgres password. Any characters, `@`, `/`, `#` and `%` too |
    | `PG_DATABASE` | No | `anchor` | Database name |
    | `USER_SIGNUP` | No | (not set) | Sign up mode: `disabled`, `enabled`, or `review`. If not set, admins choose it in the admin panel; it starts as `review` (new accounts need an admin's approval). The very first account, the admin's, is always let in |
    | `OIDC_ENABLED` | No | — | Enable OIDC authentication |
@@ -398,6 +398,41 @@ If you want to build from source or customize the image:
 
    `--build` builds the image from your checkout; without it, the
    `docker-compose.yml` file pulls the released image.
+
+### Running as Another User
+
+Anchor+ doesn't run as root in its container: it starts as root only to
+make the postgres user (uid 70) the owner of the data in `/data`, then runs
+the server and Postgres as that user. If the owner can't be changed (some
+network shares don't allow it), Anchor+ says so in its log and runs as
+root, as earlier versions did.
+
+To run it as a user of your own instead, set `user:`, and give the data
+folder to that user first. With a folder on the host:
+
+```yaml
+services:
+  anchor-plus:
+    image: ghcr.io/alxndrjhn/anchor-plus:latest
+    user: "1000:1000"
+    volumes:
+      - ./anchor-data:/data
+```
+
+```bash
+sudo chown -R 1000:1000 ./anchor-data
+```
+
+The user needs no entry in the container's `/etc/passwd`. It also works
+with a read-only container (`read_only: true`) when `/tmp` is writable
+(`tmpfs: [/tmp]`). With `DATA_DIR` set, Anchor+ keeps everything in that
+folder, the database and the sign-in secret too, so mount the volume there
+(an install from earlier versions that has them in `/data` keeps them
+there). `backup`, `restore` and `reset-password` run as the same user as
+the server, so the files they write stay the server's.
+
+The container stops when the server or Postgres stops, and Docker's
+restart policy (`restart: unless-stopped`) starts it again.
 
 ### Resetting a Password
 
