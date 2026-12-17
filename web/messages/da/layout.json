@@ -1,0 +1,196 @@
+{
+  "ui": {
+    "calendar": {
+      "previousMonth": "Forrige måned",
+      "nextMonth": "Næste måned"
+    },
+    "selectionBar": {
+      "label": "Valgte noter",
+      "selectAll": "Vælg alle",
+      "selected": "{count} valgt",
+      "selectNotes": "Vælg noter",
+      "stopKey": "Afslut valg (Esc)",
+      "stop": "Afslut valg"
+    },
+    "toast": {
+      "dismiss": "Luk"
+    },
+    "emptyState": {
+      "tryingAgain": "Indlæser igen …",
+      "checkConnection": "Tjek din forbindelse, og prøv igen."
+    },
+    "passwordInput": {
+      "hidePassword": "Skjul adgangskode",
+      "showPassword": "Vis adgangskode",
+      "hide": "Skjul",
+      "show": "Vis"
+    }
+  },
+  "errors": {
+    "code": "Fejl {id}",
+    "title": "Noget gik galt",
+    "text": "Der opstod en uventet fejl. Det hjælper som regel at genindlæse siden. Dine gemte noter er i sikkerhed.",
+    "reload": "Genindlæs",
+    "copyDetails": "Kopiér fejloplysninger",
+    "detailsCopied": "Fejloplysninger kopieret",
+    "detailsCopyFailed": "Oplysningerne kunne ikke kopieres"
+  },
+  "missingPage": {
+    "title": "Siden blev ikke fundet",
+    "text": "Tjek adressen, eller gå tilbage til dine noter.",
+    "goToNotes": "Til dine noter",
+    "searchNotes": "Søg i noter"
+  },
+  "api": {
+    "unreachable": "Serveren kunne ikke nås",
+    "uploadFailed": "Upload mislykkedes ({status})",
+    "pictureNotLoaded": "Billedet kunne ikke indlæses"
+  },
+  "offline": {
+    "synced": "Online igen. Alle ændringer er synkroniseret.",
+    "stillWaiting": "Online igen. Nogle ændringer venter stadig på at blive synkroniseret."
+  },
+  "localBackend": {
+    "frozen": "Denne note er frosset; ophæv frysningen først",
+    "noteNotFound": "Noten blev ikke fundet",
+    "noServerToManage": "Der er ingen server at administrere",
+    "needsServer": "Ikke tilgængelig uden en server",
+    "sharingNeedsServer": "Deling kræver en Anchor-server",
+    "shareLinksNeedServer": "Delingslinks kræver en Anchor-server",
+    "notInTrash": "Noten er ikke i papirkurven",
+    "onlyActiveFrozen": "Kun aktive noter kan fryses",
+    "noteChanged": "Noten er blevet ændret af en anden",
+    "revisionNotFound": "Versionen blev ikke fundet",
+    "noFile": "Ingen fil",
+    "attachmentNotFound": "Den vedhæftede fil blev ikke fundet",
+    "wrongPin": "Forkert pinkode",
+    "wrongPattern": "Forkert mønster",
+    "notFound": "Ikke fundet",
+    "tagNotFound": "Etiketten blev ikke fundet",
+    "tagChanged": "Etiketten er blevet ændret af en anden",
+    "markdownNeedsServer": "Markdown-eksport kræver en Anchor-server"
+  },
+  "customTheme": {
+    "invalidJson": "Ikke gyldig JSON: {message}",
+    "mustBeObject": "Temaet skal være et JSON-objekt, f.eks. {example}",
+    "nameString": "name: skal være en streng",
+    "modeObject": "{mode}: skal være et objekt med farver",
+    "notColour": "{path}: {value} er ikke en farve; brug #rgb, #rrggbb eller #rrggbbaa",
+    "notLineSpacing": "lineSpacing: {value} er ikke \"tight\", \"default\" eller \"relaxed\"",
+    "needOne": "Angiv mindst én af \"light\", \"dark\" eller \"style\"",
+    "styleObject": "style: skal være et objekt med indstillinger",
+    "notChoice": "{path}: {value} er ikke en af {options}",
+    "notNumber": "{path}: skal være et tal fra {min} til {max}",
+    "notWeight": "{path}: skal være et multiplum af 100, f.eks. 400 eller 700",
+    "notStyleColour": "{path}: {value} er ikke en farve (#rgb, #rrggbb, #rrggbbaa) eller en af {keys}",
+    "shadowValue": "style.shadow: skal være \"none\" eller et objekt med x, y, blur, spread og color",
+    "radiusValue": "style.radius: skal være et tal fra {min} til {max} eller fire [x, y]-hjørner fra 0 til {cornerMax}",
+    "patternValue": "{path}: skal være et objekt med en form (dots, lines eller grid) og eventuelt size, thickness, color og opacity",
+    "unknownKey": "{path}: ukendt nøgle; forventede en af {options}",
+    "unknownKeyGuess": "{path}: ukendt nøgle (mente du \"{guess}\"?); forventede en af {options}"
+  },
+  "sidebar": {
+    "sidebar": "Sidebjælke",
+    "newNote": "Ny note",
+    "newNoteKey": "Ny note ({keys})",
+    "pages": "Sider",
+    "tags": "Etiketter",
+    "newTag": "Ny etiket",
+    "tagsLoadFailed": "Etiketterne kunne ikke indlæses",
+    "tagsLoadFailedRetry": "Etiketterne kunne ikke indlæses. Prøv igen",
+    "noTags": "Ingen etiketter endnu",
+    "moveTag": "Flyt {name}",
+    "moveTagHint": "Træk for at flytte, eller brug piletasterne",
+    "tagTip": "#{name} · {count, plural, one {# note} other {# noter}}",
+    "tagOptions": "Indstillinger for {name}",
+    "tagMenu": "Etiket {name}",
+    "renameTag": "Omdøb",
+    "color": "Farve",
+    "deleteTag": "Slet etiket",
+    "offline": "Offline",
+    "offlineUnsaved": "Offline · {count, plural, one {# ikke-gemt ændring} other {# ikke-gemte ændringer}}",
+    "expandKey": "Udfold sidebjælken ({keys})",
+    "collapseSidebar": "Fold sidebjælken sammen",
+    "keepSidebarOpen": "Lad sidebjælken stå åben",
+    "expandSidebar": "Udfold sidebjælken",
+    "collapse": "Fold sammen",
+    "keepOpen": "Lad stå åben",
+    "featureDemos": "Funktionsdemoer",
+    "downloads": "Downloads",
+    "deleteTagTitle": "Slette etiketten „{name}“?",
+    "deleteTagDescription": "Etiketten fjernes fra {count, plural, one {# note} other {# noter}}. Dine noter slettes ikke.",
+    "deleteTagUnused": "Ingen noter bruger denne etiket.",
+    "deleting": "Sletter …",
+    "connectPhoneTip": "Forbind telefon via QR-kode",
+    "connectPhone": "Forbind telefon",
+    "viaQrCode": "via QR-kode",
+    "hide": "Skjul",
+    "hidePhoneSetup": "Skjul telefonopsætning",
+    "account": "Konto",
+    "keyboardShortcuts": "Tastaturgenveje",
+    "recordBug": "Optag en fejl",
+    "admin": "Administration",
+    "signOut": "Log ud",
+    "theme": "Tema",
+    "themeLight": "Lyst",
+    "themeDark": "Mørkt",
+    "themeSystem": "Automatisk",
+    "colorFailed": "Farven på #{name} kunne ikke ændres",
+    "deleteFailed": "#{name} kunne ikke slettes",
+    "moveFailed": "Etiketten kunne ikke flyttes",
+    "sortTags": "Sortér etiketter",
+    "tagSortCustom": "Brugerdefineret",
+    "tagSortName": "Navn A–Å",
+    "tagsSwitchedToCustom": "Etiketterne er skiftet til brugerdefineret rækkefølge"
+  },
+  "skipLink": {
+    "label": "Spring til indhold"
+  },
+  "splash": {
+    "loading": "Indlæser Anchor+",
+    "connecting": "Forbinder …"
+  },
+  "desktopUpdate": {
+    "restartTip": "Genstart Anchor+ for at opdatere til {version}",
+    "restarting": "Genstarter …",
+    "update": "Opdatér"
+  },
+  "legalNotice": {
+    "copyright": "© Bidragyderne til Anchor og Anchor+. Fri software under GNU AGPL v3, uden nogen garanti.",
+    "sourceCode": "Kildekode",
+    "license": "Licens"
+  },
+  "serverDown": {
+    "theServer": "Serveren",
+    "title": "Ingen forbindelse til serveren",
+    "text": "{host} svarer ikke. Dine noter er i sikkerhed på serveren.",
+    "tryAgain": "Prøv igen",
+    "connecting": "Forbinder …",
+    "tryingAgainIn": "Prøver igen om {count, plural, one {# sekund} other {# sekunder}}",
+    "whatYouCanDo": "Det kan du gøre",
+    "checkConnection": "Tjek din internetforbindelse.",
+    "maybeRestarting": "Serveren genstarter måske. Anchor+ bliver ved med at prøve.",
+    "contactAdmin": "Hvis serveren stadig ikke svarer efter et par minutter, så kontakt personen, der styrer <b>{host}</b>.",
+    "noAnswer": "Serveren svarede ikke på <code>GET /api/auth/me</code>."
+  },
+  "shortcuts": {
+    "title": "Tastaturgenveje",
+    "or": "eller",
+    "customize": "Skift genveje"
+  },
+  "tagJump": {
+    "title": "Gå til etiket",
+    "tagName": "Etikettens navn",
+    "placeholder": "Skriv navnet på en etiket",
+    "tags": "Etiketter",
+    "noMatch": "Ingen etiket passer",
+    "noTags": "Ingen etiketter endnu"
+  },
+  "appPage": {
+    "openMenu": "Åbn menuen",
+    "clearSearch": "Ryd søgning",
+    "goTo": "Gå til",
+    "tag": "Etiketter",
+    "page": "Side"
+  }
+}

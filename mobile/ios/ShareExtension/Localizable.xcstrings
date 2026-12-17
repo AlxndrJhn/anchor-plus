@@ -5,6 +5,12 @@
       "comment": "Title of the sheet that opens over another app when something is shared to Anchor; it names the note the sheet makes.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ny note"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -41,6 +47,12 @@
       "comment": "Placeholder of the note title.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -77,6 +89,12 @@
       "comment": "Placeholder in an empty note.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kom i gang med at skrive"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -113,6 +131,12 @@
       "comment": "Button that closes a dialog, sheet, search or selection without making changes.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuller"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -149,6 +173,12 @@
       "comment": "Button that saves a form or the choice made in a sheet.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gem"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -185,6 +215,12 @@
       "comment": "Spoken label of the picture viewer’s close button and of the area outside a dialog, and the button that closes the share sheet when nothing in a share can be saved.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -221,6 +257,12 @@
       "comment": "Shown in the sheet that opens when something is shared to Anchor from another app while no one is signed in.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log ind i Anchor for at gemme delt indhold."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -257,6 +299,12 @@
       "comment": "Shown in the share sheet when what another app shared has nothing Anchor can keep.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her er intet, som Anchor kan gemme."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -293,6 +341,24 @@
       "comment": "Shown below the new note in the share sheet when some shared files can’t come in, for mixed or unknown reasons.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 fil kunne ikke tilføjes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld filer kunne ikke tilføjes."
+                }
+              }
+            }
+          }
+        },
         "de": {
           "variations": {
             "plural": {
@@ -389,6 +455,24 @@
       "comment": "Shown below the new note in the share sheet when shared files are of a kind Anchor doesn’t keep, such as a video or a PDF.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 fil kan ikke tilføjes. Anchor understøtter kun billeder og lydfiler."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld filer kan ikke tilføjes. Anchor understøtter kun billeder og lydfiler."
+                }
+              }
+            }
+          }
+        },
         "de": {
           "variations": {
             "plural": {
@@ -485,6 +569,24 @@
       "comment": "Shown below the new note in the share sheet when shared files are larger than a note’s file limit.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 fil er større end 50 MB og kan ikke tilføjes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld filer er større end 50 MB og kan ikke tilføjes."
+                }
+              }
+            }
+          }
+        },
         "de": {
           "variations": {
             "plural": {
@@ -581,6 +683,12 @@
       "comment": "Shown below the new note in the share sheet when more than 20 files were shared at once.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun de første 20 filer tilføjes."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -617,6 +725,12 @@
       "comment": "Spoken label of the small x on a picture or audio file in the share sheet; it leaves that file out of the new note.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern %@"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -653,6 +767,12 @@
       "comment": "Spoken label of a tag in the share sheet; tapping it adds the tag to the new note or takes it off.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiket %@"
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",

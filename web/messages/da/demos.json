@@ -1,0 +1,365 @@
+{
+  "page": {
+    "title": "Funktionsdemoer"
+  },
+  "list": {
+    "search": "Find en funktion",
+    "demosTitle": "Afspil en demo",
+    "demosText": "Hver af dem afspiller en kort demo med sine egne eksempelnoter; derefter er det din tur. Intet gemmes: en genindlæsning starter demoen forfra.",
+    "featuresTitle": "Uden demo",
+    "featuresText": "Disse kræver en server eller en anden app, så der er intet at afspille her.",
+    "noMatch": "Ingen funktion matcher „{query}“."
+  },
+  "copyLink": {
+    "demo": "Kopiér link til denne demo",
+    "feature": "Kopiér link til denne funktion",
+    "copied": "Linket er kopieret",
+    "failed": "Linket kunne ikke kopieres"
+  },
+  "player": {
+    "nudge": "Korte demoer viser hver funktion, derefter er det din tur.",
+    "openList": "Åbn demolisten",
+    "panel": "Funktionsdemo",
+    "playing": "Demoen afspilles",
+    "yourTurn": "Din tur",
+    "goingBack": "Går tilbage …",
+    "previous": "Forrige trin",
+    "play": "Afspil",
+    "pause": "Pause",
+    "next": "Næste trin",
+    "progress": "{step} / {total}",
+    "skip": "Spring frem til at prøve selv",
+    "playAgain": "Afspil igen",
+    "all": "Alle funktionsdemoer"
+  },
+  "needs": {
+    "server": "Kræver en server.",
+    "android": "Kræver Android-appen.",
+    "desktop": "Kræver desktopappen."
+  },
+  "items": {
+    "freeze": {
+      "title": "Frys en note",
+      "summary": "Ingen kan ændre den, flytte den til papirkurven eller slette den, før ejeren ophæver frysningen.",
+      "outro": "Prøv selv: frys en note, og prøv så at skrive i den eller flytte den til papirkurven.",
+      "say": {
+        "s1": "Åbn en note, du vil beholde, som den er.",
+        "s2": "Vælg „Frys“ i menuen „Mere“.",
+        "s3": "Frosset: teksten kan ikke redigeres, og noten kan ikke flyttes til papirkurven eller slettes.",
+        "s4": "Ophæv frysningen i samme menu.",
+        "s5": "Nu kan den redigeres igen."
+      }
+    },
+    "copy": {
+      "title": "Opret kopi",
+      "summary": "Kopiér en note med dens billeder og vedhæftede filer.",
+      "outro": "Prøv selv: kopiér en note, og ændr så kopien.",
+      "say": {
+        "s1": "Åbn en note.",
+        "s2": "Mere › Opret kopi.",
+        "s3": "Kopien ligger ved siden af originalen."
+      }
+    },
+    "drag": {
+      "title": "Træk noter i rækkefølge",
+      "summary": "Arrangér noter som i Google Keep: de andre gør plads, og en flyttet note bliver, hvor den er.",
+      "outro": "Prøv selv: træk en note til et andet sted. Den bliver der, indtil du redigerer den.",
+      "say": {
+        "s1": "Tag fat i en note, og træk den derhen, hvor du vil have den.",
+        "s2": "De andre noter gjorde plads, og rækkefølgen bevares."
+      }
+    },
+    "bulk-colour": {
+      "title": "Farv mange noter på én gang",
+      "summary": "Markér flere noter, og giv dem én farve.",
+      "outro": "Prøv selv: markér noter, og brug så bjælken nederst.",
+      "say": {
+        "s1": "Tryk på „Vælg“ …",
+        "s2": "… og vælg så nogle noter.",
+        "s3": "„Farve“ ændrer dem alle på én gang."
+      }
+    },
+    "tick-from-list": {
+      "title": "Afkryds elementer fra listen",
+      "summary": "Afkryds elementer i tjeklister direkte fra notelisten.",
+      "outro": "Prøv selv: sæt og fjern krydser på kortene.",
+      "say": {
+        "s1": "Du behøver ikke åbne en tjekliste for at krydse af i den.",
+        "s2": "Krydserne gemmes; kortene bliver, hvor de er."
+      }
+    },
+    "checkboxes": {
+      "title": "Værktøjer til afkrydsningsfelter",
+      "summary": "Vis eller skjul afkrydsningsfelter, fjern alle afkrydsninger, slet afkrydsede elementer.",
+      "outro": "Prøv selv: kryds nogle elementer af, og brug så Mere › Slet afkrydsede elementer eller Fjern alle afkrydsninger.",
+      "say": {
+        "s1": "Åbn en tjekliste.",
+        "s2": "Mere › Fjern alle afkrydsninger starter forfra.",
+        "s3": "Skjul afkrydsningsfelter gør den til almindelige linjer …",
+        "s4": "… og Vis afkrydsningsfelter gør den til en liste igen.",
+        "s5": "Når elementer er krydset af, fjerner Mere › Slet afkrydsede elementer dem."
+      }
+    },
+    "filters": {
+      "title": "Søgefiltre",
+      "summary": "Filtrér efter farve, etiket, billeder, tjeklister og påmindelser.",
+      "outro": "Prøv selv: kombinér filtre med en søgning.",
+      "say": {
+        "s1": "Filter indsnævrer listen.",
+        "s2": "Nu kun tjeklister.",
+        "s3": "Tilføj en farve …",
+        "s4": "… eller en etiket. Filtrene gemmes i adressen, så Tilbage vender tilbage til dem."
+      }
+    },
+    "search-archive": {
+      "title": "Søgning finder arkiverede noter",
+      "summary": "Søgning viser også arkiverede noter; der kan søges i Arkiv og Papirkurv.",
+      "outro": "Prøv selv: arkivér en note, og søg så efter den fra Noter.",
+      "say": {
+        "s1": "En søgning i Noter finder også arkiverede noter …",
+        "s2": "… og Arkiv og Papirkurv har deres egen søgning."
+      }
+    },
+    "search-marks": {
+      "title": "Søgeord markeres",
+      "summary": "De ord, du søgte efter, markeres i den note, du åbner.",
+      "outro": "Prøv selv: søg, og åbn så et resultat.",
+      "say": {
+        "s1": "Søg efter et ord …",
+        "s2": "… og åbn en note, som søgningen fandt.",
+        "s3": "Ordet er markeret i teksten. Når du skriver, forsvinder markeringerne."
+      }
+    },
+    "search-kept": {
+      "title": "Søgningen bevares på vej tilbage",
+      "summary": "Åbn en note fra en søgning; Tilbage vender tilbage til den samme søgning.",
+      "outro": "Prøv selv: søg, åbn en note, og tryk så på Tilbage.",
+      "say": {
+        "s1": "Søg efter noget …",
+        "s2": "… åbn en note, som søgningen fandt …",
+        "s3": "… og gå tilbage: søgningen er der stadig."
+      }
+    },
+    "tag-archived": {
+      "title": "Etiketter tæller arkiverede noter med",
+      "summary": "En etikets antal omfatter dens arkiverede noter, og etiketten viser dem.",
+      "outro": "Prøv det: arkivér en note med en etiket, og åbn så etiketten.",
+      "say": {
+        "s1": "Rejser tæller 2 noter: den ene er arkiveret.",
+        "s2": "Etiketten viser dem begge …",
+        "s3": "… også den arkiverede, så intet med etiket forsvinder."
+      }
+    },
+    "paste-picture": {
+      "title": "Indsæt et billede",
+      "summary": "Indsæt et billede i en notes tekst, og ændr så størrelsen i hjørnet.",
+      "outro": "Prøv det: kopiér et billede eller tag et skærmbillede, indsæt det i en note, og træk så i hjørnet.",
+      "say": {
+        "s1": "Kopiér et billede, åbn en note …",
+        "s2": "… og indsæt det med Ctrl+V: det havner, hvor markøren står.",
+        "s3": "For stort? Træk i prikken i hjørnet …",
+        "s4": "… så beholder det den størrelse på alle enheder.",
+        "s5": "Kortet viser det også."
+      }
+    },
+    "attach-file": {
+      "title": "Vedhæft en hvilken som helst fil",
+      "summary": "Vedhæft filer af enhver art til en note, ikke kun billeder og lyd.",
+      "outro": "Prøv det: vedhæft en fil til en note, eller slip en fil på den.",
+      "say": {
+        "s1": "I en note tager Billede eller lyd …",
+        "s2": "… enhver slags fil, ikke kun billeder og optagelser.",
+        "s3": "De ligger ved noten og downloades med et klik."
+      }
+    },
+    "tags": {
+      "title": "Etiketters farver og rækkefølge",
+      "summary": "Skift en etikets farve i dens menu; træk etiketter i den rækkefølge, du vil.",
+      "outro": "Prøv det: hold musen over en etiket, og træk så i håndtaget eller åbn dens menu.",
+      "say": {
+        "s1": "Hver etikets menu har dens farve.",
+        "s2": "Flyt en etiket ved at trække i håndtaget eller med piletasterne.",
+        "s3": "Den nye rækkefølge synkroniseres til dine andre enheder."
+      }
+    },
+    "text-style": {
+      "title": "Tekstfarve, skrifttyper og fremhævninger",
+      "summary": "Farv tekst, skift skrifttype, og fremhæv i en hvilken som helst farve.",
+      "outro": "Prøv det: markér tekst, og brug så værktøjslinjen eller boblen over den.",
+      "say": {
+        "s1": "Åbn en note, og markér nogle ord.",
+        "s2": "Tekstfarve og skrifttype …",
+        "s3": "… og en skrifttype.",
+        "s4": "Fremhævninger fås i alle farver."
+      }
+    },
+    "burn": {
+      "title": "Noter brænder op",
+      "summary": "En slettet note brænder op som et ødelagt kort i Balatro.",
+      "outro": "Prøv det: slet en note. Indstillinger › Editor slår effekten fra.",
+      "say": {
+        "s1": "Vælg en note …",
+        "s2": "… og slet den.",
+        "s3": "Den røg i papirkurven; Fortryd henter den tilbage."
+      }
+    },
+    "pictures": {
+      "title": "Billeder på kort",
+      "summary": "Se et korts billede i fuld størrelse, eller skjul billeder på kort.",
+      "outro": "Prøv det: åbn et billede, eller indsæt et i en note.",
+      "say": {
+        "s1": "Klik på et korts billede for at se det i fuld størrelse.",
+        "s2": "Bladr gennem notens billeder.",
+        "s3": "Visning › Billeder på kort skjuler dem.",
+        "s4": "Og viser dem igen."
+      }
+    },
+    "pictures-in-text": {
+      "title": "Billeder i teksten",
+      "summary": "Sæt billeder ind i teksten; ændr størrelsen i et hjørne, højreklik for at beskære, spejle eller give dem en billedtekst.",
+      "outro": "Prøv det: højreklik på et billede for at beskære det, eller sæt et ind i teksten med billedknappen.",
+      "say": {
+        "s1": "Åbn en note med billeder i teksten.",
+        "s2": "Hold musen over et billede: træk i prikken i hjørnet for at ændre størrelsen.",
+        "s3": "Højreklik på et (eller hold fingeren på det) for flere muligheder.",
+        "s4": "Spejlet, beskåret eller erstattet beholder det sin størrelse og billedtekst.",
+        "s5": "Giv det en billedtekst …",
+        "s6": "… og billedknappen til venstre for tekstformaterne sætter nye ind ved markøren."
+      }
+    },
+    "image-text": {
+      "title": "Hent tekst fra et billede",
+      "summary": "Markér teksten i et billede, kopiér den, eller indsæt den i noten.",
+      "outro": "Prøv det: åbn billedet, og tegn en ramme om nogle ord.",
+      "say": {
+        "s1": "Åbn et billede …",
+        "s2": "… og hent dets tekst. Den læses i din browser.",
+        "s3": "Markér ord ved at trække, eller dem alle.",
+        "s4": "Indsæt i note føjer teksten til noten."
+      }
+    },
+    "history": {
+      "title": "Versionshistorik",
+      "summary": "Hver version viser sine tilføjede og fjernede linjer; gendan en hvilken som helst af dem.",
+      "outro": "Prøv det: redigér noten, og se så på dens historik igen.",
+      "say": {
+        "s1": "Åbn en note med lidt historik.",
+        "s2": "Mere › Versionshistorik.",
+        "s3": "Hver version viser, hvad der blev tilføjet (+) og fjernet (−).",
+        "s4": "Gendan henter en version tilbage; Fortryd er lige ved hånden."
+      }
+    },
+    "appearance": {
+      "title": "Farveskemaer og temaer",
+      "summary": "Nord, Dracula, OLED og flere, og dine egne temaer.",
+      "outro": "Prøv det: Indstillinger › Udseende. En genindlæsning går tilbage til standarden.",
+      "say": {
+        "s1": "Vælg et farveskema …",
+        "s2": "OLED er helt sort i mørk tilstand.",
+        "s3": "Et brugerdefineret tema kan også indsættes som JSON."
+      }
+    },
+    "custom-theme": {
+      "title": "Brugerdefineret tema fra JSON",
+      "summary": "Indsæt et tema som JSON; den samme JSON virker på Android.",
+      "outro": "Prøv det: Indstillinger › Udseende › Kopiér nuværende tema som JSON, og skift så en farve.",
+      "say": {
+        "s1": "Indstillinger › Udseende › Brugerdefineret tema tager et tema som JSON.",
+        "s2": "Anvend, og dets farver erstatter skemaets.",
+        "s3": "Farver, det udelader, kommer fra skemaet. Nulstil fjerner det."
+      }
+    },
+    "shortcuts": {
+      "title": "Tastaturgenveje",
+      "summary": "Google Keeps genveje: c for en ny note, / for at søge, Esc, e, f, #.",
+      "outro": "Prøv det: tryk på c, skriv noget, og tryk så på Esc.",
+      "say": {
+        "s1": "c starter en ny note …",
+        "s2": "… Esc lukker den.",
+        "s3": "/ hopper til søgningen.",
+        "s4": "I en åben note: e arkiverer, f fastgør, # flytter den til papirkurven."
+      }
+    },
+    "date": {
+      "title": "Indsæt dagens dato",
+      "summary": "Skriv /date, eller tryk på Ctrl+; for datoen (Ctrl+Shift+; med klokkeslæt).",
+      "outro": "Prøv det: skriv /date i en note.",
+      "say": {
+        "s1": "I en note …",
+        "s2": "… indsætter Ctrl+; dagens dato …",
+        "s3": "… og det gør /date også.",
+        "s4": "Indstillinger › Editor tilbyder 2026-10-28 i stedet, og din egen genvej."
+      }
+    },
+    "lock": {
+      "title": "Lås en note",
+      "summary": "Lås en note med et tryk, en pinkode, et mønster eller dit fingeraftryk.",
+      "outro": "Prøv det: Indstillinger › Notelåse indstiller en pinkode eller et mønster.",
+      "say": {
+        "s1": "Åbn en note …",
+        "s2": "… vælg Mere › Lås …",
+        "s3": "En låst note viser kun sin titel …",
+        "s4": "… og åbnes med et tryk (eller din pinkode, dit mønster eller din adgangskode)."
+      }
+    },
+    "quick-writing": {
+      "title": "Skriv med det samme",
+      "summary": "En ny note åbner med markøren i teksten; Tab går fra titlen til teksten.",
+      "outro": "Prøv det: tryk på n hvor som helst for en ny note.",
+      "say": {
+        "s1": "En ny note åbner klar til at skrive.",
+        "s2": "I titlen …",
+        "s3": "… går Tab videre til teksten."
+      }
+    },
+    "send": {
+      "title": "Send en note som tekst",
+      "summary": "Send en note til andre apps som tekst, tjeklister som ☐ og ☑.",
+      "outro": "Prøv det: send en note, og indsæt den så et sted.",
+      "say": {
+        "s1": "Åbn en note.",
+        "s2": "Mere › Send deler den som tekst eller kopierer den.",
+        "s3": "Tjeklister bliver til ☐- og ☑-linjer."
+      }
+    }
+  },
+  "features": {
+    "mcp": {
+      "title": "Claude og andre MCP-apps",
+      "summary": "Claude og andre apps, der taler MCP, kan søge i, læse og skrive dine noter via din server."
+    },
+    "sync": {
+      "title": "Synkronisering på tværs af enheder",
+      "summary": "Redigér offline på nettet eller din telefon; ændringer synkroniseres, når du er online igen."
+    },
+    "sharing": {
+      "title": "Del noter",
+      "summary": "Del en note med andre på din server, så de kan læse eller redigere den."
+    },
+    "picture-text-search": {
+      "title": "Søg i teksten i billeder",
+      "summary": "Søgningen finder ordene i skærmbilleder og kvitteringer, læst på serveren."
+    },
+    "picture-search": {
+      "title": "Find noter ud fra deres billeder",
+      "summary": "Valgfrit: søg efter det, billederne viser („kvittering“, „Katzen“), på de fleste sprog."
+    },
+    "oidc": {
+      "title": "Log ind med OIDC",
+      "summary": "Log ind via Pocket ID, Authelia, Keycloak og lignende."
+    },
+    "reminders": {
+      "title": "Påmindelser",
+      "summary": "Sæt et tidspunkt på en hvilken som helst note, og få en notifikation på din telefon, én gang eller gentaget."
+    },
+    "share-to": {
+      "title": "Del til Anchor+",
+      "summary": "Send tekst, links, billeder og filer til Anchor+ fra andre apps."
+    },
+    "desktop-app": {
+      "title": "Skrivebordsapp",
+      "summary": "Din servers webklient i sit eget vindue på Windows og macOS, og den opdaterer sig selv.",
+      "link": "Download den nyeste udgivelse"
+    }
+  }
+}

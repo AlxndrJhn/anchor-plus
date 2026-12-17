@@ -1,5 +1,5 @@
 /** The languages Anchor+ speaks. Add one here and in messages/ (README › Translations). */
-export const LOCALES = ["en", "de", "pl"] as const;
+export const LOCALES = ["en", "de", "pl", "da"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 

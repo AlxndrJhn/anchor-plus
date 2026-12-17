@@ -5,6 +5,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks for the music library.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor bruger dit musikbibliotek til at tilføje lydfiler til noter."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -41,6 +47,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks for the camera.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor bruger kameraet til at tage billeder til dine noter og dit profilbillede."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -77,6 +89,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks to use Face ID.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor bruger Face ID til at åbne de noter, du låser med det."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -113,6 +131,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks for the local network.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor forbinder til din server, når den er i dit lokale netværk."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -149,6 +173,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks for the microphone.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor bruger mikrofonen til at optage stemmenoter."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -185,6 +215,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks to save to the photo library.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor gemmer billeder fra dine noter i dit billedbibliotek."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -221,6 +257,12 @@
       "comment": "iPhone permission prompt, shown the first time Anchor asks for the photo library.",
       "extractionState": "manual",
       "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor bruger dit billedbibliotek, så du kan tilføje billeder til noter og vælge dit profilbillede."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",

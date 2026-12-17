@@ -410,6 +410,7 @@
 				en,
 				de,
 				pl,
+				da,
 				"zh-Hans",
 				"zh-Hant",
 				Base,
