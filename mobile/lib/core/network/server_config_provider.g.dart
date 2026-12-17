@@ -33,7 +33,7 @@ final class ServerConfigProvider
   ServerConfig create() => ServerConfig();
 }
 
-String _$serverConfigHash() => r'918ce688305fcd4e5331c8ce979072b6cc5a3557';
+String _$serverConfigHash() => r'0882a6ffd7a0def6442e0f72ebb941d392ae747f';
 
 abstract class _$ServerConfig extends $AsyncNotifier<String?> {
   FutureOr<String?> build();
@@ -81,7 +81,7 @@ final class ServerAddressesProvider
   ServerAddresses create() => ServerAddresses();
 }
 
-String _$serverAddressesHash() => r'61bfb3ac06e0c6ffdb6295965f58b4bd47a17df0';
+String _$serverAddressesHash() => r'47fd8729b660791f2f3360e72d24a88fa5e56f9c';
 
 /// Every address of the server, and which one is in use.
 
@@ -178,7 +178,7 @@ final class AllowSelfSignedCertProvider
 }
 
 String _$allowSelfSignedCertHash() =>
-    r'e4e50e0b0f52511fec19be9a829aa94249abce7d';
+    r'd2b41a9e483a14a3749b304eac0b73f5834b403d';
 
 abstract class _$AllowSelfSignedCert extends $AsyncNotifier<bool> {
   FutureOr<bool> build();
@@ -227,7 +227,7 @@ final class SavedServerHeadersProvider
 }
 
 String _$savedServerHeadersHash() =>
-    r'532560d482e29011874f598ce9530244007145c2';
+    r'a7f0e48f13595be1537b591a2c4e580eb0d7e86f';
 
 /// The extra headers saved with a server, if any.
 

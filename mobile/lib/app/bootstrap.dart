@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/logging/app_logger.dart';
 import '../core/logging/log_tags.dart';
 import '../core/motion/motion_speed.dart';
+import '../core/network/saved_server.dart';
 import '../core/session/active_user_id_provider.dart';
 import '../core/storage/clear_storage_on_new_install.dart';
 import '../core/storage/preferences_repository.dart';
@@ -219,6 +220,7 @@ Future<AppBootstrap> initializeApp({
     userId: userId,
     initialRoute: initialRoute,
     notesViewOptions: await readNotesViewOptions(preferences),
+    server: SavedServer.fromStorage(saved),
   );
 }
 

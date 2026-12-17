@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:anchor/app/app_bootstrap.dart';
+import 'package:anchor/core/network/saved_server.dart';
 import 'package:anchor/core/network/server_addresses.dart';
 import 'package:anchor/core/network/server_config_provider.dart';
 import 'package:anchor/core/network/server_headers.dart';
@@ -155,6 +157,9 @@ void main() {
       probed = [];
       final container = ProviderContainer(
         overrides: [
+          appBootstrapProvider.overrideWithValue(
+            AppBootstrap(server: SavedServer.fromStorage(stored)),
+          ),
           serverProbeProvider.overrideWithValue((
             url, {
             required allowSelfSigned,

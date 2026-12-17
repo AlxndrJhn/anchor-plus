@@ -12,6 +12,7 @@ import '../../../app/background_tasks.dart';
 import '../../../app/bootstrap.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/logging/log_tags.dart';
+import '../../../core/network/saved_server.dart';
 import '../../../core/session/active_user_id_provider.dart';
 import '../../../core/storage/storage_keys.dart';
 import '../../notes/data/repository/note_attachments_repository.dart';
@@ -77,7 +78,9 @@ Future<bool> runShareSync() async {
 
   final container = ProviderContainer(
     overrides: [
-      appBootstrapProvider.overrideWithValue(AppBootstrap(userId: userId)),
+      appBootstrapProvider.overrideWithValue(
+        AppBootstrap(userId: userId, server: SavedServer.fromStorage(saved)),
+      ),
     ],
   );
   try {
