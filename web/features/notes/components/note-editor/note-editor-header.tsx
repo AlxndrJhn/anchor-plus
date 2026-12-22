@@ -89,6 +89,11 @@ interface NoteEditorHeaderProps {
   readOnly?: boolean;
   canSetReminder: boolean;
   saved: boolean;
+  /**
+   * A note not made yet. Pin, Archive and Delete show on it as on a saved
+   * one, so the bar doesn't change when the note is first saved.
+   */
+  isNew?: boolean;
   isOwner: boolean;
   canViewHistory: boolean;
   isPinned: boolean;
@@ -187,6 +192,7 @@ export function NoteEditorHeader(props: NoteEditorHeaderProps) {
       })
     : t("addReminder");
   const hasChecklist = !!props.checklist;
+  const keepsBar = props.saved || !!props.isNew;
   const inMenuChecklist = (needsItems: boolean) =>
     hasChecklist && (!needsItems || !!counts?.items);
 
@@ -197,13 +203,12 @@ export function NoteEditorHeader(props: NoteEditorHeaderProps) {
     const inMenu = where === "menu";
     switch (action) {
       case "pin":
-        return props.saved
+        return keepsBar
           ? {
               label: props.isPinned ? t("unpin") : t("pin"),
               icon: props.isPinned && inMenu ? <PinOff /> : <Pin />,
               run: props.onTogglePin,
               pressed: props.isPinned,
-              needsSave: true,
             }
           : null;
       case "reminder":
@@ -358,22 +363,20 @@ export function NoteEditorHeader(props: NoteEditorHeaderProps) {
             }
           : null;
       case "archive":
-        return props.saved
+        return keepsBar
           ? {
               label: props.isArchived ? t("unarchive") : tc("archive"),
               icon: props.isArchived ? <ArchiveRestore /> : <Archive />,
               run: props.isArchived ? props.onUnarchive : props.onArchive,
-              needsSave: true,
             }
           : null;
       case "trash":
-        return props.saved && !(props.frozen && props.isOwner)
+        return keepsBar && !(props.frozen && props.isOwner)
           ? {
               label: trashLabel,
               icon: props.isOwner ? <Trash2 /> : <LogOut />,
               run: props.onTrash,
               danger: true,
-              needsSave: true,
             }
           : null;
       case "editQuickActions":

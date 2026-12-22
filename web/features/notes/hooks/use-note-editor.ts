@@ -715,6 +715,30 @@ export function useNoteEditor({
     return pendingCreateNoteRef.current;
   }, [createAsync, isNew, newNoteId, note]);
 
+  // Waiting for the editor to show the note just made, as that note.
+  const createdShown = useRef<string | null>(null);
+  const createdShownWaiters = useRef<((id: string) => void)[]>([]);
+  useEffect(() => {
+    if (!createdId) return;
+    createdShown.current = createdId;
+    for (const resolve of createdShownWaiters.current.splice(0))
+      resolve(createdId);
+  }, [createdId]);
+  /**
+   * Makes a new note now (once, even with an autosave already making it)
+   * and resolves with its id once the editor shows it as that note, so what
+   * runs next uses its id. Null if the editor closed meanwhile.
+   */
+  const ensureCreated = useCallback(async (): Promise<string | null> => {
+    if (!isNew) return noteId;
+    const made = await createNewNote();
+    if (!made || !mounted.current) return null;
+    if (createdShown.current === made.id) return made.id;
+    return new Promise<string>((resolve) =>
+      createdShownWaiters.current.push(resolve),
+    );
+  }, [createNewNote, isNew, noteId]);
+
   const wasViewer = useRef(isViewer);
   useEffect(() => {
     const lostEditRights = !wasViewer.current && isViewer;
@@ -1076,6 +1100,7 @@ export function useNoteEditor({
     flushEdits,
     applyServerNote,
     ensureNoteIdForAttachmentUpload,
+    ensureCreated,
     historyOpen,
     setHistoryOpen,
     titleInputRef,
