@@ -2665,8 +2665,8 @@ packages:
     resolution: {integrity: sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w==}
     engines: {node: '>=18.0.0'}
 
-  hono@4.13.16:
-    resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   hookified@1.15.1:
@@ -4132,9 +4132,9 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@2.1.11(hono@4.13.16)':
+  '@hono/node-server@2.1.11(hono@4.13.27)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.27
 
   '@huggingface/tokenizers@0.2.0': {}
 
@@ -4460,9 +4460,9 @@ snapshots:
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.4.0)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.16)
+      '@hono/node-server': 2.1.11(hono@4.13.27)
       '@modelcontextprotocol/server': 2.4.0
-      hono: 4.13.16
+      hono: 4.13.27
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
@@ -6319,7 +6319,7 @@ snapshots:
 
   helmet@8.3.0: {}
 
-  hono@4.13.16: {}
+  hono@4.13.27: {}
 
   hookified@1.15.1: {}
 
