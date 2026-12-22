@@ -687,11 +687,15 @@ function NoteEditor({
             onArchive={actions.archive}
             onUnarchive={actions.unarchive}
             onTrash={actions.trash}
-            checkboxes={checkboxes}
+            // Offered on an empty note too, so it doesn't pop in with the
+            // first word; there it starts a checklist.
+            checkboxes={checkboxes ?? "show"}
             onCheckboxes={() =>
               checkboxes === "show"
                 ? contentEditorRef.current?.showCheckboxes()
-                : contentEditorRef.current?.hideCheckboxes()
+                : checkboxes === "hide"
+                  ? contentEditorRef.current?.hideCheckboxes()
+                  : contentEditorRef.current?.startList("unchecked")
             }
             checklist={readOnly ? undefined : checklist}
             {...(editor.canUpload && !readOnly
