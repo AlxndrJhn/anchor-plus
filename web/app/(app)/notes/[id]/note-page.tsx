@@ -166,6 +166,9 @@ function NoteEditor({
     setIsArchived: editor.setIsArchived,
     readCaret,
     keepOnLeave: editor.keepOnLeave,
+    isNew,
+    isBlankNew: editor.isBlankNew,
+    ensureCreated: editor.ensureCreated,
   });
   // A locked note shows its lock screen until it is unlocked this session.
   const unlockedIds = useUnlockedIds();
@@ -277,10 +280,10 @@ function NoteEditor({
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
   const trashedNote = note?.state === "trashed";
-  // A frozen note still pins and archives; it can't be trashed.
-  const canEditNote =
-    !isNew && !trashedNote && (!editor.isReadOnly || editor.isFrozen);
-  const canTrash = !isNew && !trashedNote && !(editor.isFrozen && isOwner);
+  // A frozen note still pins and archives; it can't be trashed. A new note
+  // does all three, as its bar offers them.
+  const canEditNote = !trashedNote && (!editor.isReadOnly || editor.isFrozen);
+  const canTrash = !trashedNote && !(editor.isFrozen && isOwner);
   useDocumentTitle(
     hasTitle(editor.title)
       ? editor.title.trim()
@@ -607,6 +610,7 @@ function NoteEditor({
             trashed={trashed}
             readOnly={readOnly}
             saved={!isNew && !saveRefused}
+            isNew={isNew && !saveRefused}
             isOwner={isOwner}
             canViewHistory={!isViewer}
             canSetReminder={canSetReminder}

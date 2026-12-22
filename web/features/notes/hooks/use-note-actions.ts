@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { canGoBackInApp } from "@/lib/app-history";
 import { announceNotesWillChange, burnNoteCardWhenShown } from "@/lib/destroy";
@@ -25,6 +25,9 @@ export function useNoteActions({
   setIsArchived,
   readCaret,
   keepOnLeave,
+  isNew = false,
+  isBlankNew = false,
+  ensureCreated,
 }: {
   noteId: string;
   note: Note | null;
@@ -38,6 +41,12 @@ export function useNoteActions({
   readCaret: () => NoteCaret | null;
   /** Keeps a note left empty from going when it closes. */
   keepOnLeave: () => void;
+  /** A note not made yet: Archive and Delete make it first. */
+  isNew?: boolean;
+  /** A new note with nothing in it: Archive and Delete just close it. */
+  isBlankNew?: boolean;
+  /** Makes a new note and resolves once the editor shows it by its id. */
+  ensureCreated?: () => Promise<string | null>;
 }) {
   const t = useTranslations("noteHooks.noteActions");
   const tc = useTranslations("common");
@@ -65,6 +74,27 @@ export function useNoteActions({
 
   // Kept on the device and sent when it can: see action-queue.ts.
   const queue = queueNoteAction;
+
+  /**
+   * Runs [act] on the note, making a new one first so it goes as a saved one
+   * does (and Undo brings it back). One with nothing in it is just closed.
+   */
+  const making = useRef(false);
+  const onMadeNote = (act: () => void, failed: () => void) => {
+    if (!isNew || !ensureCreated) return act();
+    if (isBlankNew) return leave();
+    if (making.current) return;
+    making.current = true;
+    // [act] is from this render, but its mutation runs with the options of
+    // the render that shows the made note, by its id.
+    ensureCreated()
+      .then((id) => {
+        if (id) act();
+      }, failed)
+      .finally(() => {
+        making.current = false;
+      });
+  };
 
   const setArchived = (archived: boolean) =>
     queue({ kind: "archive", noteIds: [noteId], isArchived: archived }).outcome;
@@ -239,10 +269,17 @@ export function useNoteActions({
 
   return {
     goBack,
-    archive: () => archiveMutation.mutate(),
+    archive: () =>
+      onMadeNote(
+        () => archiveMutation.mutate(),
+        () => toast.error(t("archiveFailed")),
+      ),
     unarchive: () => unarchiveMutation.mutate(),
     trash: () =>
-      isOwner ? trashMutation.mutate() : setConfirmLeaveShare(true),
+      onMadeNote(
+        () => (isOwner ? trashMutation.mutate() : setConfirmLeaveShare(true)),
+        () => toast.error(t("trashFailed")),
+      ),
     leaveShare: () => trashMutation.mutate(),
     isLeavingShare: trashMutation.isPending,
     restore: () => restoreMutation.mutate(),
