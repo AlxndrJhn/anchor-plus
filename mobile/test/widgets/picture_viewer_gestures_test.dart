@@ -123,52 +123,115 @@ void main() {
     expect(page(tester), 0);
   });
 
-  testWidgets('pinched together, the picture shrinks and springs back', (
+  Future<void> pinch(
+    WidgetTester tester,
+    Offset a0,
+    Offset b0,
+    Offset a1,
+    Offset b1,
+  ) async {
+    final first = await tester.startGesture(a0);
+    await tester.pump(const Duration(milliseconds: 30));
+    final second = await tester.startGesture(b0);
+    await tester.pump();
+    for (var i = 1; i <= 10; i++) {
+      await first.moveTo(Offset.lerp(a0, a1, i / 10)!);
+      await second.moveTo(Offset.lerp(b0, b1, i / 10)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('pinched together, the picture shrinks and stays so', (
     tester,
   ) async {
     await openViewer(tester);
     final full = pictureRect(tester);
 
-    final first = await tester.startGesture(const Offset(300, 500));
-    await tester.pump(const Duration(milliseconds: 30));
-    final second = await tester.startGesture(const Offset(100, 300));
-    await tester.pump();
-    for (var i = 1; i <= 10; i++) {
-      await first.moveTo(Offset(300 - 2.0 * i, 500 - 2.0 * i));
-      await second.moveTo(Offset(100 + 2.0 * i, 300 + 2.0 * i));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    // 80% of the spread: smaller than filling the screen.
-    expect(pictureRect(tester).width, lessThan(full.width * 0.85));
-    expect(pictureRect(tester).center.dx, closeTo(full.center.dx, 1));
+    // Fingers to 80% of their spread.
+    await pinch(
+      tester,
+      const Offset(300, 500),
+      const Offset(100, 300),
+      const Offset(280, 480),
+      const Offset(120, 320),
+    );
+    final shrunk = pictureRect(tester);
+    expect(shrunk.width, lessThan(full.width * 0.85));
+    expect(shrunk.width, greaterThan(full.width * 0.7));
+    expect(shrunk.center.dx, closeTo(full.center.dx, 1));
+    expect(scaleOf(tester), 1);
+    expect(find.byType(InteractiveViewer), findsWidgets);
+    expect(tester.widget<PageBar>(find.byType(PageBar)).isHidden, isFalse);
 
-    await first.up();
-    await second.up();
+    // Pinched apart, it grows back to filling the screen and no further.
+    await pinch(
+      tester,
+      const Offset(260, 460),
+      const Offset(140, 340),
+      const Offset(340, 540),
+      const Offset(60, 260),
+    );
+    expect(pictureRect(tester), full);
+    expect(scaleOf(tester), 1);
+
+    // From there, a pinch apart zooms in.
+    await pinch(
+      tester,
+      const Offset(260, 460),
+      const Offset(140, 340),
+      const Offset(340, 540),
+      const Offset(60, 260),
+    );
+    expect(scaleOf(tester), greaterThan(1.5));
+  });
+
+  testWidgets('a double tap brings a shrunk picture back', (tester) async {
+    await openViewer(tester);
+    final full = pictureRect(tester);
+    await pinch(
+      tester,
+      const Offset(300, 500),
+      const Offset(100, 300),
+      const Offset(260, 460),
+      const Offset(140, 340),
+    );
+    expect(pictureRect(tester).width, lessThan(full.width * 0.7));
+
+    await tester.tapAt(const Offset(200, 400));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(200, 400));
     await tester.pumpAndSettle();
     expect(pictureRect(tester), full);
     expect(scaleOf(tester), 1);
-    // The bars come back.
-    expect(tester.widget<PageBar>(find.byType(PageBar)).isHidden, isFalse);
-    expect(find.byType(InteractiveViewer), findsWidgets);
+
+    // And the next pinch apart zooms in again.
+    await pinch(
+      tester,
+      const Offset(260, 460),
+      const Offset(140, 340),
+      const Offset(340, 540),
+      const Offset(60, 260),
+    );
+    expect(scaleOf(tester), greaterThan(1.5));
   });
 
-  testWidgets('pinched far together, the viewer closes', (tester) async {
+  testWidgets('pinched far together, it stops at half and stays open', (
+    tester,
+  ) async {
     await openViewer(tester);
-
-    final first = await tester.startGesture(const Offset(300, 500));
-    await tester.pump(const Duration(milliseconds: 30));
-    final second = await tester.startGesture(const Offset(100, 300));
-    await tester.pump();
-    for (var i = 1; i <= 10; i++) {
-      await first.moveTo(Offset(300 - 7.0 * i, 500 - 7.0 * i));
-      await second.moveTo(Offset(100 + 7.0 * i, 300 + 7.0 * i));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await first.up();
-    await second.up();
-    await tester.pumpAndSettle();
-
-    expect(find.byType(InteractiveViewer), findsNothing);
+    final full = pictureRect(tester);
+    await pinch(
+      tester,
+      const Offset(300, 500),
+      const Offset(100, 300),
+      const Offset(230, 430),
+      const Offset(170, 370),
+    );
+    expect(pictureRect(tester).width, closeTo(full.width / 2, 1));
+    expect(find.byType(InteractiveViewer), findsWidgets);
   });
 
   testWidgets('one finger still turns the page and swipes down to close', (

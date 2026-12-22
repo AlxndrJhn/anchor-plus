@@ -38,9 +38,6 @@ import 'image_text_view.dart';
 /// How small pinching together shrinks a picture below filling the screen.
 const double _minSqueeze = 0.5;
 
-/// Let go below this and the viewer closes; above, the picture springs back.
-const double _closesBelow = 0.7;
-
 Future<void> showPictureViewer(
   BuildContext context, {
   required String noteId,
@@ -194,8 +191,13 @@ class _ViewerState extends ConsumerState<_Viewer>
   double _pinchFrom = 0;
   double _scaleFrom = 1;
 
+  /// The pinch started on a shrunk picture: it grows back to filling the
+  /// screen at most, and the zoom stays out of it.
+  bool _isGrowingBack = false;
+
   /// How far a pinch has shrunk the picture below filling the screen, which
-  /// the zoom itself doesn't go; 1 when not.
+  /// the zoom itself doesn't go; 1 when not. It stays where the fingers let
+  /// go, until a pinch apart or a double tap brings it back.
   late final AnimationController _squeeze = AnimationController.unbounded(
     vsync: this,
     value: 1,
@@ -326,7 +328,9 @@ class _ViewerState extends ConsumerState<_Viewer>
     _dragBack();
     _squeeze.stop();
     _pinchFrom = _spread();
-    _scaleFrom = _zoomOf(_current.id).value.getMaxScaleOnAxis();
+    _isGrowingBack = _squeeze.value < 1;
+    _scaleFrom =
+        _zoomOf(_current.id).value.getMaxScaleOnAxis() * _squeeze.value;
     setState(() => _isPinching = true);
   }
 
@@ -340,27 +344,25 @@ class _ViewerState extends ConsumerState<_Viewer>
 
   void _touchUp(PointerEvent event) {
     if (_touches.remove(event.pointer) == null || !_isPinching) return;
-    if (_touches.length == 1) _letGoOfSqueeze();
-    if (_touches.isEmpty) setState(() => _isPinching = false);
-  }
-
-  void _letGoOfSqueeze() {
-    if (_squeeze.value >= 1) return;
-    if (_squeeze.value < _closesBelow) {
-      Haptics.light();
-      _close();
-      return;
+    if (_touches.isEmpty) {
+      setState(() {
+        _isPinching = false;
+        _isGrowingBack = false;
+      });
     }
-    _squeeze.springTo(1, spring: Spring.snappy)
-    // A spring stops near its end; the bars come back at exactly 1.
-    .whenComplete(() {
-      if (mounted) _squeeze.value = 1;
-    });
   }
 
   void _doubleTap(TapDownDetails at) {
     final zoom = _zoomOf(_current.id);
     Haptics.selection();
+    if (_squeeze.value < 1) {
+      _squeeze.springTo(1, spring: Spring.snappy)
+      // A spring stops near its end; back to exactly filling the screen.
+      .whenComplete(() {
+        if (mounted) _squeeze.value = 1;
+      });
+      return;
+    }
     if (_zoomed) {
       zoom.value = Matrix4.identity();
       return;
@@ -591,12 +593,12 @@ class _ViewerState extends ConsumerState<_Viewer>
     final media = MediaQuery.of(context);
     final route = ModalRoute.of(context)!;
     final pulled = (_pull.value / 400).clamp(0.0, 1.0);
-    final squeezed = ((1 - _squeeze.value) / (1 - _minSqueeze)).clamp(0.0, 1.0);
     final shrink = (1 - 0.25 * pulled) * _squeeze.value;
     final swipes = !_zoomed && !_isPinching;
     final count = widget.pictures.length;
     const ink = AnchorTokens.colorMediaText;
-    final barsShown = !_isImmersive && pulled == 0 && squeezed == 0;
+    final barsShown =
+        !_isImmersive && pulled == 0 && !(_isPinching && _squeeze.value < 1);
     // Detected tags need picture search on, a connection and an uploaded
     // picture.
     final canShowTags =
@@ -615,9 +617,7 @@ class _ViewerState extends ConsumerState<_Viewer>
             route.animation!.value,
           );
           return ColoredBox(
-            color: Colors.black.withValues(
-              alpha: progress * (1 - pulled) * (1 - 0.5 * squeezed),
-            ),
+            color: Colors.black.withValues(alpha: progress * (1 - pulled)),
             child: child,
           );
         },
@@ -644,6 +644,8 @@ class _ViewerState extends ConsumerState<_Viewer>
                     itemCount: count,
                     onPageChanged: (i) {
                       Haptics.selection();
+                      _squeeze.stop();
+                      _squeeze.value = 1;
                       setState(() => _index = i);
                       _fetch(i);
                       if (i > 0) _fetch(i - 1);
@@ -692,6 +694,7 @@ class _ViewerState extends ConsumerState<_Viewer>
                               minScale: 1,
                               maxScale: 4,
                               panEnabled: _zoomed,
+                              scaleEnabled: !_isGrowingBack,
                               child: Center(
                                 child: AspectRatio(
                                   aspectRatio: shape,
