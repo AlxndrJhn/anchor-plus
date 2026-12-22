@@ -17,4 +17,9 @@ overrides:
   'undici@<6.29.1': ^6.29.1
   'undici@>=7 <7.30.1': ^7.30.1
   # glob 10 (via electron-builder) pins minimatch 9
-  'minimatch@>=7 <11.0.1': ^11.0.1
+  'minimatch@>=7 <11.0.10': ^11.0.10
+  # app-builder-lib and node-gyp 12 allow only tar 7. The builder extracts from
+  # files, which works the same in tar 8; node-gyp's own downloads don't, but
+  # they only run for native modules, which this app has none of. Before adding
+  # one, override node-gyp to 13.2.0 or later, which supports tar 8.
+  'tar@<8.0.2': ^8.0.2
