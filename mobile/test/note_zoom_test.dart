@@ -148,4 +148,106 @@ void main() {
     expect(zoom.value, 1);
     expect(saved, 1);
   });
+
+  testWidgets('spreading two fingers on a picture opens it', (tester) async {
+    final zoom = ValueNotifier<double>(2);
+    final isPinching = ValueNotifier(false);
+    final scroll = ScrollController();
+    final box = GlobalKey();
+    var opened = 0;
+    double? saved;
+    addTearDown(() {
+      zoom.dispose();
+      isPinching.dispose();
+      scroll.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PinchZoom(
+          zoom: zoom,
+          box: box,
+          scroll: scroll,
+          isPinching: isPinching,
+          onZoomEnd: (value) => saved = value,
+          child: CustomScrollView(
+            controller: scroll,
+            slivers: [
+              SliverToBoxAdapter(
+                child: ValueListenableBuilder(
+                  valueListenable: zoom,
+                  builder: (context, value, child) =>
+                      ZoomedBox(key: box, zoom: value, child: child),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 40, child: Text('Text')),
+                      PinchToOpen(
+                        onOpen: () => opened++,
+                        child: const SizedBox(
+                          key: Key('picture'),
+                          height: 200,
+                          width: double.infinity,
+                        ),
+                      ),
+                      for (var i = 0; i < 30; i++)
+                        SizedBox(height: 40, child: Text('Line $i')),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final picture = tester.getRect(find.byKey(const Key('picture')));
+
+    // Spread on the picture: it opens, and the text keeps its size.
+    final first = await tester.startGesture(picture.center.translate(0, -30));
+    final second = await tester.startGesture(picture.center.translate(0, 30));
+    await first.moveTo(picture.center.translate(0, -33));
+    await second.moveTo(picture.center.translate(0, 33));
+    await tester.pump();
+    expect(opened, 0);
+    expect(zoom.value, 2);
+    await first.moveTo(picture.center.translate(0, -60));
+    await second.moveTo(picture.center.translate(0, 60));
+    await tester.pump();
+    expect(opened, 1);
+    expect(zoom.value, 2);
+    expect(isPinching.value, isFalse);
+    await first.moveTo(picture.center.translate(0, -120));
+    await second.moveTo(picture.center.translate(0, 120));
+    await first.up();
+    await second.up();
+    await tester.pump();
+    expect(opened, 1);
+    expect(zoom.value, 2);
+    expect(saved, isNull);
+
+    // Pinched together on the picture, the text still zooms out.
+    final a = await tester.startGesture(picture.center.translate(0, -60));
+    final b = await tester.startGesture(picture.center.translate(0, 60));
+    await a.moveTo(picture.center.translate(0, -30));
+    await b.moveTo(picture.center.translate(0, 30));
+    await tester.pump();
+    expect(zoom.value, closeTo(1, 0.001));
+    await a.up();
+    await b.up();
+    await tester.pump();
+    expect(opened, 1);
+    expect(saved, 1);
+
+    // A pinch that starts on the text zooms it in, over the picture too.
+    final c = await tester.startGesture(const Offset(200, 20));
+    final d = await tester.startGesture(picture.center);
+    await c.moveTo(const Offset(200, 0));
+    await d.moveTo(picture.center.translate(0, 100));
+    await tester.pump();
+    expect(zoom.value, greaterThan(1.1));
+    await c.up();
+    await d.up();
+    await tester.pump();
+    expect(opened, 1);
+  });
 }

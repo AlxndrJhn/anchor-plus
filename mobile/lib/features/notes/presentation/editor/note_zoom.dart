@@ -12,6 +12,9 @@ const double maxNoteZoom = 2.5;
 /// Within this of 1, a pinch lets go at 1, the body's own size.
 const double _snapToOne = 0.06;
 
+/// Fingers that start on a picture and spread this far apart open it.
+const double _opensPictureAt = 1.15;
+
 double clampNoteZoom(double zoom) {
   if (!zoom.isFinite) return minNoteZoom;
   final clamped = zoom.clamp(minNoteZoom, maxNoteZoom).toDouble();
@@ -135,6 +138,8 @@ class RenderZoomedBox extends RenderProxyBox {
 /// Two fingers (or a trackpad pinch) on [child] change [zoom], keeping the
 /// text between the fingers where it is. [box] is the [ZoomedBox] being
 /// zoomed, inside [scroll]'s scroll view. One finger still scrolls and taps.
+/// A pinch that starts on a [PinchToOpen] picture opens it instead of zooming
+/// the text in.
 class PinchZoom extends StatefulWidget {
   const PinchZoom({
     super.key,
@@ -162,6 +167,13 @@ class PinchZoom extends StatefulWidget {
 
 class _PinchZoomState extends State<PinchZoom> {
   final Map<int, Offset> _touches = {};
+
+  /// What opens the picture each finger landed on, by pointer.
+  final Map<int, VoidCallback> _pictures = {};
+
+  /// Opens the picture this pinch started on, once the fingers spread; null
+  /// for a pinch that started on the text.
+  VoidCallback? _opensPicture;
   bool _isZooming = false;
   bool _isTrackpad = false;
   double _startDistance = 0;
@@ -212,6 +224,18 @@ class _PinchZoomState extends State<PinchZoom> {
   /// [focal] is in global coordinates.
   void _update(double scale, Offset focal) {
     if (!_isZooming || !_canZoom) return;
+    final open = _opensPicture;
+    if (open != null && scale >= 1) {
+      // Spread on a picture: the picture opens, the text keeps its size.
+      if (scale < _opensPictureAt) return;
+      _opensPicture = null;
+      _isZooming = false;
+      _anchor = null;
+      widget.isPinching.value = false;
+      widget.zoom.value = _startZoom;
+      open();
+      return;
+    }
     final from = widget.zoom.value;
     final to = (_startZoom * scale).clamp(minNoteZoom, maxNoteZoom).toDouble();
     final anchor = _anchor;
@@ -226,6 +250,7 @@ class _PinchZoomState extends State<PinchZoom> {
   }
 
   void _end() {
+    _opensPicture = null;
     if (!_isZooming) return;
     _isZooming = false;
     _anchor = null;
@@ -250,6 +275,7 @@ class _PinchZoomState extends State<PinchZoom> {
     _touches[event.pointer] = event.position;
     if (_touches.length == 2) {
       _startDistance = _distance();
+      _opensPicture = _pictures[_touches.keys.first];
       _start(_focal());
     }
   }
@@ -262,6 +288,7 @@ class _PinchZoomState extends State<PinchZoom> {
   }
 
   void _onUp(PointerEvent event) {
+    _pictures.remove(event.pointer);
     if (_touches.remove(event.pointer) == null) return;
     if (_touches.length < 2) _end();
     if (_touches.length >= 2 && _isZooming) {
@@ -289,19 +316,61 @@ class _PinchZoomState extends State<PinchZoom> {
 
   @override
   Widget build(BuildContext context) {
+    return _PinchZoomScope(
+      pictures: _pictures,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _onDown,
+        onPointerMove: _onMove,
+        onPointerUp: _onUp,
+        onPointerCancel: _onUp,
+        onPointerPanZoomStart: (_) => _isTrackpad = true,
+        onPointerPanZoomUpdate: _onPanZoom,
+        onPointerPanZoomEnd: (_) {
+          _isTrackpad = false;
+          _end();
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _PinchZoomScope extends InheritedWidget {
+  const _PinchZoomScope({required this.pictures, required super.child});
+
+  final Map<int, VoidCallback> pictures;
+
+  @override
+  bool updateShouldNotify(_PinchZoomScope old) => old.pictures != pictures;
+}
+
+/// A picture in a [PinchZoom]'s body: two fingers that start on it and
+/// spread open it with [onOpen], where they would zoom the text in. Pinched
+/// together they still zoom the text out. Null [onOpen] leaves pinches to
+/// the text.
+class PinchToOpen extends StatelessWidget {
+  const PinchToOpen({super.key, required this.onOpen, required this.child});
+
+  final VoidCallback? onOpen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final pictures = context
+        .getInheritedWidgetOfExactType<_PinchZoomScope>()
+        ?.pictures;
+    final open = onOpen;
+    if (pictures == null || open == null) return child;
+    // Seen before the PinchZoom's own listener, which sits above.
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: _onDown,
-      onPointerMove: _onMove,
-      onPointerUp: _onUp,
-      onPointerCancel: _onUp,
-      onPointerPanZoomStart: (_) => _isTrackpad = true,
-      onPointerPanZoomUpdate: _onPanZoom,
-      onPointerPanZoomEnd: (_) {
-        _isTrackpad = false;
-        _end();
+      onPointerDown: (event) {
+        if (event.kind == PointerDeviceKind.touch) {
+          pictures[event.pointer] = open;
+        }
       },
-      child: widget.child,
+      child: child,
     );
   }
 }

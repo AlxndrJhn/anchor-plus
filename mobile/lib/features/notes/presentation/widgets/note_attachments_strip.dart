@@ -15,6 +15,7 @@ import '../../../../core/widgets/pressable.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/repository/note_attachments_repository.dart';
 import '../../domain/note_attachment.dart';
+import '../editor/note_zoom.dart';
 import '../note_labels.dart';
 import '../note_morph_route.dart';
 import 'attachment_tile.dart';
@@ -146,12 +147,15 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
         }
         final tiles = <Widget>[
           for (final picture in pictures)
-            PictureTile(
+            PinchToOpen(
               key: ValueKey(picture.id),
-              attachment: picture,
-              appearance: widget.appearance,
               onOpen: () => _open(pictures, picture),
-              onDelete: _canDelete(picture) ? () => _delete(picture) : null,
+              child: PictureTile(
+                attachment: picture,
+                appearance: widget.appearance,
+                onOpen: () => _open(pictures, picture),
+                onDelete: _canDelete(picture) ? () => _delete(picture) : null,
+              ),
             ),
           for (final audio in audioFiles)
             AudioCard(

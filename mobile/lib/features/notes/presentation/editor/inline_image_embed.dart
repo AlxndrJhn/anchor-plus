@@ -30,6 +30,7 @@ import '../../domain/inline_image.dart';
 import '../../domain/note_attachment.dart';
 import '../widgets/image_crop_screen.dart';
 import '../widgets/page_scan_screen.dart';
+import 'note_zoom.dart';
 
 /// Draws the pictures placed in a note's text ([InlineImage]).
 class InlineImageEmbedBuilder extends EmbedBuilder {
@@ -505,55 +506,61 @@ class _InlineImageViewState extends State<_InlineImageView> {
                   Semantics(
                     image: true,
                     label: caption ?? context.l10n.inlinePicture,
-                    child: GestureDetector(
-                      onTap: hasFile && onView != null
+                    child: PinchToOpen(
+                      onOpen: hasFile && onView != null
                           ? () => onView(context, attachment!)
                           : null,
-                      onLongPress: widget.readOnly
-                          ? null
-                          : () => widget.images._showMenu(
-                              context,
-                              widget.place,
-                              widget.image,
-                              hasFile ? path : null,
-                            ),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          picture,
-                          if (!widget.readOnly)
-                            Positioned(
-                              right: -8,
-                              bottom: -8,
-                              child: _ShownWhile(
-                                editing: widget.images.editing,
-                                child: _ResizeHandle(
-                                  share: share,
-                                  onStep: (width) => widget.place.replace(
-                                    widget.image.copyWith(
-                                      width: () => width >= 0.99 ? null : width,
-                                    ),
-                                  ),
-                                  onDrag: (dx) => setState(
-                                    () => _resizing =
-                                        ((_resizing ?? share) + dx / full)
-                                            .clamp(InlineImage.minWidth, 1.0),
-                                  ),
-                                  onEnd: () {
-                                    final width = _resizing;
-                                    setState(() => _resizing = null);
-                                    if (width == null) return;
-                                    widget.place.replace(
+                      child: GestureDetector(
+                        onTap: hasFile && onView != null
+                            ? () => onView(context, attachment!)
+                            : null,
+                        onLongPress: widget.readOnly
+                            ? null
+                            : () => widget.images._showMenu(
+                                context,
+                                widget.place,
+                                widget.image,
+                                hasFile ? path : null,
+                              ),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            picture,
+                            if (!widget.readOnly)
+                              Positioned(
+                                right: -8,
+                                bottom: -8,
+                                child: _ShownWhile(
+                                  editing: widget.images.editing,
+                                  child: _ResizeHandle(
+                                    share: share,
+                                    onStep: (width) => widget.place.replace(
                                       widget.image.copyWith(
                                         width: () =>
                                             width >= 0.99 ? null : width,
                                       ),
-                                    );
-                                  },
+                                    ),
+                                    onDrag: (dx) => setState(
+                                      () => _resizing =
+                                          ((_resizing ?? share) + dx / full)
+                                              .clamp(InlineImage.minWidth, 1.0),
+                                    ),
+                                    onEnd: () {
+                                      final width = _resizing;
+                                      setState(() => _resizing = null);
+                                      if (width == null) return;
+                                      widget.place.replace(
+                                        widget.image.copyWith(
+                                          width: () =>
+                                              width >= 0.99 ? null : width,
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -35,6 +35,12 @@ import '../editor/append_text.dart';
 import '../notes_controller.dart';
 import 'image_text_view.dart';
 
+/// How small pinching together shrinks a picture below filling the screen.
+const double _minSqueeze = 0.5;
+
+/// Let go below this and the viewer closes; above, the picture springs back.
+const double _closesBelow = 0.7;
+
 Future<void> showPictureViewer(
   BuildContext context, {
   required String noteId,
@@ -178,6 +184,23 @@ class _ViewerState extends ConsumerState<_Viewer>
   );
   Offset _drag = Offset.zero;
 
+  /// Fingers on the screen, by pointer.
+  final Map<int, Offset> _touches = {};
+
+  /// Two fingers came down: the gesture is the picture's to zoom, so the
+  /// swipes to close and to the next picture stay out of it until every
+  /// finger lifts.
+  bool _isPinching = false;
+  double _pinchFrom = 0;
+  double _scaleFrom = 1;
+
+  /// How far a pinch has shrunk the picture below filling the screen, which
+  /// the zoom itself doesn't go; 1 when not.
+  late final AnimationController _squeeze = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  )..addListener(() => setState(() {}));
+
   NoteAttachment get _current => widget.pictures[_index];
 
   @override
@@ -192,6 +215,7 @@ class _ViewerState extends ConsumerState<_Viewer>
   void dispose() {
     _pages.dispose();
     _pull.dispose();
+    _squeeze.dispose();
     for (final zoom in _zoom.values) {
       zoom.dispose();
     }
@@ -273,6 +297,11 @@ class _ViewerState extends ConsumerState<_Viewer>
       _close();
       return;
     }
+    _dragBack();
+  }
+
+  void _dragBack() {
+    if (_drag == Offset.zero) return;
     final from = _drag;
     final run = AnimationController(vsync: this);
     run.addListener(() {
@@ -283,6 +312,50 @@ class _ViewerState extends ConsumerState<_Viewer>
       });
     });
     run.springTo(1, spring: Spring.snappy).whenCompleteOrCancel(run.dispose);
+  }
+
+  double _spread() {
+    final points = _touches.values.take(2).toList();
+    return (points[0] - points[1]).distance;
+  }
+
+  void _touchDown(PointerDownEvent event) {
+    _touches[event.pointer] = event.position;
+    if (_touches.length != 2 || _isPinching) return;
+    // A swipe the first finger started gives way to the pinch.
+    _dragBack();
+    _squeeze.stop();
+    _pinchFrom = _spread();
+    _scaleFrom = _zoomOf(_current.id).value.getMaxScaleOnAxis();
+    setState(() => _isPinching = true);
+  }
+
+  void _touchMove(PointerMoveEvent event) {
+    if (!_touches.containsKey(event.pointer)) return;
+    _touches[event.pointer] = event.position;
+    if (!_isPinching || _touches.length < 2 || _pinchFrom <= 0) return;
+    final scale = _scaleFrom * _spread() / _pinchFrom;
+    _squeeze.value = scale.clamp(_minSqueeze, 1.0);
+  }
+
+  void _touchUp(PointerEvent event) {
+    if (_touches.remove(event.pointer) == null || !_isPinching) return;
+    if (_touches.length == 1) _letGoOfSqueeze();
+    if (_touches.isEmpty) setState(() => _isPinching = false);
+  }
+
+  void _letGoOfSqueeze() {
+    if (_squeeze.value >= 1) return;
+    if (_squeeze.value < _closesBelow) {
+      Haptics.light();
+      _close();
+      return;
+    }
+    _squeeze.springTo(1, spring: Spring.snappy)
+    // A spring stops near its end; the bars come back at exactly 1.
+    .whenComplete(() {
+      if (mounted) _squeeze.value = 1;
+    });
   }
 
   void _doubleTap(TapDownDetails at) {
@@ -518,10 +591,12 @@ class _ViewerState extends ConsumerState<_Viewer>
     final media = MediaQuery.of(context);
     final route = ModalRoute.of(context)!;
     final pulled = (_pull.value / 400).clamp(0.0, 1.0);
-    final shrink = 1 - 0.25 * pulled;
+    final squeezed = ((1 - _squeeze.value) / (1 - _minSqueeze)).clamp(0.0, 1.0);
+    final shrink = (1 - 0.25 * pulled) * _squeeze.value;
+    final swipes = !_zoomed && !_isPinching;
     final count = widget.pictures.length;
     const ink = AnchorTokens.colorMediaText;
-    final barsShown = !_isImmersive && pulled == 0;
+    final barsShown = !_isImmersive && pulled == 0 && squeezed == 0;
     // Detected tags need picture search on, a connection and an uploaded
     // picture.
     final canShowTags =
@@ -540,94 +615,105 @@ class _ViewerState extends ConsumerState<_Viewer>
             route.animation!.value,
           );
           return ColoredBox(
-            color: Colors.black.withValues(alpha: progress * (1 - pulled)),
+            color: Colors.black.withValues(
+              alpha: progress * (1 - pulled) * (1 - 0.5 * squeezed),
+            ),
             child: child,
           );
         },
         child: Stack(
           children: [
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _isImmersive = !_isImmersive),
-                onDoubleTapDown: hasPicture ? _doubleTap : null,
-                onDoubleTap: hasPicture ? () {} : null,
-                onVerticalDragUpdate: _zoomed ? null : _dragUpdate,
-                onVerticalDragEnd: _zoomed ? null : _dragEnd,
-                child: PageView.builder(
-                  controller: _pages,
-                  physics: _zoomed || _pull.value > 0
-                      ? const NeverScrollableScrollPhysics()
-                      : const BouncingScrollPhysics(),
-                  itemCount: count,
-                  onPageChanged: (i) {
-                    Haptics.selection();
-                    setState(() => _index = i);
-                    _fetch(i);
-                    if (i > 0) _fetch(i - 1);
-                    if (i < count - 1) _fetch(i + 1);
-                  },
-                  itemBuilder: (context, i) {
-                    final attachment = widget.pictures[i];
-                    final file = _files[attachment.id];
-                    final shape = shapes.of(attachment.id) ?? 1;
-                    final picture = file == null
-                        ? Center(
-                            child: _files.containsKey(attachment.id)
-                                ? const Spinner(
-                                    size: AnchorTokens.sizeIconLarge,
-                                    color: ink,
-                                  )
-                                : isOnline && _failedIds.contains(attachment.id)
-                                ? _LoadFailed(
-                                    name: attachment.originalFilename,
-                                    onRetry: () => _retry(attachment),
-                                  )
-                                : Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: 12,
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.cloudOff,
-                                        size:
-                                            36, // off-scale: art on the dark viewer
-                                        color: AnchorTokens.colorMediaFaint,
-                                      ),
-                                      Text(
-                                        context.l10n.pictureOffline,
-                                        style: AppTypography.secondary.copyWith(
-                                          color: AnchorTokens.colorMediaMuted,
+              child: Listener(
+                onPointerDown: _touchDown,
+                onPointerMove: _touchMove,
+                onPointerUp: _touchUp,
+                onPointerCancel: _touchUp,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _isImmersive = !_isImmersive),
+                  onDoubleTapDown: hasPicture ? _doubleTap : null,
+                  onDoubleTap: hasPicture ? () {} : null,
+                  onVerticalDragUpdate: swipes ? _dragUpdate : null,
+                  onVerticalDragEnd: swipes ? _dragEnd : null,
+                  child: PageView.builder(
+                    controller: _pages,
+                    physics: !swipes || _pull.value > 0
+                        ? const NeverScrollableScrollPhysics()
+                        : const BouncingScrollPhysics(),
+                    itemCount: count,
+                    onPageChanged: (i) {
+                      Haptics.selection();
+                      setState(() => _index = i);
+                      _fetch(i);
+                      if (i > 0) _fetch(i - 1);
+                      if (i < count - 1) _fetch(i + 1);
+                    },
+                    itemBuilder: (context, i) {
+                      final attachment = widget.pictures[i];
+                      final file = _files[attachment.id];
+                      final shape = shapes.of(attachment.id) ?? 1;
+                      final picture = file == null
+                          ? Center(
+                              child: _files.containsKey(attachment.id)
+                                  ? const Spinner(
+                                      size: AnchorTokens.sizeIconLarge,
+                                      color: ink,
+                                    )
+                                  : isOnline &&
+                                        _failedIds.contains(attachment.id)
+                                  ? _LoadFailed(
+                                      name: attachment.originalFilename,
+                                      onRetry: () => _retry(attachment),
+                                    )
+                                  : Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 12,
+                                      children: [
+                                        const Icon(
+                                          LucideIcons.cloudOff,
+                                          size:
+                                              36, // off-scale: art on the dark viewer
+                                          color: AnchorTokens.colorMediaFaint,
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                          )
-                        : InteractiveViewer(
-                            transformationController: _zoomOf(attachment.id),
-                            minScale: 1,
-                            maxScale: 4,
-                            panEnabled: _zoomed,
-                            child: Center(
-                              child: AspectRatio(
-                                aspectRatio: shape,
-                                child: Semantics(
-                                  container: true,
-                                  image: true,
-                                  label: attachment.originalFilename,
-                                  child: Hero(
-                                    tag: 'picture-${attachment.id}',
-                                    child: _Picture(file: file),
+                                        Text(
+                                          context.l10n.pictureOffline,
+                                          style: AppTypography.secondary
+                                              .copyWith(
+                                                color: AnchorTokens
+                                                    .colorMediaMuted,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                            )
+                          : InteractiveViewer(
+                              transformationController: _zoomOf(attachment.id),
+                              minScale: 1,
+                              maxScale: 4,
+                              panEnabled: _zoomed,
+                              child: Center(
+                                child: AspectRatio(
+                                  aspectRatio: shape,
+                                  child: Semantics(
+                                    container: true,
+                                    image: true,
+                                    label: attachment.originalFilename,
+                                    child: Hero(
+                                      tag: 'picture-${attachment.id}',
+                                      child: _Picture(file: file),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                    if (i != _index) return picture;
-                    return Transform.translate(
-                      offset: _drag,
-                      child: Transform.scale(scale: shrink, child: picture),
-                    );
-                  },
+                            );
+                      if (i != _index) return picture;
+                      return Transform.translate(
+                        offset: _drag,
+                        child: Transform.scale(scale: shrink, child: picture),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
