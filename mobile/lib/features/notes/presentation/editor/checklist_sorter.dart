@@ -144,8 +144,9 @@ class ChecklistSorter {
 
   /// The change that ticks or unticks the item whose line break is at
   /// [newlineOffset] and, when sorting is on, moves it to its place in the
-  /// same step, with [selection] carried along.
-  ({Delta change, TextSelection selection}) toggleNow(
+  /// same step, with [selection] carried along. `lineStart` is where the item
+  /// starts afterwards.
+  ({Delta change, TextSelection selection, int lineStart}) toggleNow(
     int newlineOffset, {
     required bool checked,
     required TextSelection selection,
@@ -157,13 +158,31 @@ class ChecklistSorter {
             ? Attribute.checked.value
             : Attribute.unchecked.value,
       });
-    if (!_isEnabled()) return (change: check, selection: selection);
+    final stays = (
+      change: check,
+      selection: selection,
+      lineStart: _controller.document
+          .queryChild(newlineOffset)
+          .node!
+          .documentOffset,
+    );
+    if (!_isEnabled()) return stays;
     final document = Document.fromDelta(_controller.document.toDelta())
       ..compose(check, ChangeSource.local);
     final sort = _sortOf(newlineOffset, document);
-    if (sort == null) return (change: check, selection: selection);
+    if (sort == null) return stays;
     final (move, kept) = _moveOf(document, sort, selection);
-    return (change: check.compose(move), selection: kept);
+    final (:lines, :lineIndex, :groupStart, :order) = sort;
+    return (
+      change: check.compose(move),
+      selection: kept,
+      lineStart: order
+          .takeWhile((index) => index != lineIndex)
+          .fold(
+            lines[groupStart].startOffset,
+            (start, index) => start + lines[index].length,
+          ),
+    );
   }
 
   void _sortToggledLine(int newlineOffset) {
