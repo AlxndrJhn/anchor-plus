@@ -294,12 +294,14 @@ class _NoteLockScreenState extends ConsumerState<NoteLockScreen> {
             padding: EdgeInsets.only(top: top),
             child: Center(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  AnchorTokens.spaceGutterPhone,
-                  density.space24,
-                  AnchorTokens.spaceGutterPhone,
-                  context.safeBottom + density.space24,
-                ),
+                padding:
+                    EdgeInsets.fromLTRB(
+                      AnchorTokens.spaceGutterPhone,
+                      density.space24,
+                      AnchorTokens.spaceGutterPhone,
+                      context.safeBottom + density.space24,
+                    ) +
+                    context.safeSides,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

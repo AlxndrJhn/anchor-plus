@@ -775,12 +775,14 @@ class _Tools extends StatelessWidget {
         border: Border(top: BorderSide(color: colors.appDivider)),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AnchorTokens.spaceGutterPhone,
-          context.density.space12,
-          AnchorTokens.spaceGutterPhone,
-          MediaQuery.paddingOf(context).bottom + context.density.space12,
-        ),
+        padding:
+            EdgeInsets.fromLTRB(
+              AnchorTokens.spaceGutterPhone,
+              context.density.space12,
+              AnchorTokens.spaceGutterPhone,
+              MediaQuery.paddingOf(context).bottom + context.density.space12,
+            ) +
+            context.safeSides,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: context.density.space8,

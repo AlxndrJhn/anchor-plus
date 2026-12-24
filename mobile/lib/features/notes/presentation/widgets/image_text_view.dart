@@ -287,12 +287,14 @@ class _ImageTextViewState extends State<ImageTextView> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              AnchorTokens.spaceGutterPhone,
-              context.density.space12,
-              AnchorTokens.spaceGutterPhone,
-              media.padding.bottom + context.density.space12,
-            ),
+            padding:
+                EdgeInsets.fromLTRB(
+                  AnchorTokens.spaceGutterPhone,
+                  context.density.space12,
+                  AnchorTokens.spaceGutterPhone,
+                  media.padding.bottom + context.density.space12,
+                ) +
+                context.safeSides,
             child: Wrap(
               alignment: WrapAlignment.center,
               spacing: 8,

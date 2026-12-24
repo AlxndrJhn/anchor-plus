@@ -1,6 +1,8 @@
 import 'package:anchor/core/theme/app_theme.dart';
 import 'package:anchor/core/widgets/anchor_sheet.dart';
 import 'package:anchor/core/widgets/app_buttons.dart';
+import 'package:anchor/core/widgets/grouped_list.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../semantics_helpers.dart';
 
 Widget opener(Widget sheet, {ValueChanged<Object?>? onResult}) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.light().copyWith(platform: defaultTargetPlatform),
   home: Scaffold(
     body: Builder(
       builder: (context) => Center(
@@ -356,4 +358,39 @@ void main() {
     expect([discard.width, again.width], [save.width, save.width]);
     expect(cutLabels(tester), isEmpty);
   });
+
+  // iPhone Duo open: the status bar takes an 84 wide column on the right.
+  testWidgets(
+    'a sheet keeps its content clear of a side inset',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(951 * 3, 669 * 3)
+        ..devicePixelRatio = 3
+        ..padding = const FakeViewPadding(right: 84 * 3, bottom: 34 * 3);
+      addTearDown(tester.view.reset);
+      const body = Key('body');
+      await tester.pumpWidget(opener(const SizedBox(key: body, height: 200)));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final sheet = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(SheetSurface),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final isFloating = defaultTargetPlatform == TargetPlatform.iOS;
+      expect(sheet.right, isFloating ? 951 - 84 - 8 : 951);
+      expect(
+        tester.getRect(find.byKey(body)).right,
+        lessThanOrEqualTo(951 - 84),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 }

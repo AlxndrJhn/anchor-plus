@@ -255,12 +255,15 @@ class _PageScanScreenState extends State<PageScanScreen> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              AnchorTokens.spaceGutterPhone,
-              context.density.space12,
-              AnchorTokens.spaceGutterPhone,
-              MediaQuery.paddingOf(context).bottom + context.density.space12,
-            ),
+            padding:
+                EdgeInsets.fromLTRB(
+                  AnchorTokens.spaceGutterPhone,
+                  context.density.space12,
+                  AnchorTokens.spaceGutterPhone,
+                  MediaQuery.paddingOf(context).bottom +
+                      context.density.space12,
+                ) +
+                context.safeSides,
             child: Wrap(
               alignment: WrapAlignment.center,
               spacing: 8,

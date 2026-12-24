@@ -250,12 +250,14 @@ class _Controls extends StatelessWidget {
         ),
     ];
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AnchorTokens.spaceGutterPhone,
-        0,
-        AnchorTokens.spaceGutterPhone,
-        MediaQuery.paddingOf(context).bottom + context.density.space12,
-      ),
+      padding:
+          EdgeInsets.fromLTRB(
+            AnchorTokens.spaceGutterPhone,
+            0,
+            AnchorTokens.spaceGutterPhone,
+            MediaQuery.paddingOf(context).bottom + context.density.space12,
+          ) +
+          context.safeSides,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 12,

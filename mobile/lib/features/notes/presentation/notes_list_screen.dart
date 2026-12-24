@@ -899,7 +899,8 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
               // Far down the list, a way back to the top, over the New note
               // button.
               Positioned(
-                right: 14, // off-scale: lines up with the bottom bar's edge
+                // Level with the bottom bar's edge.
+                right: context.safeSides.right + 14, // off-scale: as above
                 bottom:
                     context.safeBottom +
                     8 + // off-scale: the bottom bar's offset

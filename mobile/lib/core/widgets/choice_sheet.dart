@@ -64,33 +64,38 @@ Future<T?> showChoiceSheet<T>(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: sheet.density.space16,
               children: [
-                for (final group in groups)
-                  if (group.isNotEmpty)
-                    GroupedList(
-                      children: [
-                        for (final choice in group)
-                          GroupedListTile(
-                            icon: choice.icon,
-                            label: choice.label,
-                            subtitle: choice.subtitle,
-                            value: choice.detail,
-                            showChevron: choice.showChevron,
-                            isDanger: choice.isDanger,
-                            enabled: choice.enabled,
-                            checked: choice.checked,
-                            onTap: () => Navigator.of(sheet).pop(choice.value),
-                          ),
-                      ],
-                    ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: sheet.density.space16,
+                  children: [
+                    for (final group in groups)
+                      if (group.isNotEmpty)
+                        GroupedList(
+                          children: [
+                            for (final choice in group)
+                              GroupedListTile(
+                                icon: choice.icon,
+                                label: choice.label,
+                                subtitle: choice.subtitle,
+                                value: choice.detail,
+                                showChevron: choice.showChevron,
+                                isDanger: choice.isDanger,
+                                enabled: choice.enabled,
+                                checked: choice.checked,
+                                onTap: () =>
+                                    Navigator.of(sheet).pop(choice.value),
+                              ),
+                          ],
+                        ),
+                  ],
+                ),
+                const SheetBottomSpace(),
               ],
             ),
           ),
         ),
-        const SheetBottomSpace(),
       ],
     ),
   );

@@ -138,6 +138,7 @@ class _EditorToolButtonState extends State<EditorToolButton> {
       verticalOffset:
           AnchorTokens.sizeControlMedium * (widget.rowsAbove + 0.5) +
           AnchorTokens.space8,
+      positionDelegate: context.safeTooltipPosition,
       excludeFromSemantics: true,
       enableFeedback: false,
       onTriggered: Haptics.medium,

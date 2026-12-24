@@ -532,13 +532,15 @@ class _MultiShotCameraScreenState extends State<MultiShotCameraScreen>
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      24,
-                      context.density.space16,
-                      24,
-                      MediaQuery.paddingOf(context).bottom +
-                          context.density.space24,
-                    ),
+                    padding:
+                        EdgeInsets.fromLTRB(
+                          24,
+                          context.density.space16,
+                          24,
+                          MediaQuery.paddingOf(context).bottom +
+                              context.density.space24,
+                        ) +
+                        context.safeSides,
                     child: _buildControls(),
                   ),
                 ],

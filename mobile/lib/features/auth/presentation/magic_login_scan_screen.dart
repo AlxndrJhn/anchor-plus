@@ -208,12 +208,15 @@ class _MagicLoginScanScreenState extends State<MagicLoginScanScreen>
           ),
           Expanded(child: Center(child: _buildPreview())),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              context.density.space16,
-              24,
-              MediaQuery.paddingOf(context).bottom + context.density.space24,
-            ),
+            padding:
+                EdgeInsets.fromLTRB(
+                  24,
+                  context.density.space16,
+                  24,
+                  MediaQuery.paddingOf(context).bottom +
+                      context.density.space24,
+                ) +
+                context.safeSides,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: context.density.space8,

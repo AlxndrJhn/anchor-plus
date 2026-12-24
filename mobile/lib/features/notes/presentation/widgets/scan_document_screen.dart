@@ -329,12 +329,14 @@ class _ScanDocumentScreenState extends State<ScanDocumentScreen> {
           ),
           Expanded(
             child: ReorderableListView.builder(
-              padding: EdgeInsets.fromLTRB(
-                AnchorTokens.spaceGutterPhone,
-                8,
-                AnchorTokens.spaceGutterPhone,
-                24,
-              ),
+              padding:
+                  EdgeInsets.fromLTRB(
+                    AnchorTokens.spaceGutterPhone,
+                    8,
+                    AnchorTokens.spaceGutterPhone,
+                    24,
+                  ) +
+                  context.safeSides,
               buildDefaultDragHandles: false,
               header: Padding(
                 padding: const EdgeInsets.only(bottom: 16),
@@ -370,12 +372,15 @@ class _ScanDocumentScreenState extends State<ScanDocumentScreen> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              AnchorTokens.spaceGutterPhone,
-              8,
-              AnchorTokens.spaceGutterPhone,
-              MediaQuery.paddingOf(context).bottom + context.density.space12,
-            ),
+            padding:
+                EdgeInsets.fromLTRB(
+                  AnchorTokens.spaceGutterPhone,
+                  8,
+                  AnchorTokens.spaceGutterPhone,
+                  MediaQuery.paddingOf(context).bottom +
+                      context.density.space12,
+                ) +
+                context.safeSides,
             child: Row(
               spacing: 8,
               children: [
