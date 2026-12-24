@@ -256,7 +256,7 @@ Delta _buildSpanMoveDelta(
       delta.slice(sourceStart, sourceEnd - 1).toList().forEach(move.push);
       move.retain(
         1,
-        _attributeDiff(
+        attributeDiff(
           belowLast.newlineAttributes,
           lines[fromEnd].newlineAttributes,
         ),
@@ -280,7 +280,7 @@ Delta _buildSpanMoveDelta(
         ..delete(sourceLength)
         ..retain(
           1,
-          _attributeDiff(
+          attributeDiff(
             lines[fromEnd].newlineAttributes,
             lineAbove.newlineAttributes,
           ),
@@ -517,7 +517,7 @@ Delta? buildDeleteCheckedDelta(List<ParsedLine> lines) {
     ..delete(finalNewline - keptNewline)
     ..retain(
       1,
-      _attributeDiff(
+      attributeDiff(
         last.newlineAttributes,
         kept == null
             ? {Attribute.list.key: Attribute.unchecked.value}
@@ -545,7 +545,7 @@ List<int> _indentsWithoutChecked(List<ParsedLine> lines) {
   return indents;
 }
 
-Map<String, dynamic>? _attributeDiff(
+Map<String, dynamic>? attributeDiff(
   Map<String, dynamic>? from,
   Map<String, dynamic>? to,
 ) {

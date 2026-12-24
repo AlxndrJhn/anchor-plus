@@ -41,6 +41,7 @@ import 'line_kind.dart';
 import 'list_markers.dart';
 import 'markdown_shortcuts.dart';
 import 'plain_insert_rule.dart';
+import 'remote_change.dart';
 import 'remote_cursors.dart';
 import 'slash_hint.dart';
 import 'text_formats.dart';
@@ -283,7 +284,9 @@ class RichTextEditorState extends State<RichTextEditor>
 
   /// Someone else's change: the caret stays with the text it's beside, the
   /// keyboard stays as it is, and it isn't for this person's undo.
-  void applyRemote(Delta change) {
+  void applyRemote(Delta remote) {
+    final change = keepingLastBreak(_controller.document.toDelta(), remote);
+    if (change.isEmpty) return;
     final selection = _controller.selection;
     final moved = selection.copyWith(
       baseOffset: change.transformPosition(selection.baseOffset, force: false),

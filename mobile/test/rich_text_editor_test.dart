@@ -13,6 +13,7 @@ import 'package:anchor/features/notes/presentation/editor/line_kind.dart';
 import 'package:anchor/features/notes/presentation/editor/rich_text_editor.dart';
 import 'package:anchor/features/notes/presentation/editor/slash_hint.dart';
 import 'package:anchor/features/notes/presentation/editor/text_formats.dart';
+import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -165,6 +166,29 @@ void main() {
     );
     return (state, focusNode);
   }
+
+  testWidgets('items still tick after someone else adds one at the end', (
+    tester,
+  ) async {
+    final (state, _) = await pumpEditor(tester, content: _checklistOf(3));
+    final document = state.controller.document;
+    state.applyRemote(
+      Delta()
+        ..retain(document.length)
+        ..insert('\n', {'list': 'unchecked'}),
+    );
+    await tester.pump();
+    expect(document.toPlainText(), 'item 0\nitem 1\nitem 2\n\n');
+
+    await tester.tap(checkboxSlot(2));
+    await tester.pumpAndSettle();
+    expect(document.toPlainText(), 'item 0\nitem 1\n\nitem 2\n');
+    expect(document.root.toDelta(), document.toDelta());
+
+    state.controller.undo();
+    await tester.pumpAndSettle();
+    expect(document.toPlainText(), 'item 0\nitem 1\nitem 2\n\n');
+  });
 
   testWidgets('focusEnd focuses and moves the caret to the end', (
     tester,
