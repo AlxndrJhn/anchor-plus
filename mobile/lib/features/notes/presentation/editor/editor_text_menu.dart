@@ -6,6 +6,10 @@ import 'package:flutter_quill/flutter_quill.dart';
 // Reads pictures from the clipboard; flutter_quill exports it for this.
 // ignore: experimental_member_use
 import 'package:flutter_quill/internal.dart' show ClipboardServiceProvider;
+// Quill doesn't export its lines' render object.
+// ignore: implementation_imports
+import 'package:flutter_quill/src/editor/widgets/box.dart'
+    show RenderEditableBox;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/text_menu/android_text_menu.dart';
@@ -100,6 +104,10 @@ class _EditorTextMenuState extends State<EditorTextMenu> {
   /// found one.
   Uint8List? _picture;
 
+  /// What the menu last showed, kept while the text is laid out again.
+  Widget _shown = const SizedBox.shrink();
+  bool _isWaitingForLayout = false;
+
   QuillRawEditorState get _editor => widget.editor;
 
   @override
@@ -168,11 +176,57 @@ class _EditorTextMenuState extends State<EditorTextMenu> {
     );
   }
 
+  /// Whether the line at [offset] is laid out. One that just changed, such as
+  /// a checklist item ticked with the menu open, isn't until the frame ends,
+  /// and Quill throws when asked where it is.
+  bool _isLaidOut(int offset) {
+    Node? node = _editor.controller.document.root;
+    RenderObject box = _editor.renderEditor;
+    var rest = offset;
+    while (true) {
+      final child = switch (node) {
+        final Root root => root.queryChild(rest, false),
+        final Block block => block.queryChild(rest, false),
+        _ => null,
+      };
+      if (child == null) return true;
+      RenderEditableBox? found;
+      box.visitChildren((other) {
+        if (other is RenderEditableBox && other.container == child.node) {
+          found = other;
+        }
+      });
+      final next = found;
+      if (next == null || !next.hasSize) return false;
+      node = child.node;
+      rest = child.offset;
+      box = next;
+    }
+  }
+
+  void _rebuildAfterLayout() {
+    if (_isWaitingForLayout) return;
+    _isWaitingForLayout = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _isWaitingForLayout = false;
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = _editor.textEditingValue;
     final selection = value.selection;
-    if (!selection.isValid) return const SizedBox.shrink();
+    if (!selection.isValid) return _shown = const SizedBox.shrink();
+    if (!_isLaidOut(selection.start) || !_isLaidOut(selection.end)) {
+      _rebuildAfterLayout();
+      return _shown;
+    }
+    return _shown = _buildMenu(context, value);
+  }
+
+  Widget _buildMenu(BuildContext context, TextEditingValue value) {
+    final selection = value.selection;
     final selected = selection.textInside(value.text);
     final hasText =
         !selection.isCollapsed &&

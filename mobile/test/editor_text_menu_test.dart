@@ -317,6 +317,50 @@ void main() {
       );
     }, variant: android);
 
+    testWidgets('the menu follows its words when a tick moves their item', (
+      tester,
+    ) async {
+      final platform = _Platform(tester);
+      final state = await pumpEditor(
+        tester,
+        content: jsonEncode({
+          'ops': [
+            {'insert': 'List\n'},
+            for (final text in ['one', 'two', 'three']) ...[
+              {'insert': text},
+              {
+                'insert': '\n',
+                'attributes': {'list': 'unchecked'},
+              },
+            ],
+          ],
+        }),
+      );
+      await select(tester, state, wordIn(state, 'tw'));
+      final top = platform.lastShow['top']! as double;
+
+      // The menu is due to be built again in the frame the tick lands in.
+      state.controller.updateSelection(
+        wordIn(state, 'two'),
+        ChangeSource.local,
+      );
+      await tester.pump();
+      await tester.tap(
+        find
+            .byWidgetPredicate(
+              (w) => w is Semantics && w.properties.checked != null,
+            )
+            .first,
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+
+      expect(state.getPlainText(), 'List\ntwo\nthree\none');
+      expect(state.controller.selection, wordIn(state, 'two'));
+      expect(platform.lastShow['top'], lessThan(top));
+    }, variant: android);
+
     testWidgets('no menu while the selection is out of view', (tester) async {
       final platform = _Platform(tester);
       final state = await pumpEditor(
