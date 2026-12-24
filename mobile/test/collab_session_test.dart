@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:anchor/features/notes/data/collab/collab_session.dart';
+import 'package:clock/clock.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -428,6 +429,59 @@ void main() {
       expect(peers.single.index, 6);
     });
   });
+
+  test(
+    'counts someone as active when they type or move, not when others do',
+    () {
+      fakeAsync((async) {
+        var peers = <CollabPeer>[];
+        final (_, editor) = open(
+          events: CollabEvents(onPeers: (next) => peers = next),
+        );
+        async.flushMicrotasks();
+        final socket = server.sockets.single;
+        Duration idle() => clock.now().difference(peers.single.activeAt);
+        void op(int rev, String? by) => socket.deliver({
+          't': 'op',
+          'rev': rev,
+          'by': by,
+          'ops': [
+            {'insert': 'Z'},
+          ],
+        });
+        socket.deliver({
+          't': 'peer',
+          'id': 'p',
+          'name': 'Guest',
+          'canEdit': true,
+          'index': 3,
+          'length': 0,
+          'rev': 0,
+          'idleMs': 4000,
+        });
+        expect(idle(), const Duration(seconds: 4));
+
+        editor.type(Delta()..insert('AB'));
+        op(2, 'q');
+        op(3, null);
+        expect(idle(), const Duration(seconds: 4));
+
+        op(4, 'p');
+        expect(idle(), Duration.zero);
+
+        async.elapse(const Duration(seconds: 3));
+        socket.deliver({
+          't': 'cursor',
+          'id': 'p',
+          'index': 1,
+          'length': 0,
+          'rev': 4,
+          'idleMs': 0,
+        });
+        expect(idle(), Duration.zero);
+      });
+    },
+  );
 
   group('the vectors from the server', () {
     final vectors =

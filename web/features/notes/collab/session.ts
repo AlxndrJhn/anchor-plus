@@ -25,6 +25,8 @@ export interface CollabPeer {
   index: number | null;
   length: number;
   rev: number;
+  /** When they last typed or moved their caret, by this device's clock. */
+  activeAt: number;
 }
 
 export interface CollabEditor {
@@ -422,6 +424,7 @@ export class CollabSession {
         this.updatePending();
         break;
       case "op":
+        this.markActive(message.by);
         this.remote(new Delta(message.ops as Op[]), message.rev);
         break;
       case "peer":
@@ -442,6 +445,7 @@ export class CollabSession {
               : here.transformPosition(message.index);
           peer.length = message.length ?? 0;
           peer.rev = message.rev;
+          peer.activeAt = this.activeAtFrom(message);
           this.tellPeers();
         }
         break;
@@ -481,7 +485,21 @@ export class CollabSession {
       index: message.index ?? null,
       length: message.length ?? 0,
       rev: message.rev ?? 0,
+      activeAt: this.activeAtFrom(message),
     };
+  }
+
+  // A server from before this was sent counts everyone as active.
+  private activeAtFrom(message: ServerMessage): number {
+    return Date.now() - (message.idleMs ?? 0);
+  }
+
+  // Typing sends no caret of its own. Null: a change from outside the session.
+  // Undefined: an older server, which doesn't say who typed.
+  private markActive(by: string | null | undefined): void {
+    for (const peer of this.peers.values()) {
+      if (by === undefined || peer.id === by) peer.activeAt = Date.now();
+    }
   }
 
   private pendingChange(): Delta {

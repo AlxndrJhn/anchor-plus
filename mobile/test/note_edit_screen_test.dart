@@ -42,6 +42,7 @@ import 'package:anchor/features/settings/presentation/editor_preferences_control
 import 'package:anchor/features/tags/data/repository/tags_repository.dart';
 import 'package:anchor/features/tags/domain/tag.dart';
 import 'package:anchor/features/tags/presentation/tags_controller.dart';
+import 'package:clock/clock.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/services.dart';
@@ -2285,7 +2286,8 @@ void main() {
     testWidgets("others' carets paint, wherever they point", (tester) async {
       await startWriting(tester);
       final peers = editor(tester).widget.collabPeers!;
-      peers.value = const [
+      final now = clock.now();
+      peers.value = [
         CollabPeer(
           id: 'a',
           name: 'Guest',
@@ -2293,6 +2295,7 @@ void main() {
           index: 1,
           length: 0,
           rev: 0,
+          activeAt: now,
         ),
         CollabPeer(
           id: 'b',
@@ -2301,6 +2304,7 @@ void main() {
           index: 0,
           length: 2,
           rev: 0,
+          activeAt: now,
         ),
         // Past the end, as a caret can be for a moment.
         CollabPeer(
@@ -2310,6 +2314,7 @@ void main() {
           index: 99,
           length: 5,
           rev: 0,
+          activeAt: now,
         ),
       ];
       await settle(tester);
@@ -2319,8 +2324,17 @@ void main() {
           .map((paint) => paint.foregroundPainter)
           .whereType<RemoteCursorsPainter>();
       expect(painter, hasLength(1));
-      // Names go after a while; the timers end with the screen.
+      final recent = painter.single.recent;
+      final peer = peers.value.first;
+      expect(recent.showsName(peer), isTrue);
       await tester.pump(const Duration(seconds: 3));
+      expect(recent.showsName(peer), isFalse);
+      expect(recent.showsCaret(peer), isTrue);
+      var repaints = 0;
+      recent.addListener(() => repaints++);
+      await tester.pump(const Duration(seconds: 7));
+      expect(recent.showsCaret(peer), isFalse);
+      expect(repaints, 1);
     });
 
     testWidgets('typing that leaves the tools as they were keeps the bar, '

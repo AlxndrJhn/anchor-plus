@@ -547,6 +547,46 @@ describe("CollabSession", () => {
     socket.deliver({ t: "op", rev: 2, ops: [{ insert: "Z" }] });
     expect(peers[0].index).toBe(6);
   });
+
+  it("counts someone as active when they type or move, not when others do", async () => {
+    const { session, editor } = await open();
+    const socket = server.sockets[0];
+    let peers: CollabPeer[] = [];
+    session.listenToPeers((next) => {
+      peers = next;
+    });
+    const idle = () => Date.now() - peers[0].activeAt;
+    socket.deliver({
+      t: "peer",
+      id: "p",
+      name: "Guest",
+      canEdit: true,
+      index: 3,
+      length: 0,
+      rev: 0,
+      idleMs: 4_000,
+    });
+    expect(idle()).toBe(4_000);
+
+    editor.type(new Delta().insert("AB"));
+    socket.deliver({ t: "op", rev: 2, by: "q", ops: [{ insert: "Z" }] });
+    socket.deliver({ t: "op", rev: 3, by: null, ops: [{ insert: "Z" }] });
+    expect(idle()).toBe(4_000);
+
+    socket.deliver({ t: "op", rev: 4, by: "p", ops: [{ insert: "Z" }] });
+    expect(idle()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    socket.deliver({
+      t: "cursor",
+      id: "p",
+      index: 1,
+      length: 0,
+      rev: 4,
+      idleMs: 0,
+    });
+    expect(idle()).toBe(0);
+  });
 });
 
 describe("the shared vectors", () => {

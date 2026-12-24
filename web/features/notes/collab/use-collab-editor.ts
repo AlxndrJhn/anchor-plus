@@ -14,7 +14,9 @@ const COLORS = [
   "#6d28d9",
   "#a16207",
 ];
+/** How long after someone last typed or moved their caret these still show. */
 const LABEL_SHOWS_MS = 2_500;
+const CARET_SHOWS_MS = 10_000;
 
 export const colorOfPeer = (id: string) => {
   let hash = 0;
@@ -45,11 +47,10 @@ interface QuillLike {
   off: (event: string, handler: (...args: never[]) => void) => unknown;
 }
 
-/** Everyone else's caret and selection, drawn over the editor. */
-class CursorLayer {
+/** The caret and selection of everyone else who's active, over the editor. */
+export class CursorLayer {
   private readonly layer = document.createElement("div");
-  private readonly seen = new Map<string, string>();
-  private readonly labelTimers = new Map<string, number>();
+  private expiry: number | undefined;
   private peers: CollabPeer[] = [];
   private readonly resize = new ResizeObserver(() => this.draw());
 
@@ -73,32 +74,32 @@ class CursorLayer {
 
   setPeers(peers: CollabPeer[]) {
     this.peers = peers;
-    for (const peer of peers) {
-      const where = `${peer.index}:${peer.length}`;
-      if (peer.index !== null && this.seen.get(peer.id) !== where) {
-        this.seen.set(peer.id, where);
-        this.showLabel(peer.id);
-      }
-    }
     this.draw();
   }
 
-  private showLabel(id: string) {
-    window.clearTimeout(this.labelTimers.get(id));
-    this.labelTimers.set(
-      id,
-      window.setTimeout(() => {
-        this.labelTimers.delete(id);
-        this.draw();
-      }, LABEL_SHOWS_MS),
-    );
+  /** Draws again when the next name or caret has shown for long enough. */
+  private scheduleExpiry(now: number) {
+    window.clearTimeout(this.expiry);
+    const left = this.peers
+      .flatMap(({ activeAt }) => [
+        activeAt + LABEL_SHOWS_MS - now,
+        activeAt + CARET_SHOWS_MS - now,
+      ])
+      .filter((ms) => ms > 0);
+    this.expiry = left.length
+      ? window.setTimeout(() => this.draw(), Math.min(...left))
+      : undefined;
   }
 
   draw() {
+    const now = Date.now();
+    this.scheduleExpiry(now);
     this.layer.replaceChildren();
     const textLength = this.quill.getLength();
     for (const peer of this.peers) {
       if (peer.index === null || !peer.canEdit) continue;
+      const idle = now - peer.activeAt;
+      if (idle >= CARET_SHOWS_MS) continue;
       const index = Math.min(peer.index, textLength - 1);
       const length = Math.min(peer.length, textLength - 1 - index);
       const color = colorOfPeer(peer.id);
@@ -117,7 +118,7 @@ class CursorLayer {
         borderRadius: "1px",
       });
       mark.dataset.collabCaret = peer.id;
-      if (this.labelTimers.has(peer.id)) {
+      if (idle < LABEL_SHOWS_MS) {
         const label = document.createElement("div");
         label.textContent = peer.name;
         Object.assign(label.style, {
@@ -166,7 +167,7 @@ class CursorLayer {
 
   destroy() {
     this.resize.disconnect();
-    for (const timer of this.labelTimers.values()) window.clearTimeout(timer);
+    window.clearTimeout(this.expiry);
     this.layer.remove();
   }
 }

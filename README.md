@@ -43,7 +43,7 @@ Actions"; the workflow is `.github/workflows/pages.yml`, and
 | **Notes and lists** | | |
 | Drag notes to arrange them, as in Google Keep: the others make room as you drag, and a moved note stays put until it is edited again (Android: hold a card, then drag). On the web the first drag switches to a Custom order (with Undo) that edits never change; dropping a note into or out of Pinned pins or unpins it; on a touch screen a card lifts after a short hold (a quick swipe still scrolls), and list rows drag by their grip | ✓ | ✓ |
 | A Select button for choosing several notes; holding a card without moving still selects it | | ✓ |
-| Edit a note together, live: text merges as people type, and everyone's cursor shows, with their name (a public link's visitors see no names). Without a connection, edits sync as usual | ✓ | ✓ |
+| Edit a note together, live: text merges as people type, and everyone's cursor shows, with their name, until 10 seconds after they last typed or moved it (a public link's visitors see no names). Without a connection, edits sync as usual | ✓ | ✓ |
 | A note with a public link says so: a globe on its card, and in the open note whether anyone with the link can view or edit it | ✓ | ✓ |
 | Make a copy of a note, with its pictures and attachments | ✓ | ✓ |
 | Freeze a note: nobody can change, trash or delete it until its owner unfreezes it (freezing needs a connection) | ✓ | ✓ |

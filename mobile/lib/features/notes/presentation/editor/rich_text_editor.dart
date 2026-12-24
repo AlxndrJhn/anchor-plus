@@ -165,7 +165,7 @@ class RichTextEditorState extends State<RichTextEditor>
   late final EditorMenuReopener _menuReopener;
   final GlobalKey _stackKey = GlobalKey();
   final ValueNotifier<int> _paintTick = ValueNotifier(0);
-  final RecentlyMovedPeers _recentPeers = RecentlyMovedPeers();
+  final RecentlyActivePeers _recentPeers = RecentlyActivePeers();
   final ValueNotifier<String?> _slashQuery = ValueNotifier(null);
 
   /// Null once the text is edited.
