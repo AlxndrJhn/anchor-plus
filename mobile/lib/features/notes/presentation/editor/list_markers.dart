@@ -59,8 +59,7 @@ Widget? buildListMarker(
   required ChecklistDragController drag,
   required void Function(Line line, bool checked) onToggle,
   required bool Function(Line line) wasJustChecked,
-  required bool isFolded,
-  required VoidCallback onFold,
+  required void Function(Line line) onFold,
   required void Function(Line line) onAddItem,
   required bool isDragged,
 }) {
@@ -79,6 +78,7 @@ Widget? buildListMarker(
   final muted = palette.muted;
   final endGap = role?.endsList ?? false ? typography.listEndGap : 0.0;
   final checkedBelow = role?.checkedBelow ?? 0;
+  final isFolded = role?.isFolded ?? false;
   final canAdd = canEdit && (role?.isAllChecked ?? false);
   final foldGap = checkedBelow > 0
       ? AnchorTokens.sizeControlMedium * (canAdd ? 2 : 1)
@@ -93,7 +93,7 @@ Widget? buildListMarker(
               count: checkedBelow,
               isFolded: isFolded,
               color: muted,
-              onTap: onFold,
+              onTap: () => onFold(line),
             );
             if (!canAdd) return fold;
             return Column(

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:anchor/core/theme/tokens/anchor_tokens.dart';
+import 'package:anchor/features/notes/domain/folded_checklists.dart';
 import 'package:anchor/features/notes/presentation/editor/checklist_fold.dart';
 import 'package:anchor/features/notes/presentation/editor/document_lines.dart';
 import 'package:anchor/features/notes/presentation/editor/editor_palette.dart';
@@ -86,7 +87,7 @@ void main() {
     required String content,
     bool canEdit = true,
     bool sortChecklistItems = false,
-    bool isCheckedFolded = false,
+    FoldedChecklists folded = FoldedChecklists.none,
     Rect? visibleArea,
     VoidCallback? onChanged,
   }) async {
@@ -99,7 +100,7 @@ void main() {
           focusNode: focusNode,
           canEdit: canEdit,
           sortChecklistItems: sortChecklistItems,
-          isCheckedFolded: isCheckedFolded,
+          foldedChecklists: folded,
           visibleArea: visibleArea == null ? null : () => visibleArea,
           onChanged: onChanged,
           scrollController: scroll,
@@ -696,7 +697,7 @@ void main() {
         ('d', 'checked'),
       ]),
       sortChecklistItems: true,
-      isCheckedFolded: true,
+      folded: const FoldedChecklists.all(),
     );
 
     final gesture = await startDrag(tester, checkboxSlot(0));

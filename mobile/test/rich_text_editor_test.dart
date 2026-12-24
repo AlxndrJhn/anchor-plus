@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:anchor/core/search/search_pattern.dart';
 import 'package:anchor/core/theme/legacy_material_bridge.dart';
 import 'package:anchor/core/theme/tokens/anchor_tokens.dart';
+import 'package:anchor/features/notes/domain/folded_checklists.dart';
 import 'package:anchor/features/notes/presentation/editor/date_command.dart';
 import 'package:anchor/features/notes/presentation/editor/document_lines.dart';
 import 'package:anchor/features/notes/presentation/editor/editor_format.dart';
@@ -132,8 +133,8 @@ void main() {
     bool hasSlashHint = false,
     ValueChanged<bool>? onBlankChanged,
     ValueChanged<String>? onBackspaceAtStart,
-    bool isCheckedFolded = false,
-    ValueChanged<bool>? onCheckedFoldChanged,
+    FoldedChecklists folded = FoldedChecklists.none,
+    ValueChanged<FoldedChecklists>? onFoldedChecklistsChanged,
     void Function(UndoableEdit edit, String label)? onItemChecked,
   }) async {
     final focusNode = FocusNode();
@@ -152,8 +153,8 @@ void main() {
           hasSlashHint: hasSlashHint,
           onBlankChanged: onBlankChanged,
           onBackspaceAtStart: onBackspaceAtStart,
-          isCheckedFolded: isCheckedFolded,
-          onCheckedFoldChanged: onCheckedFoldChanged,
+          foldedChecklists: folded,
+          onFoldedChecklistsChanged: onFoldedChecklistsChanged,
           onItemChecked: onItemChecked,
           scrollController: scroll,
           palette: palette,
@@ -589,7 +590,7 @@ void main() {
     final (state, _) = await pumpEditor(
       tester,
       content: checklist,
-      isCheckedFolded: true,
+      folded: const FoldedChecklists.all(),
       onItemChecked: (edit, label) => checked.add((edit, label)),
     );
 
@@ -1966,15 +1967,15 @@ void main() {
 
   testWidgets('a tap in the margin below the words or beside folded checked '
       'items goes where a tap below the note goes', (tester) async {
-    final folds = <bool>[];
+    final folds = <FoldedChecklists>[];
     final (state, _) = await pumpEditor(
       tester,
       content:
           '{"ops":[{"insert":"Eggs"},{"insert":"\\n","attributes":{"list":"unchecked"}},'
           '{"insert":"Milk"},{"insert":"\\n","attributes":{"list":"checked"}},'
           '{"insert":"Bread"},{"insert":"\\n","attributes":{"list":"checked"}}]}',
-      isCheckedFolded: true,
-      onCheckedFoldChanged: folds.add,
+      folded: const FoldedChecklists.all(),
+      onFoldedChecklistsChanged: folds.add,
     );
     final editor = tester.allRenderObjects.whereType<RenderEditor>().first;
 

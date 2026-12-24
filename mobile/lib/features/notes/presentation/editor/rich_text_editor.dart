@@ -21,6 +21,7 @@ import '../../../../core/theme/context_extensions.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/collab/collab_session.dart';
+import '../../domain/folded_checklists.dart';
 import '../../domain/note_blocks.dart';
 import 'block_spacing.dart';
 import 'checklist_drag_controller.dart';
@@ -76,8 +77,8 @@ class RichTextEditor extends StatefulWidget {
     this.hasSlashHint = false,
     this.onBlankChanged,
     this.onBackspaceAtStart,
-    this.isCheckedFolded = false,
-    this.onCheckedFoldChanged,
+    this.foldedChecklists = FoldedChecklists.none,
+    this.onFoldedChecklistsChanged,
     this.visibleArea,
     this.onImageInserted,
     this.searchTerm,
@@ -123,14 +124,16 @@ class RichTextEditor extends StatefulWidget {
   /// Gets the first line's words, already taken out of the note.
   final ValueChanged<String>? onBackspaceAtStart;
 
-  final bool isCheckedFolded;
+  final FoldedChecklists foldedChecklists;
 
   /// A tap ticked the item reading `label` and it went out of sight, folded
   /// away or off the screen; [UndoableEdit.undo] unticks it and puts it back
   /// where it was.
   final void Function(UndoableEdit edit, String label)? onItemChecked;
 
-  final ValueChanged<bool>? onCheckedFoldChanged;
+  /// Fires when one is folded or opened, and when a folded one's place among
+  /// the note's checklists changes.
+  final ValueChanged<FoldedChecklists>? onFoldedChecklistsChanged;
 
   /// In global coordinates; null falls back to the scroll view's edges.
   final Rect? Function()? visibleArea;
@@ -184,7 +187,7 @@ class RichTextEditorState extends State<RichTextEditor>
   final OverlayPortalController _ghost = OverlayPortalController();
   final ListMarkerCache _markers = ListMarkerCache();
   ListLines _lists = ListLines.empty;
-  late bool _isFolded = widget.isCheckedFolded;
+  late FoldedChecklists _folded = widget.foldedChecklists;
   UndoableEdit? _undoable;
 
   /// Quill keeps this much under the caret on its own.
@@ -394,22 +397,36 @@ class RichTextEditorState extends State<RichTextEditor>
     widget.onSelectionChanged?.call(selection);
   }
 
-  bool _overlapsFoldedLines(TextSelection selection) {
+  bool _overlapsFoldedLines(
+    TextSelection selection, {
+    TrackedChecklist? within,
+  }) {
     if (!selection.isValid || _lists.folded.isEmpty) return false;
     var line = _controller.document.queryChild(selection.start).node;
     while (line is Line) {
-      if (isFoldedLine(line)) return true;
+      if (isFoldedLine(line) && (within?.lines.contains(line) ?? true)) {
+        return true;
+      }
       if (line.documentOffset + line.length > selection.end) return false;
       line = line.nextLine;
     }
     return false;
   }
 
-  void _unfoldSoon() {
+  void _unfoldSoon() => _outsideBuild(() {
+    final selection = _controller.selection;
+    _setFolded([
+      for (final list in _lists.checklists)
+        if (list.isFolded && _overlapsFoldedLines(selection, within: list))
+          list,
+    ], false);
+  });
+
+  void _outsideBuild(VoidCallback callback) {
     final phase = SchedulerBinding.instance.schedulerPhase;
-    if (phase != SchedulerPhase.persistentCallbacks) return _setFolded(false);
+    if (phase != SchedulerPhase.persistentCallbacks) return callback();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _setFolded(false);
+      if (mounted) callback();
     });
   }
 
@@ -418,14 +435,29 @@ class RichTextEditorState extends State<RichTextEditor>
     _lists = ListLines.of(
       _controller.document,
       canFold: widget.sortChecklistItems,
-      isFolded: _isFolded,
+      before: _lists.checklists,
+      saved: _folded,
       isWaiting: _sorter.isWaiting,
     );
+    // Blank also while the text is still on its way.
+    if (_controller.document.length > 1) _outsideBuild(_reportFolds);
   }
 
-  void _toggleFold() {
+  void _reportFolds() {
+    final folds = [for (final list in _lists.checklists) list.isFolded];
+    if (_folded.describes(folds)) return;
+    _folded = FoldedChecklists({
+      for (final (i, isFolded) in folds.indexed)
+        if (isFolded) i,
+    });
+    widget.onFoldedChecklistsChanged?.call(_folded);
+  }
+
+  void _toggleFold(Line line) {
     _consumeNextEditorTap();
-    _setFolded(!_isFolded);
+    for (final list in _lists.checklists) {
+      if (list.lines.contains(line)) return _setFolded([list], !list.isFolded);
+    }
   }
 
   /// Puts an empty open item above [line], the first of a checklist whose
@@ -455,13 +487,14 @@ class RichTextEditorState extends State<RichTextEditor>
     widget.focusNode.requestFocus();
   }
 
-  void _setFolded(bool isFolded) {
-    if (_isFolded == isFolded) return;
-    _isFolded = isFolded;
+  void _setFolded(List<TrackedChecklist> lists, bool isFolded) {
+    if (lists.isEmpty) return;
+    for (final list in lists) {
+      list.isFolded = isFolded;
+    }
     _refreshLists();
     _repaintMarks();
     setState(() {});
-    widget.onCheckedFoldChanged?.call(isFolded);
   }
 
   void _dragChanged() {
@@ -506,8 +539,12 @@ class RichTextEditorState extends State<RichTextEditor>
     if (oldWidget.canEdit != widget.canEdit) {
       _controller.readOnly = !widget.canEdit;
     }
-    if (widget.isCheckedFolded != oldWidget.isCheckedFolded) {
-      _isFolded = widget.isCheckedFolded;
+    if (widget.foldedChecklists != oldWidget.foldedChecklists &&
+        widget.foldedChecklists != _folded) {
+      _folded = widget.foldedChecklists;
+      for (final (i, list) in _lists.checklists.indexed) {
+        list.isFolded = _folded.contains(i);
+      }
       _refreshLists();
     } else if (widget.sortChecklistItems != oldWidget.sortChecklistItems) {
       _refreshLists();
@@ -1267,7 +1304,6 @@ class RichTextEditorState extends State<RichTextEditor>
       drag: _drag,
       onToggle: _toggleCheckbox,
       wasJustChecked: _justCheckedTimers.containsKey,
-      isFolded: _isFolded,
       onFold: _toggleFold,
       onAddItem: _addItemAbove,
       isDragged: _isDragged(node),

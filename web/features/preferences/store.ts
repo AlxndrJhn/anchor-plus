@@ -46,6 +46,9 @@ interface NotesPreferences {
   tagSort?: TagSort;
 }
 
+/** Places among a note's checklists, or every one of them. */
+export type FoldedLists = readonly number[] | "all";
+
 interface EditorPreferences {
   sortChecklistItems: boolean;
   /** Deleted notes burn away. Unset means off. */
@@ -69,7 +72,8 @@ interface EditorPreferences {
   singleKeyShortcuts?: boolean;
   /** A note's bar and More, each width unset until changed in Settings. */
   quickActions?: Partial<Record<BarWidth, QuickActionSetup>>;
-  foldedChecklistNoteIds: string[];
+  /** Most recent last. */
+  foldedChecklists: { noteId: string; lists: FoldedLists }[];
 }
 
 interface PreferencesState {
@@ -88,7 +92,7 @@ interface PreferencesState {
     key: K,
     value: EditorPreferences[K],
   ) => void;
-  setChecklistFolded: (noteId: string, isFolded: boolean) => void;
+  setFoldedChecklists: (noteId: string, lists: FoldedLists) => void;
   setArchivedOpen: (tagId: string, isOpen: boolean) => void;
 }
 
@@ -108,7 +112,7 @@ const defaultEditorPreferences: EditorPreferences = {
   sortChecklistItems: true,
   burnDeleted: false,
   strikeSparks: false,
-  foldedChecklistNoteIds: [],
+  foldedChecklists: [],
 };
 
 const MAX_FOLDED_NOTES = 500;
@@ -130,6 +134,20 @@ const initialState = {
   editor: defaultEditorPreferences,
 };
 
+export function migratePreferences(persisted: unknown, version: number) {
+  const saved = (persisted ?? {}) as Partial<PreferencesState>;
+  if (!saved.editor) return saved as PreferencesState;
+  const { foldedChecklistNoteIds, ...editor } =
+    saved.editor as EditorPreferences & { foldedChecklistNoteIds?: string[] };
+  if (version < 1) delete editor.burnDeleted;
+  if (version < 2)
+    editor.foldedChecklists = (foldedChecklistNoteIds ?? []).map((noteId) => ({
+      noteId,
+      lists: "all",
+    }));
+  return { ...saved, editor } as PreferencesState;
+}
+
 export const usePreferencesStore = create<PreferencesState>()(
   persist(
     (set) => ({
@@ -146,18 +164,20 @@ export const usePreferencesStore = create<PreferencesState>()(
         set((state) => ({
           editor: { ...state.editor, [key]: value },
         })),
-      setChecklistFolded: (noteId, isFolded) =>
-        set((state) => ({
-          editor: {
-            ...state.editor,
-            foldedChecklistNoteIds: updateIdList(
-              state.editor.foldedChecklistNoteIds,
-              noteId,
-              isFolded,
-              MAX_FOLDED_NOTES,
-            ),
-          },
-        })),
+      setFoldedChecklists: (noteId, lists) =>
+        set((state) => {
+          const others = state.editor.foldedChecklists.filter(
+            (saved) => saved.noteId !== noteId,
+          );
+          return {
+            editor: {
+              ...state.editor,
+              foldedChecklists: lists.length
+                ? [...others, { noteId, lists }].slice(-MAX_FOLDED_NOTES)
+                : others,
+            },
+          };
+        }),
       setArchivedOpen: (tagId, isOpen) =>
         set((state) => ({
           notes: {
@@ -175,15 +195,9 @@ export const usePreferencesStore = create<PreferencesState>()(
       name: "preferences",
       // 1: burning deleted notes went from on to off by default. Every
       // earlier save holds the old default, so it starts over at the new one.
-      version: 1,
-      migrate: (persisted, version) => {
-        const saved = (persisted ?? {}) as Partial<PreferencesState>;
-        if (version < 1 && saved.editor) {
-          const { burnDeleted: _burn, ...editor } = saved.editor;
-          return { ...saved, editor } as PreferencesState;
-        }
-        return saved as PreferencesState;
-      },
+      // 2: folding went from all of a note's checklists to each on its own.
+      version: 2,
+      migrate: migratePreferences,
       // Settings added later get their defaults.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<PreferencesState>;

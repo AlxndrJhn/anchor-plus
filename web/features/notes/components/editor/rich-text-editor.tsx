@@ -1217,7 +1217,7 @@ export const RichTextEditor = forwardRef<
               <button
                 type="button"
                 className="ck-fold"
-                aria-expanded={!checkedFolds.isFolded}
+                aria-expanded={!row.isFolded}
                 style={{
                   top: row.canAdd
                     ? `calc(${row.top}px + var(--fold-row))`
@@ -1225,7 +1225,7 @@ export const RichTextEditor = forwardRef<
                   left: row.left,
                 }}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={checkedFolds.toggle}
+                onClick={() => checkedFolds.toggle(index)}
               >
                 <ChevronDown aria-hidden />
                 {checkedItemsLabel(row.count)}
