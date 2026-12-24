@@ -102,7 +102,7 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
     final control = context.density.control;
     final compact = widget.compact && !widget.searching;
     final duration = context.motion(Spring.snappy.duration);
-    final search = Pressable(
+    Widget search(double full) => Pressable(
       style: PressStyle.button,
       onTap: widget.searching ? null : widget.onStartSearch,
       isButton: !widget.searching,
@@ -112,7 +112,6 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
           height: control,
           child: LayoutBuilder(
             builder: (context, box) {
-              final full = _fieldWidth(context);
               final open = full <= control
                   ? 1.0
                   : ((box.maxWidth - control) / (full - control)).clamp(
@@ -204,70 +203,75 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
       ),
     );
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: AnimatedContainer(
-            duration: duration,
-            curve: Spring.snappy.curve,
-            width: compact ? control : _fieldWidth(context),
-            child: search,
-          ),
-        ),
-        if (widget.searching)
-          Pressable(
-            style: PressStyle.button,
-            onTap: widget.onCancel,
-            child: FrostedGlass(
-              child: Container(
-                height: control,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
-                child: Center(
-                  child: Text(
-                    context.l10n.commonCancel,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    style: AppTypography.row.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.appText,
+    return LayoutBuilder(
+      builder: (context, bar) {
+        final full = _fieldWidth(context, bar.maxWidth);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: AnimatedContainer(
+                duration: duration,
+                curve: Spring.snappy.curve,
+                width: compact ? control : full,
+                child: search(full),
+              ),
+            ),
+            if (widget.searching)
+              Pressable(
+                style: PressStyle.button,
+                onTap: widget.onCancel,
+                child: FrostedGlass(
+                  child: Container(
+                    height: control,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    child: Center(
+                      child: Text(
+                        context.l10n.commonCancel,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: AppTypography.row.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.appText,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+              )
+            else if (widget.onNewNote != null)
+              Pressable(
+                style: PressStyle.bottomBar,
+                onTap: widget.onNewNote,
+                onLongPress: widget.onHoldNewNote,
+                // VoiceOver has no hold.
+                semanticActions: {
+                  CustomSemanticsAction(label: context.l10n.noteNewKinds):
+                      ?widget.onHoldNewNote,
+                },
+                semanticLabel: context.l10n.noteNew,
+                child: Container(
+                  key: widget.newNoteKey,
+                  width: control,
+                  height: control,
+                  decoration: BoxDecoration(
+                    shape: context.appStyle.roundFab
+                        ? BoxShape.circle
+                        : BoxShape.rectangle,
+                    borderRadius: context.appStyle.roundFab
+                        ? null
+                        : context.appStyle.corners(AnchorTokens.radiusFab),
+                    color: colors.appInverse,
+                    boxShadow: colors.shadowFab,
+                  ),
+                  child: const NewNoteIcon(),
+                ),
               ),
-            ),
-          )
-        else if (widget.onNewNote != null)
-          Pressable(
-            style: PressStyle.bottomBar,
-            onTap: widget.onNewNote,
-            onLongPress: widget.onHoldNewNote,
-            // VoiceOver has no hold.
-            semanticActions: {
-              CustomSemanticsAction(label: context.l10n.noteNewKinds):
-                  ?widget.onHoldNewNote,
-            },
-            semanticLabel: context.l10n.noteNew,
-            child: Container(
-              key: widget.newNoteKey,
-              width: control,
-              height: control,
-              decoration: BoxDecoration(
-                shape: context.appStyle.roundFab
-                    ? BoxShape.circle
-                    : BoxShape.rectangle,
-                borderRadius: context.appStyle.roundFab
-                    ? null
-                    : context.appStyle.corners(AnchorTokens.radiusFab),
-                color: colors.appInverse,
-                boxShadow: colors.shadowFab,
-              ),
-              child: const NewNoteIcon(),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -310,11 +314,10 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
     return width;
   }
 
-  double _fieldWidth(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width - 28;
-    if (widget.searching) return width - 10 - _cancelWidth(context);
-    if (widget.onNewNote == null) return width;
-    return width - 10 - (context.density.control + 6);
+  double _fieldWidth(BuildContext context, double barWidth) {
+    if (widget.searching) return barWidth - 6 - _cancelWidth(context);
+    if (widget.onNewNote == null) return barWidth;
+    return barWidth - 12 - context.density.control;
   }
 }
 

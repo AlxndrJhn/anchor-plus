@@ -31,6 +31,7 @@ import 'package:anchor/features/notes/presentation/editor/rich_text_editor.dart'
 import 'package:anchor/features/notes/presentation/editor/slash_hint.dart';
 import 'package:anchor/features/notes/presentation/editor/slash_menu.dart';
 import 'package:anchor/features/notes/presentation/note_edit_screen.dart';
+import 'package:anchor/features/notes/presentation/widgets/audio_card.dart';
 import 'package:anchor/features/notes/presentation/widgets/file_card.dart';
 import 'package:anchor/features/notes/presentation/widgets/note_chips.dart';
 import 'package:anchor/features/notes/presentation/widgets/picture_tile.dart';
@@ -4012,6 +4013,49 @@ void main() {
       expect(find.text('Make a copy'), findsNothing);
       expect(find.text('Modify quick actions'), findsOneWidget);
     });
+  });
+  // iPhone Duo open: the status bar takes an 84 wide column on the right.
+  testWidgets('the attachments scroll under a side inset and the words stay '
+      'clear of it', (tester) async {
+    tester.view
+      ..physicalSize = const Size(951 * 3, 669 * 3)
+      ..devicePixelRatio = 3
+      ..padding = const FakeViewPadding(right: 84 * 3, bottom: 34 * 3);
+    addTearDown(tester.view.reset);
+    when(() => attachmentsRepo.watchAttachments(any())).thenAnswer(
+      (_) => Stream.value(const [
+        NoteAttachment(
+          id: 'a1',
+          noteId: 'n1',
+          type: AttachmentType.audio,
+          originalFilename: 'Tram.m4a',
+          mimeType: 'audio/mp4',
+          fileSize: 1000,
+        ),
+      ]),
+    );
+    await pumpScreen(
+      tester,
+      note: const Note(
+        id: 'n1',
+        title: 'Lisbon trip',
+        content: '{"ops":[{"insert":"Tram 28\\n"}]}',
+        attachmentCount: 1,
+      ),
+      isOnlyPage: true,
+    );
+    await tester.pumpAndSettle();
+
+    final strip = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ListView && widget.scrollDirection == Axis.horizontal,
+      ),
+    );
+    expect([strip.left, strip.right], [0, 951]);
+    expect(tester.getRect(find.byType(AudioCard)).left, 16);
+    expect(tester.getRect(find.byType(RichTextEditor)).right, 951 - 84 - 16);
+    expect(tester.getRect(titleField).right, 951);
   });
 }
 

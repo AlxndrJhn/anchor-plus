@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/motion/springs.dart';
@@ -27,6 +29,8 @@ class DrawerHost extends StatefulWidget {
 
 class DrawerHostState extends State<DrawerHost>
     with SingleTickerProviderStateMixin {
+  static const double _maxScreenShare = 0.84;
+
   late final AnimationController _drawer = AnimationController(vsync: this)
     ..addListener(() => _isCovered.value = _drawer.value > 0);
 
@@ -91,6 +95,11 @@ class DrawerHostState extends State<DrawerHost>
     _drawer.springTo(0, spring: Spring.snappy, velocity: velocity);
   }
 
+  double get _drawerWidth => math.min(
+    AppDrawer.width + context.safeSides.left,
+    MediaQuery.sizeOf(context).width * _maxScreenShare,
+  );
+
   void _pageDragStart(DragStartDetails details) {
     final inset = MediaQuery.systemGestureInsetsOf(context).left;
     _isSystemDrag = details.globalPosition.dx < inset;
@@ -106,7 +115,7 @@ class DrawerHostState extends State<DrawerHost>
 
   void _dragUpdate(DragUpdateDetails details) {
     _isClosing = false;
-    _drawer.value = (_drawer.value + details.delta.dx / AppDrawer.width).clamp(
+    _drawer.value = (_drawer.value + details.delta.dx / _drawerWidth).clamp(
       0.0,
       1.0,
     );
@@ -115,8 +124,8 @@ class DrawerHostState extends State<DrawerHost>
   void _dragEnd(DragEndDetails details) {
     final velocity = details.velocity.pixelsPerSecond.dx;
     velocity > 300 || (_drawer.value > 0.5 && velocity > -300)
-        ? open(velocity / AppDrawer.width)
-        : close(velocity / AppDrawer.width);
+        ? open(velocity / _drawerWidth)
+        : close(velocity / _drawerWidth);
   }
 
   @override
@@ -124,7 +133,7 @@ class DrawerHostState extends State<DrawerHost>
     final colors = context.anchor;
     final width = MediaQuery.sizeOf(context).width;
     final drawer = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: width * 0.84),
+      constraints: BoxConstraints(maxWidth: width * _maxScreenShare),
       child: Semantics(
         scopesRoute: true,
         namesRoute: true,

@@ -239,6 +239,9 @@ class _SheetFrameState extends State<_SheetFrame> {
     final isFloating =
         cupertino && _detent != SheetDetent.large && keyboard == 0;
     final gap = isFloating ? 8.0 : 0.0;
+    final sides = context.safeSides;
+    final sheetMargin = isFloating ? sides : EdgeInsets.zero;
+    final contentPadding = isFloating ? EdgeInsets.zero : sides;
     final height = switch (_detent) {
       SheetDetent.fit => null,
       SheetDetent.medium => math.min(max, (screen * 0.56).roundToDouble()),
@@ -257,6 +260,7 @@ class _SheetFrameState extends State<_SheetFrame> {
       constraints: BoxConstraints(maxHeight: max),
       height: height,
       clipBehavior: Clip.antiAlias,
+      padding: contentPadding,
       decoration: BoxDecoration(
         color: colors.appSurface,
         borderRadius: radius,
@@ -264,7 +268,9 @@ class _SheetFrameState extends State<_SheetFrame> {
       ),
       child: MediaQuery.removePadding(
         context: context,
+        removeLeft: true,
         removeTop: true,
+        removeRight: true,
         removeBottom: isFloating || keyboard > 0,
         child: SheetSurface(
           child: _SheetScope(
@@ -329,8 +335,8 @@ class _SheetFrameState extends State<_SheetFrame> {
                 ),
               ),
               Positioned(
-                left: gap,
-                right: gap,
+                left: gap + sheetMargin.left,
+                right: gap + sheetMargin.right,
                 bottom: keyboard + gap,
                 child: FractionalTranslation(
                   translation: Offset(0, (1 - progress) * 1.06),
