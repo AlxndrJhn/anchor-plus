@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,39 +26,53 @@ Color colorOfPeer(String id) {
   return _colors[hash % _colors.length];
 }
 
-/// Who moved a moment ago: their names show for a while, then only the carets.
-class RecentlyMovedPeers extends ChangeNotifier {
-  static const Duration _shows = Duration(milliseconds: 2500);
+/// Who typed or moved a moment ago: their names show for a while, their carets
+/// a little longer.
+class RecentlyActivePeers extends ChangeNotifier {
+  static const Duration _nameShows = Duration(milliseconds: 2500);
+  static const Duration _caretShows = Duration(seconds: 10);
 
-  final Map<String, String> _seen = {};
-  final Map<String, Timer> _timers = {};
+  List<CollabPeer> _peers = const [];
+  Timer? _expiry;
 
-  bool isRecent(String id) => _timers.containsKey(id);
+  bool showsName(CollabPeer peer) => _idle(peer) < _nameShows;
+
+  bool showsCaret(CollabPeer peer) => _idle(peer) < _caretShows;
+
+  Duration _idle(CollabPeer peer) => clock.now().difference(peer.activeAt);
 
   void update(List<CollabPeer> peers) {
-    for (final peer in peers) {
-      if (peer.index == null) continue;
-      final where = '${peer.index}:${peer.length}';
-      if (_seen[peer.id] == where) continue;
-      _seen[peer.id] = where;
-      _timers[peer.id]?.cancel();
-      _timers[peer.id] = Timer(_shows, () {
-        _timers.remove(peer.id);
-        notifyListeners();
-      });
+    _peers = peers;
+    _scheduleExpiry();
+  }
+
+  /// Tells when the next name or caret has shown for long enough.
+  void _scheduleExpiry() {
+    _expiry?.cancel();
+    _expiry = null;
+    Duration? next;
+    for (final peer in _peers) {
+      final idle = _idle(peer);
+      for (final shows in const [_nameShows, _caretShows]) {
+        final left = shows - idle;
+        if (left > Duration.zero && (next == null || left < next)) next = left;
+      }
     }
+    if (next == null) return;
+    _expiry = Timer(next, () {
+      _scheduleExpiry();
+      notifyListeners();
+    });
   }
 
   @override
   void dispose() {
-    for (final timer in _timers.values) {
-      timer.cancel();
-    }
+    _expiry?.cancel();
     super.dispose();
   }
 }
 
-/// Everyone else's caret and selection, drawn over the editor.
+/// The caret and selection of everyone else who's active, over the editor.
 class RemoteCursorsPainter extends CustomPainter {
   RemoteCursorsPainter({
     required Listenable repaint,
@@ -70,7 +85,7 @@ class RemoteCursorsPainter extends CustomPainter {
   }) : super(repaint: repaint);
 
   final ValueNotifier<List<CollabPeer>> peers;
-  final RecentlyMovedPeers recent;
+  final RecentlyActivePeers recent;
   final QuillController controller;
   final RenderEditor? Function() editor;
   final RenderBox? Function() stack;
@@ -87,6 +102,7 @@ class RemoteCursorsPainter extends CustomPainter {
     for (final peer in peers.value) {
       final index = peer.index;
       if (index == null || !peer.canEdit) continue;
+      if (!recent.showsCaret(peer)) continue;
       final start = index.clamp(0, textLength - 1);
       final end = (index + peer.length).clamp(start, textLength - 1);
       final color = colorOfPeer(peer.id);
@@ -156,7 +172,7 @@ class RemoteCursorsPainter extends CustomPainter {
       ),
       Paint()..color = color,
     );
-    if (!recent.isRecent(peer.id) || peer.name.isEmpty) return;
+    if (!recent.showsName(peer) || peer.name.isEmpty) return;
     final label = TextPainter(
       text: TextSpan(
         text: peer.name,

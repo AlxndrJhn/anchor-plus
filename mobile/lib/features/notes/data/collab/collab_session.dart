@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/foundation.dart';
 
@@ -28,6 +29,7 @@ class CollabPeer {
     required this.index,
     required this.length,
     required this.rev,
+    required this.activeAt,
   });
 
   factory CollabPeer.fromJson(Map<String, dynamic> json) => CollabPeer(
@@ -37,7 +39,12 @@ class CollabPeer {
     index: json['index'] as int?,
     length: json['length'] as int? ?? 0,
     rev: json['rev'] as int? ?? 0,
+    activeAt: activeAtFrom(json),
   );
+
+  /// A server from before this was sent counts everyone as active.
+  static DateTime activeAtFrom(Map<String, dynamic> json) =>
+      clock.now().subtract(Duration(milliseconds: json['idleMs'] as int? ?? 0));
 
   final String id;
   final String name;
@@ -46,14 +53,19 @@ class CollabPeer {
   final int length;
   final int rev;
 
-  CollabPeer at(int? index, int length, int rev) => CollabPeer(
-    id: id,
-    name: name,
-    canEdit: canEdit,
-    index: index,
-    length: length,
-    rev: rev,
-  );
+  /// When they last typed or moved their caret, by this device's clock.
+  final DateTime activeAt;
+
+  CollabPeer at(int? index, int length, int rev, {DateTime? activeAt}) =>
+      CollabPeer(
+        id: id,
+        name: name,
+        canEdit: canEdit,
+        index: index,
+        length: length,
+        rev: rev,
+        activeAt: activeAt ?? this.activeAt,
+      );
 }
 
 abstract interface class CollabEditor {
@@ -399,6 +411,7 @@ class CollabSession {
         _waiting = Delta();
         _settle();
       case 'op':
+        _markActive(message);
         _remote(_deltaOf(message['ops']), message['rev'] as int);
       case 'peer':
         final peer = CollabPeer.fromJson(message);
@@ -415,6 +428,7 @@ class CollabSession {
             index == null ? null : _pendingChange().transformPosition(index),
             message['length'] as int? ?? 0,
             message['rev'] as int? ?? _rev,
+            activeAt: CollabPeer.activeAtFrom(message),
           );
           _tellPeers();
         }
@@ -432,6 +446,20 @@ class CollabSession {
         if (meta.isNotEmpty) events.onMeta?.call(meta);
       case 'saved':
         events.onSaved?.call(message['version'] as int);
+    }
+  }
+
+  /// Typing may send no caret of its own. A null `by` is a change from outside
+  /// the session; an older server sends none, and doesn't say who typed.
+  void _markActive(Map<String, dynamic> message) {
+    for (final peer in _peers.values.toList()) {
+      if (message.containsKey('by') && message['by'] != peer.id) continue;
+      _peers[peer.id] = peer.at(
+        peer.index,
+        peer.length,
+        peer.rev,
+        activeAt: clock.now(),
+      );
     }
   }
 

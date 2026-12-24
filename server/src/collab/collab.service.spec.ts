@@ -345,6 +345,31 @@ describe('CollabService over a socket', () => {
     expect(await owner.next('cursor')).toMatchObject({ index: 5, length: 1 });
   });
 
+  it('says who typed, and how long ago others were active', async () => {
+    const owner = await connect({ noteId: 'n1', jwt: 'owner-jwt' });
+    const { me } = await owner.next('hello');
+    const guest = await connect({ link: 'tok' });
+    await guest.next('hello');
+    owner.send({ t: 'cursor', index: 2, length: 0, rev: 0 });
+    expect((await guest.next('cursor')).idleMs).toBeLessThan(100);
+
+    await wait(300);
+    guest.send({ t: 'op', rev: 0, id: 1, ops: [{ insert: 'AAA' }] });
+    await owner.next('op');
+    // Only the guest's typing moved it.
+    guest.messages.length = 0;
+    owner.send({ t: 'cursor', index: 5, length: 0, rev: 1 });
+    expect((await guest.next('cursor')).idleMs).toBeGreaterThanOrEqual(290);
+    const late = await connect({ link: 'tok' });
+    const others = (await late.next('hello')).peers as Message[];
+    expect(
+      others.find((peer) => peer.id === me)?.idleMs,
+    ).toBeGreaterThanOrEqual(290);
+
+    owner.send({ t: 'op', rev: 1, id: 1, ops: [{ insert: 'B' }] });
+    expect((await guest.next('op')).by).toBe(me);
+  });
+
   it('acknowledges a change resent after reconnecting', async () => {
     const first = await connect({ noteId: 'n1', jwt: 'owner-jwt', sid: 'me' });
     const hello = await first.next('hello');

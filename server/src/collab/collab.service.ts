@@ -55,6 +55,8 @@ interface Client {
   canEdit: boolean;
   index: number | null;
   length: number;
+  /** When this person last typed or moved their caret. */
+  activeAt: number;
 }
 
 interface Saved {
@@ -146,6 +148,7 @@ export class CollabService implements OnApplicationShutdown {
         canEdit,
         index: null,
         length: 0,
+        activeAt: Date.now(),
       };
       const catchup =
         request.epoch === session.epoch && request.rev !== undefined
@@ -220,6 +223,7 @@ export class CollabService implements OnApplicationShutdown {
           return;
         }
         session.lastAuthor = client.userId;
+        client.activeAt = Date.now();
         this.afterChange(session, client, entry.rev, entry.ops);
         client.connection.send({ t: 'ack', id, rev: entry.rev });
       } catch (error) {
@@ -242,6 +246,7 @@ export class CollabService implements OnApplicationShutdown {
         return;
       }
       const { index, length, rev } = message;
+      const before = { index: client.index, length: client.length };
       if (typeof index !== 'number' || typeof rev !== 'number') {
         client.index = null;
         client.length = 0;
@@ -255,11 +260,16 @@ export class CollabService implements OnApplicationShutdown {
         client.index = start;
         client.length = Math.max(end - start, 0);
       }
+      // Apps also send a caret that only others' typing moved.
+      if (client.index !== before.index || client.length !== before.length) {
+        client.activeAt = Date.now();
+      }
       this.broadcast(session, client, () => ({
         t: 'cursor',
         id: client.id,
         index: client.index,
         length: client.length,
+        idleMs: Date.now() - client.activeAt,
         rev: session.document.rev,
       }));
     });
@@ -314,7 +324,12 @@ export class CollabService implements OnApplicationShutdown {
       client.index = change.transformPosition(client.index);
       client.length = Math.max(end - client.index, 0);
     }
-    this.broadcast(session, author, () => ({ t: 'op', rev, ops }));
+    this.broadcast(session, author, () => ({
+      t: 'op',
+      rev,
+      ops,
+      by: author?.id ?? null,
+    }));
     this.scheduleSave(session);
   }
 
@@ -339,6 +354,7 @@ export class CollabService implements OnApplicationShutdown {
       canEdit: peer.canEdit,
       index: peer.index,
       length: peer.length,
+      idleMs: Date.now() - peer.activeAt,
       rev: session.document.rev,
     };
   }
