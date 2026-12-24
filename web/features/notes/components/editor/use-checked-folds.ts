@@ -2,21 +2,25 @@
 
 import Delta from "quill-delta";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { usePreferencesStore } from "@/features/preferences";
+import { type FoldedLists, usePreferencesStore } from "@/features/preferences";
 import { DURATION, EASE } from "@/lib/design/tokens";
 import { isNearScreen, prefersReducedMotion } from "@/lib/motion";
 import type { QuillDelta, QuillInstance } from "../../quill";
 import {
   type CheckedFold,
+  carryFolds,
   checkedFoldStyles,
   findCheckedFolds,
+  findChecklists,
   foldCount,
+  type TrackedChecklist,
 } from "./checked-folds";
 
 export interface CheckedFoldRow {
   top: number;
   left: number;
   count: number;
+  isFolded: boolean;
   /** Shows an "Add item" row above the fold row. */
   canAdd: boolean;
 }
@@ -36,6 +40,15 @@ function lineElements(root: HTMLElement) {
       : [block as HTMLElement],
   );
 }
+
+const foldedListsOf = (noteId: string): FoldedLists =>
+  usePreferencesStore
+    .getState()
+    .editor.foldedChecklists.find((saved) => saved.noteId === noteId)?.lists ??
+  [];
+
+const includesList = (lists: FoldedLists, checklist: number) =>
+  lists === "all" || lists.includes(checklist);
 
 type Lines = Map<HTMLElement, DOMRect>;
 type Run = [HTMLElement, DOMRect][];
@@ -156,22 +169,15 @@ export function useCheckedFolds({
   const scope = `[data-folds="${scopeId}"]`;
   const styleRef = useRef<HTMLStyleElement>(null);
   const foldsRef = useRef<CheckedFold[]>([]);
-  const isFoldedSaved = usePreferencesStore(
-    (s) => !!noteId && s.editor.foldedChecklistNoteIds.includes(noteId),
+  const checklistsRef = useRef<TrackedChecklist<Element>[]>([]);
+  const isFolded = useCallback(
+    (checklist: number) => !!checklistsRef.current[checklist]?.isFolded,
+    [],
   );
-  const setChecklistFolded = usePreferencesStore((s) => s.setChecklistFolded);
-  const [isFoldedHere, setIsFoldedHere] = useState(false);
-  const isFolded = noteId ? isFoldedSaved : isFoldedHere;
-  const isFoldedRef = useRef(isFolded);
+  const setFoldedChecklists = usePreferencesStore((s) => s.setFoldedChecklists);
+  const trackedNoteId = useRef(noteId);
   const [rows, setRows] = useState<CheckedFoldRow[]>([]);
   const frameRef = useRef(0);
-
-  useEffect(() => {
-    if (noteId && isFoldedHere) {
-      setChecklistFolded(noteId, true);
-      setIsFoldedHere(false);
-    }
-  }, [noteId, isFoldedHere, setChecklistFolded]);
 
   const measure = useCallback(() => {
     frameRef.current = 0;
@@ -190,6 +196,7 @@ export function useCheckedFolds({
           top: rect.top - box.top - marginTop,
           left: rect.left - box.left,
           count: foldCount(fold),
+          isFolded: isFolded(fold.checklist),
           canAdd: canAdd && fold.isAllChecked,
         },
       ];
@@ -201,6 +208,7 @@ export function useCheckedFolds({
           Math.abs(row.top - next[i].top) < 0.5 &&
           Math.abs(row.left - next[i].left) < 0.5 &&
           row.count === next[i].count &&
+          row.isFolded === next[i].isFolded &&
           row.canAdd === next[i].canAdd,
       )
         ? prev
@@ -211,28 +219,59 @@ export function useCheckedFolds({
       .some((animation) => animation.playState === "running");
     if (folds.length && isSliding)
       frameRef.current = requestAnimationFrame(measure);
-  }, [canAdd, containerEl, getQuill]);
+  }, [canAdd, containerEl, getQuill, isFolded]);
 
   const measureSoon = useCallback(() => {
     frameRef.current ||= requestAnimationFrame(measure);
   }, [measure]);
 
+  const save = useCallback(() => {
+    const checklists = checklistsRef.current;
+    if (!noteId) return;
+    const saved = foldedListsOf(noteId);
+    if (checklists.every((c, i) => c.isFolded === includesList(saved, i))) {
+      // Lists that are gone may still be saved past the last one.
+      if (saved === "all" || saved.every((i) => i < checklists.length)) return;
+    }
+    setFoldedChecklists(
+      noteId,
+      checklists.flatMap((c, i) => (c.isFolded ? [i] : [])),
+    );
+  }, [noteId, setFoldedChecklists]);
+
   /** Call right after the text changes, before anything measures the lines. */
   const refresh = useCallback(() => {
-    const root = getQuill()?.root;
+    const quill = getQuill();
     const style = styleRef.current;
-    if (!root || !style) return;
-    const folds = isEnabled ? findCheckedFolds(listStates(root)) : [];
+    if (!quill || !style) return;
+    const { root } = quill;
+    if (trackedNoteId.current !== noteId) {
+      // A new note keeps its folds when it gets its id.
+      if (trackedNoteId.current) checklistsRef.current = [];
+      trackedNoteId.current = noteId;
+    }
+    const blocks = listStates(root);
+    const checklists = findChecklists(blocks);
+    const saved = noteId ? foldedListsOf(noteId) : [];
+    checklistsRef.current = carryFolds(
+      checklistsRef.current,
+      checklists.map(({ block, start, end }) =>
+        [...root.children[block].children].slice(start, end + 1),
+      ),
+      (checklist) => includesList(saved, checklist),
+    );
+    // Blank also while the text is still on its way.
+    if (quill.getLength() > 1) save();
+    const folds = isEnabled ? findCheckedFolds(blocks, checklists) : [];
     foldsRef.current = folds;
-    const css = checkedFoldStyles(scope, folds, isFoldedRef.current, canAdd);
+    const css = checkedFoldStyles(scope, folds, isFolded, canAdd);
     if (style.textContent !== css) style.textContent = css;
     measureSoon();
-  }, [canAdd, getQuill, isEnabled, measureSoon, scope]);
+  }, [canAdd, getQuill, isEnabled, isFolded, measureSoon, noteId, save, scope]);
 
   useEffect(() => {
-    isFoldedRef.current = isFolded;
     refresh();
-  }, [isFolded, refresh]);
+  }, [refresh]);
 
   useEffect(() => {
     const host = containerEl;
@@ -250,15 +289,15 @@ export function useCheckedFolds({
   }, [containerEl, measureSoon, refresh]);
 
   const setFolded = useCallback(
-    (next: boolean) => {
+    (checklist: number, next: boolean) => {
       const root = getQuill()?.root;
-      if (!root || !containerEl || next === isFoldedRef.current) return;
+      const tracked = checklistsRef.current[checklist];
+      if (!root || !containerEl || !tracked || tracked.isFolded === next)
+        return;
       const isMoving = !prefersReducedMotion();
       const before = isMoving ? linesOnScreen(root) : null;
-      isFoldedRef.current = next;
+      tracked.isFolded = next;
       refresh();
-      if (noteId) setChecklistFolded(noteId, next);
-      else setIsFoldedHere(next);
       if (!before) return;
       const after = linesOnScreen(root);
       for (const [line, rect] of after) {
@@ -305,14 +344,18 @@ export function useCheckedFolds({
       }
       measureSoon();
     },
-    [containerEl, getQuill, measureSoon, noteId, refresh, setChecklistFolded],
+    [containerEl, getQuill, measureSoon, refresh],
   );
 
   const revealSelection = useCallback(
     (index: number) => {
-      if (!isFoldedRef.current) return;
+      if (!checklistsRef.current.some((c) => c.isFolded)) return;
       const line = getQuill()?.getLine(index)[0]?.domNode;
-      if (line && isFoldedAway(line)) setFolded(false);
+      if (!line || !isFoldedAway(line)) return;
+      setFolded(
+        checklistsRef.current.findIndex(({ items }) => items.includes(line)),
+        false,
+      );
     },
     [getQuill, setFolded],
   );
@@ -342,19 +385,22 @@ export function useCheckedFolds({
   );
 
   const isActive = useCallback(
-    () => isFoldedRef.current && foldsRef.current.length > 0,
-    [],
+    () => foldsRef.current.some((fold) => isFolded(fold.checklist)),
+    [isFolded],
   );
+  /** Folds or opens the checklist of fold [row] alone. */
   const toggle = useCallback(
-    () => setFolded(!isFoldedRef.current),
-    [setFolded],
+    (row: number) => {
+      const fold = foldsRef.current[row];
+      if (fold) setFolded(fold.checklist, !isFolded(fold.checklist));
+    },
+    [isFolded, setFolded],
   );
 
   return {
     scopeId,
     styleRef,
     rows,
-    isFolded,
     isActive,
     toggle,
     addItem,

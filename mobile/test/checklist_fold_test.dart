@@ -5,11 +5,13 @@ import 'package:anchor/core/storage/preferences_repository.dart';
 import 'package:anchor/core/theme/anchor_density.dart';
 import 'package:anchor/core/theme/note_typography.dart';
 import 'package:anchor/core/theme/tokens/anchor_tokens.dart';
+import 'package:anchor/features/notes/domain/folded_checklists.dart';
 import 'package:anchor/features/notes/presentation/checked_folds_controller.dart';
 import 'package:anchor/features/notes/presentation/editor/checklist_fold.dart';
 import 'package:anchor/features/notes/presentation/editor/editor_palette.dart';
 import 'package:anchor/features/notes/presentation/editor/list_markers.dart';
 import 'package:anchor/features/notes/presentation/editor/rich_text_editor.dart';
+import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -57,10 +59,10 @@ class _Host extends StatefulWidget {
 
   final String content;
   final bool sort;
-  final bool folded;
+  final FoldedChecklists folded;
   final bool canEdit;
   final FocusNode focus;
-  final ValueChanged<bool> onFold;
+  final ValueChanged<FoldedChecklists> onFold;
 
   @override
   State<_Host> createState() => _HostState();
@@ -68,7 +70,7 @@ class _Host extends StatefulWidget {
 
 class _HostState extends State<_Host> {
   final _scroll = ScrollController();
-  late bool _folded = widget.folded;
+  late FoldedChecklists _folded = widget.folded;
 
   @override
   void dispose() {
@@ -86,8 +88,8 @@ class _HostState extends State<_Host> {
       scrollController: _scroll,
       palette: palette,
       sortChecklistItems: widget.sort,
-      isCheckedFolded: _folded,
-      onCheckedFoldChanged: (folded) {
+      foldedChecklists: _folded,
+      onFoldedChecklistsChanged: (folded) {
         widget.onFold(folded);
         setState(() => _folded = folded);
       },
@@ -96,14 +98,14 @@ class _HostState extends State<_Host> {
 }
 
 void main() {
-  final folds = <bool>[];
+  final folds = <FoldedChecklists>[];
   late FocusNode focus;
 
   Future<RichTextEditorState> pumpNote(
     WidgetTester tester,
     List<(String, String?, int)> lines, {
     bool sort = true,
-    bool folded = false,
+    FoldedChecklists folded = FoldedChecklists.none,
     bool canEdit = true,
   }) async {
     folds.clear();
@@ -287,7 +289,9 @@ void main() {
     await tester.tap(find.byType(CheckedFoldRow));
     await tester.pump();
 
-    expect(folds, [true]);
+    expect(folds, const [
+      FoldedChecklists({0}),
+    ]);
     final row = tester.getRect(find.byType(CheckedFoldRow));
     expect(row.top, moreOrLessEquals(rowBefore.top, epsilon: 0.01));
     final after = textOf(tester, 'After the list');
@@ -303,7 +307,10 @@ void main() {
 
     await tester.tap(find.byType(CheckedFoldRow));
     await tester.pump();
-    expect(folds, [true, false]);
+    expect(folds, const [
+      FoldedChecklists({0}),
+      FoldedChecklists.none,
+    ]);
     expect(
       textOf(tester, 'After the list').top,
       moreOrLessEquals(afterBefore.top, epsilon: 0.01),
@@ -318,14 +325,20 @@ void main() {
     await tester.tap(find.byType(CheckedFoldRow));
     await tester.pump();
 
-    expect(folds, [true]);
+    expect(folds, const [
+      FoldedChecklists({0}),
+    ]);
     await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('an item ticked while folded joins the folded ones', (
     tester,
   ) async {
-    final state = await pumpNote(tester, groceries, folded: true);
+    final state = await pumpNote(
+      tester,
+      groceries,
+      folded: const FoldedChecklists.all(),
+    );
     expect(find.text('2 checked items'), findsOneWidget);
 
     await tester.tap(checkboxOf('Oat milk'));
@@ -339,7 +352,11 @@ void main() {
   });
 
   testWidgets('the caret reaching a folded item unfolds it', (tester) async {
-    final state = await pumpNote(tester, groceries, folded: true);
+    final state = await pumpNote(
+      tester,
+      groceries,
+      folded: const FoldedChecklists.all(),
+    );
     final text = state.controller.document.toPlainText();
 
     state.controller.updateSelection(
@@ -348,7 +365,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(folds, [false]);
+    expect(folds, const [FoldedChecklists.none]);
     expect(checkboxOf('Butter'), findsOneWidget);
   });
 
@@ -359,7 +376,7 @@ void main() {
       ('Oat milk', 'unchecked', 0),
       ('Eggs', 'checked', 0),
       ('Butter', 'checked', 0),
-    ], folded: true);
+    ], folded: const FoldedChecklists.all());
     final text = state.controller.document.toPlainText();
 
     state.focusEnd();
@@ -379,7 +396,7 @@ void main() {
       ('Oat milk', 'unchecked', 0),
       ('Eggs', 'checked', 0),
       ('Butter', 'checked', 0),
-    ], folded: true);
+    ], folded: const FoldedChecklists.all());
     const end = 'Oat milk'.length;
     state.controller.updateSelection(
       const TextSelection.collapsed(offset: end),
@@ -407,6 +424,79 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  group('a note with several checklists', () {
+    const lists = [
+      ('Oat milk', 'unchecked', 0),
+      ('Eggs', 'checked', 0),
+      ('Hardware', null, 0),
+      ('Screws', 'unchecked', 0),
+      ('Nails', 'checked', 0),
+    ];
+
+    testWidgets('folds only the one whose row is tapped', (tester) async {
+      await pumpNote(tester, lists);
+
+      await tester.tap(find.byType(CheckedFoldRow).last);
+      await tester.pump();
+
+      expect(folds, const [
+        FoldedChecklists({1}),
+      ]);
+      expect(checkboxOf('Eggs'), findsOneWidget);
+      expect(checkboxOf('Nails'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('opens the one the caret goes into', (tester) async {
+      final state = await pumpNote(
+        tester,
+        lists,
+        folded: const FoldedChecklists.all(),
+      );
+      final text = state.controller.document.toPlainText();
+
+      state.controller.updateSelection(
+        TextSelection.collapsed(offset: text.indexOf('Eggs') + 2),
+        ChangeSource.local,
+      );
+      await tester.pump();
+
+      expect(folds, const [
+        FoldedChecklists({1}),
+      ]);
+      expect(checkboxOf('Eggs'), findsOneWidget);
+      expect(checkboxOf('Nails'), findsNothing);
+    });
+
+    testWidgets('keeps one folded when a list is added above it', (
+      tester,
+    ) async {
+      final state = await pumpNote(
+        tester,
+        lists,
+        folded: const FoldedChecklists({1}),
+      );
+
+      state.controller.compose(
+        Delta()
+          ..insert('Pack')
+          ..insert('\n', {'list': 'checked'})
+          ..insert('Groceries\n'),
+        state.controller.selection,
+        ChangeSource.local,
+      );
+      await tester.pump();
+
+      expect(folds, const [
+        FoldedChecklists({2}),
+      ]);
+      expect(checkboxOf('Pack'), findsOneWidget);
+      expect(checkboxOf('Eggs'), findsOneWidget);
+      expect(checkboxOf('Nails'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+
   group('the fold is kept on this device per note', () {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
@@ -414,12 +504,15 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appBootstrapProvider.overrideWithValue(
-            const AppBootstrap(foldedChecklistNotes: ['n1']),
+            const AppBootstrap(foldedChecklistNotes: ['n1', 'n2#0,2']),
           ),
         ],
       );
       addTearDown(container.dispose);
-      expect(container.read(checkedFoldsProvider), {'n1'});
+      expect(container.read(checkedFoldsProvider), {
+        'n1': const FoldedChecklists.all(),
+        'n2': const FoldedChecklists({0, 2}),
+      });
     });
 
     test('a fold and an unfold are saved', () async {
@@ -427,15 +520,17 @@ void main() {
       addTearDown(container.dispose);
       final folds = container.read(checkedFoldsProvider.notifier);
 
-      await folds.setFolded('n1', isFolded: true);
-      await folds.setFolded('n2', isFolded: true);
-      await folds.setFolded('n1', isFolded: false);
+      await folds.setFolded('n1', const FoldedChecklists({0}));
+      await folds.setFolded('n2', const FoldedChecklists({1, 3}));
+      await folds.setFolded('n1', FoldedChecklists.none);
 
-      expect(container.read(checkedFoldsProvider), {'n2'});
+      expect(container.read(checkedFoldsProvider), {
+        'n2': const FoldedChecklists({1, 3}),
+      });
       final saved = await container
           .read(preferencesRepositoryProvider)
           .getFoldedChecklistNotes();
-      expect(saved, ['n2']);
+      expect(saved, ['n2#1,3']);
     });
   });
 }

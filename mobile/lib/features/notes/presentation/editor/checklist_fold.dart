@@ -11,6 +11,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/folded_checklists.dart';
 
 /// Equal to [Attribute.checked]: the document and its delta never see it.
 class FoldedCheckedAttribute extends ListAttribute {
@@ -32,6 +33,7 @@ class ListLine {
     this.endsList = false,
     this.checkedBelow = 0,
     this.isAllChecked = false,
+    this.isFolded = false,
   });
 
   final bool endsList;
@@ -42,19 +44,78 @@ class ListLine {
   /// Set with [checkedBelow] when every item of the checklist is checked, so
   /// it has no open line to type in.
   final bool isAllChecked;
+
+  /// Whether its checklist's trailing checked items are folded away.
+  final bool isFolded;
+}
+
+class TrackedChecklist {
+  TrackedChecklist(this.lines, {required this.isFolded});
+
+  final List<Line> lines;
+  bool isFolded;
+}
+
+/// Whether each checklist is folded after a change. A list goes on from the
+/// one most of its lines were in, or from the one in its place when the text
+/// was put in anew. [saved] answers for a note that had no checklists yet.
+List<TrackedChecklist> _carryFolds(
+  List<TrackedChecklist> before,
+  List<List<Line>> after,
+  FoldedChecklists saved,
+) {
+  if (before.isEmpty) {
+    return [
+      for (final (i, lines) in after.indexed)
+        TrackedChecklist(lines, isFolded: saved.contains(i)),
+    ];
+  }
+  final listOf = HashMap<Line, int>.identity();
+  for (final (i, list) in before.indexed) {
+    for (final line in list.lines) {
+      listOf[line] = i;
+    }
+  }
+  final origins = [
+    for (final lines in after)
+      () {
+        final shared = <int, int>{};
+        int? origin;
+        for (final line in lines) {
+          final list = listOf[line];
+          if (list != null) shared[list] = (shared[list] ?? 0) + 1;
+        }
+        for (final MapEntry(key: list, value: count) in shared.entries) {
+          if (origin == null || count > shared[origin]!) origin = list;
+        }
+        return origin;
+      }(),
+  ];
+  final goneOn = origins.toSet();
+  bool isFolded(int i) {
+    final origin = origins[i] ?? (goneOn.contains(i) ? null : i);
+    return origin != null && origin < before.length && before[origin].isFolded;
+  }
+
+  return [
+    for (final (i, lines) in after.indexed)
+      TrackedChecklist(lines, isFolded: isFolded(i)),
+  ];
 }
 
 class ListLines {
-  ListLines._(this._lines, this.folded);
+  ListLines._(this._lines, this.folded, this.checklists);
 
-  static final empty = ListLines._(HashMap.identity(), const []);
+  static final empty = ListLines._(HashMap.identity(), const [], const []);
 
-  /// Tags the folded lines. A line [isWaiting] to move after its toggle
+  /// Tags the folded lines. The checklists stay folded as they were [before],
+  /// or as [saved] when there were none. A line [isWaiting] to move after its toggle
   /// counts as it was, so the fold row holds still until the line moves.
   factory ListLines.of(
     Document document, {
     required bool canFold,
-    required bool isFolded,
+    List<TrackedChecklist> before = const [],
+    FoldedChecklists saved = FoldedChecklists.none,
     bool Function(Line line)? isWaiting,
   }) {
     bool isChecked(Line line) =>
@@ -71,6 +132,7 @@ class ListLines {
     }
     final lines = HashMap<Line, ListLine>.identity();
     final folded = <TextRange>[];
+    final runs = <(_ListKind, int, int)>[];
     var i = 0;
     while (i < all.length) {
       final kind = _kindOf(all[i]);
@@ -82,17 +144,29 @@ class ListLines {
       while (end + 1 < all.length && _kindOf(all[end + 1]) == kind) {
         end++;
       }
+      runs.add((kind, i, end));
+      i = end + 1;
+    }
+    final checklists = _carryFolds(before, [
+      for (final (kind, start, end) in runs)
+        if (kind == _ListKind.checklist) all.sublist(start, end + 1),
+    ], saved);
+    var checklist = 0;
+    for (final (kind, start, end) in runs) {
+      final isFolded =
+          kind == _ListKind.checklist && checklists[checklist++].isFolded;
       var head = end + 1;
       if (canFold && kind == _ListKind.checklist) {
-        while (head > i && isChecked(all[head - 1])) {
+        while (head > start && isChecked(all[head - 1])) {
           head--;
         }
       }
-      for (var k = i; k <= end; k++) {
+      for (var k = start; k <= end; k++) {
         lines[all[k]] = ListLine(
           endsList: k == end,
           checkedBelow: k == head ? end - head + 1 : 0,
-          isAllChecked: k == head && head == i,
+          isAllChecked: k == head && head == start,
+          isFolded: isFolded,
         );
         if (kind == _ListKind.checklist) {
           _tag(all[k], isFolded: isFolded && k >= head);
@@ -107,15 +181,16 @@ class ListLines {
           ),
         );
       }
-      i = end + 1;
     }
-    return ListLines._(lines, folded);
+    return ListLines._(lines, folded, checklists);
   }
 
   final Map<Line, ListLine> _lines;
 
   /// Each from its first item's start to its last item's line break.
   final List<TextRange> folded;
+
+  final List<TrackedChecklist> checklists;
 
   ListLine? operator [](Line line) => _lines[line];
 

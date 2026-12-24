@@ -53,6 +53,7 @@ import '../data/repository/note_copies_repository.dart';
 import '../data/repository/note_shares_repository.dart';
 import '../data/repository/notes_repository.dart';
 import '../domain/flowchart.dart';
+import '../domain/folded_checklists.dart';
 import '../domain/inline_image.dart';
 import '../domain/live_image.dart';
 import '../domain/note.dart';
@@ -1720,18 +1721,19 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
                         (preferences) => preferences.sortChecklistItems,
                       ),
                     ),
-                    isCheckedFolded:
-                        note != null &&
-                        ref.watch(
-                          checkedFoldsProvider.select(
-                            (folds) => folds.contains(note.id),
-                          ),
-                        ),
-                    onCheckedFoldChanged: note == null
+                    foldedChecklists: note == null
+                        ? FoldedChecklists.none
+                        : ref.watch(
+                                checkedFoldsProvider.select(
+                                  (folds) => folds[note.id],
+                                ),
+                              ) ??
+                              FoldedChecklists.none,
+                    onFoldedChecklistsChanged: note == null
                         ? null
-                        : (isFolded) => ref
+                        : (folded) => ref
                               .read(checkedFoldsProvider.notifier)
-                              .setFolded(note.id, isFolded: isFolded),
+                              .setFolded(note.id, folded),
                     onItemChecked: (edit, label) => _offerUndo(
                       edit,
                       (_) => context.l10n.itemChecked(

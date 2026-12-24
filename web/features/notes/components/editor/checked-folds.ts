@@ -1,6 +1,17 @@
 import { translate } from "@/lib/i18n";
 
+/** A run of checklist items; bullets or numbers in the same list end it. */
+export interface Checklist {
+  /** 0-based, among the editor's blocks. */
+  block: number;
+  /** 0-based, among the list's items. */
+  start: number;
+  end: number;
+}
+
 export interface CheckedFold {
+  /** 0-based, among the note's checklists. */
+  checklist: number;
   /** 1-based, among the editor's blocks. */
   block: number;
   /** 1-based, among the list's items. */
@@ -10,11 +21,11 @@ export interface CheckedFold {
   isAllChecked: boolean;
 }
 
-/** [blocks]: each list's item states (`data-list`), and null for any other block. */
-export function findCheckedFolds(
-  blocks: (readonly (string | null)[] | null)[],
-): CheckedFold[] {
-  const folds: CheckedFold[] = [];
+/** Each list's item states (`data-list`), and null for any other block. */
+type Blocks = (readonly (string | null)[] | null)[];
+
+export function findChecklists(blocks: Blocks): Checklist[] {
+  const checklists: Checklist[] = [];
   const isChecklist = (state: string | null) =>
     state === "checked" || state === "unchecked";
   blocks.forEach((items, blockIndex) => {
@@ -26,38 +37,93 @@ export function findCheckedFolds(
       }
       let end = start;
       while (end + 1 < items.length && isChecklist(items[end + 1])) end++;
-      let firstChecked = end + 1;
-      while (firstChecked > start && items[firstChecked - 1] === "checked")
-        firstChecked--;
-      if (firstChecked <= end)
-        folds.push({
-          block: blockIndex + 1,
-          first: firstChecked + 1,
-          last: end + 1,
-          isAllChecked: firstChecked === start,
-        });
+      checklists.push({ block: blockIndex, start, end });
       start = end + 1;
     }
   });
-  return folds;
+  return checklists;
+}
+
+export function findCheckedFolds(
+  blocks: Blocks,
+  checklists = findChecklists(blocks),
+): CheckedFold[] {
+  return checklists.flatMap(({ block, start, end }, checklist) => {
+    const items = blocks[block] ?? [];
+    let firstChecked = end + 1;
+    while (firstChecked > start && items[firstChecked - 1] === "checked")
+      firstChecked--;
+    if (firstChecked > end) return [];
+    return [
+      {
+        checklist,
+        block: block + 1,
+        first: firstChecked + 1,
+        last: end + 1,
+        isAllChecked: firstChecked === start,
+      },
+    ];
+  });
+}
+
+export interface TrackedChecklist<Item> {
+  items: readonly Item[];
+  isFolded: boolean;
+}
+
+/**
+ * Whether each checklist is folded after a change. A list goes on from the one
+ * most of its items were in, or from the one in its place when the text was
+ * put in anew. [isSaved] answers for a note that had no checklists yet.
+ */
+export function carryFolds<Item>(
+  before: readonly TrackedChecklist<Item>[],
+  after: readonly (readonly Item[])[],
+  isSaved: (checklist: number) => boolean,
+): TrackedChecklist<Item>[] {
+  if (!before.length)
+    return after.map((items, i) => ({ items, isFolded: isSaved(i) }));
+  const listOf = new Map(
+    before.flatMap(({ items }, i) => items.map((item) => [item, i] as const)),
+  );
+  const origins = after.map((items) => {
+    const shared = new Map<number, number>();
+    for (const item of items) {
+      const list = listOf.get(item);
+      if (list !== undefined) shared.set(list, (shared.get(list) ?? 0) + 1);
+    }
+    let origin: number | undefined;
+    for (const [list, count] of shared)
+      if (origin === undefined || count > (shared.get(origin) ?? 0))
+        origin = list;
+    return origin;
+  });
+  const goneOn = new Set(origins);
+  return after.map((items, i) => {
+    const origin = origins[i] ?? (goneOn.has(i) ? undefined : i);
+    return {
+      items,
+      isFolded: origin !== undefined && !!before[origin]?.isFolded,
+    };
+  });
 }
 
 /** [canAdd]: an all-checked list gets an "Add item" row above its fold row. */
 export function checkedFoldStyles(
   scope: string,
   folds: CheckedFold[],
-  isFolded: boolean,
+  isFolded: (checklist: number) => boolean,
   canAdd = false,
 ): string {
   return folds
-    .map(({ block, first, last, isAllChecked }) => {
+    .map(({ checklist, block, first, last, isAllChecked }) => {
       const list = `${scope} .ql-editor > :nth-child(${block}) >`;
       const firstItem = `${list} li:nth-child(${first})`;
       const room =
         canAdd && isAllChecked
           ? "margin-top:calc(var(--fold-row) * 2)"
           : "margin-top:var(--fold-row)";
-      if (!isFolded) return `${firstItem}{${room}}`;
+      if (!isFolded(checklist)) return `${firstItem}{${room}}`;
       return [
         `${firstItem}{${room};height:0;padding-block:0;overflow:hidden;visibility:hidden}`,
         last > first

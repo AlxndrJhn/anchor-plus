@@ -13,7 +13,7 @@ part of 'checked_folds_controller.dart';
 final checkedFoldsProvider = CheckedFoldsProvider._();
 
 final class CheckedFoldsProvider
-    extends $NotifierProvider<CheckedFolds, Set<String>> {
+    extends $NotifierProvider<CheckedFolds, Map<String, FoldedChecklists>> {
   CheckedFoldsProvider._()
     : super(
         from: null,
@@ -33,27 +33,37 @@ final class CheckedFoldsProvider
   CheckedFolds create() => CheckedFolds();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Set<String> value) {
+  Override overrideWithValue(Map<String, FoldedChecklists> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<Set<String>>(value),
+      providerOverride: $SyncValueProvider<Map<String, FoldedChecklists>>(
+        value,
+      ),
     );
   }
 }
 
-String _$checkedFoldsHash() => r'6685d5e6132fe7f542648cb6f19e57678eaeb372';
+String _$checkedFoldsHash() => r'f75be80f0b962a288acb39c8a183e9c8592042b3';
 
-abstract class _$CheckedFolds extends $Notifier<Set<String>> {
-  Set<String> build();
+abstract class _$CheckedFolds extends $Notifier<Map<String, FoldedChecklists>> {
+  Map<String, FoldedChecklists> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<Set<String>, Set<String>>;
+    final ref =
+        this.ref
+            as $Ref<
+              Map<String, FoldedChecklists>,
+              Map<String, FoldedChecklists>
+            >;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<Set<String>, Set<String>>,
-              Set<String>,
+              AnyNotifier<
+                Map<String, FoldedChecklists>,
+                Map<String, FoldedChecklists>
+              >,
+              Map<String, FoldedChecklists>,
               Object?,
               Object?
             >;
