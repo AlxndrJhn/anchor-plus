@@ -34,6 +34,18 @@ const _boldNote =
 const _linkNote =
     '{"ops":[{"insert":"site","attributes":{"link":"https://example.com"}},{"insert":" end\\n"}]}';
 
+String _checklistOf(int items) => jsonEncode({
+  'ops': [
+    for (var i = 0; i < items; i++) ...[
+      {'insert': 'item $i'},
+      {
+        'insert': '\n',
+        'attributes': {'list': 'unchecked'},
+      },
+    ],
+  ],
+});
+
 final _plain = AnchorColors.light.notes['none']!;
 
 final palette = EditorPalette(
@@ -544,7 +556,7 @@ void main() {
   });
 
   testWidgets('a ticked item goes to its place at once, as one Undo step, '
-      'and reports itself', (tester) async {
+      'and reports itself when folded away', (tester) async {
     const checklist =
         '{"ops":[{"insert":"a"},{"insert":"\\n","attributes":{"list":"unchecked"}},'
         '{"insert":"b"},{"insert":"\\n","attributes":{"list":"unchecked"}},'
@@ -553,6 +565,7 @@ void main() {
     final (state, _) = await pumpEditor(
       tester,
       content: checklist,
+      isCheckedFolded: true,
       onItemChecked: (edit, label) => checked.add((edit, label)),
     );
 
@@ -566,14 +579,51 @@ void main() {
     expect(state.getPlainText(), 'a\nb\nc');
     expect(state.getContent(), isNot(contains('"list":"checked"')));
 
-    // Unticking moves at once too, without offering an Undo.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('an item ticked or unticked in plain sight does not report '
+      'itself', (tester) async {
+    for (final sorts in [true, false]) {
+      final checked = <String>[];
+      final (state, _) = await pumpEditor(
+        tester,
+        content: _checklistOf(3),
+        sortChecklistItems: sorts,
+        onItemChecked: (_, label) => checked.add(label),
+      );
+
+      await tester.tap(checkboxSlot(0));
+      await tester.pump();
+      expect(
+        state.getPlainText(),
+        sorts ? 'item 1\nitem 2\nitem 0' : 'item 0\nitem 1\nitem 2',
+      );
+      expect(state.getContent(), contains('"list":"checked"'));
+
+      await tester.tap(checkboxSlot(sorts ? 2 : 0));
+      await tester.pump();
+      expect(state.getContent(), isNot(contains('"list":"checked"')));
+      expect(checked, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a ticked item that goes below the screen reports itself', (
+    tester,
+  ) async {
+    final checked = <String>[];
+    final (state, _) = await pumpEditor(
+      tester,
+      content: _checklistOf(60),
+      onItemChecked: (_, label) => checked.add(label),
+    );
+
     await tester.tap(checkboxSlot(0));
     await tester.pump();
-    await tester.tap(checkboxSlot(2));
-    await tester.pump();
-    expect(state.getPlainText(), 'b\nc\na');
-    expect(state.getContent(), isNot(contains('"list":"checked"')));
-    expect(checked, hasLength(2));
+    expect(state.getPlainText(), endsWith('item 59\nitem 0'));
+    expect(checked, ['item 0']);
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -2283,8 +2333,8 @@ void main() {
       expect(placeholder(tester), isNull);
     });
 
-    testWidgets('"Type / for more" shows on the empty line of plain text the '
-        'caret is on', (tester) async {
+    testWidgets('"Type / for more" shows only while the note is blank and the '
+        'caret in it', (tester) async {
       final (state, focusNode) = await pumpEditor(
         tester,
         content: '{"ops":[{"insert":"\\n"}]}',
@@ -2304,8 +2354,9 @@ void main() {
         const TextSelection.collapsed(offset: 1),
       );
       await tester.pump();
-      expect(hint, paintsNothing);
+      expect(slashHint(), findsNothing);
 
+      // An empty line under text stays empty.
       state.controller.replaceText(
         1,
         0,
@@ -2313,11 +2364,20 @@ void main() {
         const TextSelection.collapsed(offset: 2),
       );
       await tester.pump();
-      expect(hint, paints..paragraph());
+      expect(slashHint(), findsNothing);
+
+      state.controller.replaceText(
+        0,
+        2,
+        '',
+        const TextSelection.collapsed(offset: 0),
+      );
+      await tester.pump();
+      expect(tester.renderObject(slashHint()), paints..paragraph());
 
       state.applyLineKind(LineKind.checklist);
       await tester.pump();
-      expect(hint, paintsNothing);
+      expect(slashHint(), findsNothing);
     });
 
     testWidgets('only a note opened as new has "Type / for more"', (

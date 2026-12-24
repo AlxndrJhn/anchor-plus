@@ -114,6 +114,7 @@ class RichTextEditor extends StatefulWidget {
   /// A change this person made in the text; others' don't come here.
   final ValueChanged<Delta>? onLocalChange;
 
+  /// Whether "Type / for more" shows while the note holds nothing yet.
   final bool hasSlashHint;
 
   final ValueChanged<bool>? onBlankChanged;
@@ -123,8 +124,9 @@ class RichTextEditor extends StatefulWidget {
 
   final bool isCheckedFolded;
 
-  /// A tap ticked the item reading `label`; [UndoableEdit.undo] unticks it
-  /// and puts it back where it was.
+  /// A tap ticked the item reading `label` and it went out of sight, folded
+  /// away or off the screen; [UndoableEdit.undo] unticks it and puts it back
+  /// where it was.
   final void Function(UndoableEdit edit, String label)? onItemChecked;
 
   final ValueChanged<bool>? onCheckedFoldChanged;
@@ -906,10 +908,11 @@ class RichTextEditorState extends State<RichTextEditor>
   }
 
   /// In global coordinates; null until the caret's line is laid out.
-  Rect? caretRect() {
+  Rect? caretRect() => _caretRectAt(_controller.selection.extent);
+
+  Rect? _caretRectAt(TextPosition caret) {
     final editor = _renderEditor;
     if (editor == null || !editor.attached) return null;
-    final caret = _controller.selection.extent;
     final line = editor.childAtPosition(caret).container;
     if (!line.containsOffset(caret.offset)) return null;
     final local = editor.getLocalRectForCaret(caret);
@@ -1361,7 +1364,21 @@ class RichTextEditorState extends State<RichTextEditor>
       (line) => false,
       selection: toggle.selection,
     );
-    if (checked && edit != null) widget.onItemChecked?.call(edit, label);
+    if (!checked || edit == null) return;
+    // Where the item went is known once the new lines are laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _isInSight(toggle.lineStart)) return;
+      widget.onItemChecked?.call(edit, label);
+    });
+  }
+
+  /// Whether the line starting at [lineStart] shows on the screen.
+  bool _isInSight(int lineStart) {
+    if (_lists.isFolded(lineStart)) return false;
+    final rect = _caretRectAt(TextPosition(offset: lineStart));
+    if (rect == null) return false;
+    final area = _visibleArea();
+    return rect.top >= area.top && rect.bottom <= area.bottom;
   }
 
   /// Quill's own tap recognizer gets a tap on a control in the text too;
@@ -1441,7 +1458,7 @@ class RichTextEditorState extends State<RichTextEditor>
     return true;
   }
 
-  /// Where the note shows, for the text menu.
+  /// Where the note shows.
   Rect _visibleArea() {
     final area = widget.visibleArea?.call();
     if (area != null) return area;
@@ -1556,7 +1573,7 @@ class RichTextEditorState extends State<RichTextEditor>
               ),
             ),
           ),
-        if (widget.hasSlashHint && widget.canEdit)
+        if (widget.hasSlashHint && widget.canEdit && _isBlank)
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
