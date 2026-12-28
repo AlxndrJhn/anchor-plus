@@ -14,15 +14,19 @@ import '../../../../core/theme/context_extensions.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/pressable.dart';
+import '../../../../core/widgets/shimmer.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/repository/attachment_file_provider.dart';
 import '../../data/repository/note_attachments_repository.dart';
+import '../../data/repository/pdf_page_provider.dart';
 import '../../domain/note_attachment.dart';
+import '../note_morph_route.dart';
 import 'attachment_tile.dart';
 import 'file_icons.dart';
 import 'note_surface.dart';
 
-/// An attached file that isn't a picture or a recording: its name and size.
+/// An attached file that isn't a picture or a recording: its name and size,
+/// and a PDF's first page, as on the note's card.
 /// Tapping it opens it in an app that can; it can be saved too.
 class FileCard extends ConsumerStatefulWidget {
   const FileCard({
@@ -158,6 +162,12 @@ class _FileCardState extends ConsumerState<FileCard> {
         : attachment.isPendingUpload
         ? l10n.attachmentUploading
         : fileSizeLabel(attachment.fileSize, l10n.localeName);
+    // Null for other files, and for a PDF that isn't here or can't be drawn.
+    final page = isPdfFile(attachment.mimeType, name)
+        ? ref.watch(pdfFirstPageProvider(attachmentFileKeyOf(attachment)))
+        : null;
+    final pagePath = page?.value;
+    final hasPage = pagePath != null || (page?.isLoading ?? false);
     return AttachmentTile(
       width: FileCard.width,
       growsWithText: true,
@@ -176,7 +186,7 @@ class _FileCardState extends ConsumerState<FileCard> {
                   ? l10n.attachmentRetry(name)
                   : l10n.fileOpen(name),
               child: Container(
-                padding: const EdgeInsets.all(12),
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: appearance.colors.surface,
                   borderRadius: radius,
@@ -187,57 +197,75 @@ class _FileCardState extends ConsumerState<FileCard> {
                     color: appearance.colors.border.withValues(alpha: 0.6),
                   ),
                 ),
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    SizedBox(
-                      height: AnchorTokens.sizeIconLarge,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: _isLoading
-                            ? SizedBox.square(
-                                dimension: AnchorTokens.sizeIconMedium,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: appearance.colors.muted,
-                                ),
-                              )
-                            : Icon(
-                                fileIconOf(attachment.mimeType, name),
-                                size: AnchorTokens.sizeIconMedium,
-                                color: appearance.colors.muted,
+                    if (hasPage)
+                      _PdfPage(path: pagePath, appearance: appearance),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            SizedBox(
+                              height: AnchorTokens.sizeIconLarge,
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: _isLoading
+                                    ? SizedBox.square(
+                                        dimension: AnchorTokens.sizeIconMedium,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: appearance.colors.muted,
+                                        ),
+                                      )
+                                    : hasPage
+                                    ? null
+                                    : Icon(
+                                        fileIconOf(attachment.mimeType, name),
+                                        size: AnchorTokens.sizeIconMedium,
+                                        color: appearance.colors.muted,
+                                      ),
                               ),
-                      ),
-                    ),
-                    Padding(
-                      // Room for Save.
-                      padding: const EdgeInsets.only(right: 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.secondary
-                                .withSize(13.5) // off-scale: as a voice note's
-                                .copyWith(
-                                  height: 1.4,
-                                  fontWeight: AnchorTokens.fontWeightMedium,
-                                  color: colors.appText,
-                                ),
-                          ),
-                          Text(
-                            line,
-                            maxLines: 1,
-                            style: AppTypography.footnote.tabular.copyWith(
-                              color: attachment.isUploadFailed
-                                  ? colors.statusLate
-                                  : appearance.colors.muted,
                             ),
-                          ),
-                        ],
+                            Padding(
+                              // Room for Save.
+                              padding: const EdgeInsets.only(right: 32),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.secondary
+                                        .withSize(
+                                          13.5,
+                                        ) // off-scale: as a voice note's
+                                        .copyWith(
+                                          height: 1.4,
+                                          fontWeight:
+                                              AnchorTokens.fontWeightMedium,
+                                          color: colors.appText,
+                                        ),
+                                  ),
+                                  Text(
+                                    line,
+                                    maxLines: 1,
+                                    style: AppTypography.footnote.tabular
+                                        .copyWith(
+                                          color: attachment.isUploadFailed
+                                              ? colors.statusLate
+                                              : appearance.colors.muted,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -264,6 +292,48 @@ class _FileCardState extends ConsumerState<FileCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A PDF's first page at the start of its card; a shimmer until it's drawn.
+class _PdfPage extends StatelessWidget {
+  const _PdfPage({required this.path, required this.appearance});
+
+  final String? path;
+  final NoteAppearance appearance;
+
+  static const double _width = 68; // off-scale: an A4 page as tall as the tile
+
+  @override
+  Widget build(BuildContext context) {
+    final path = this.path;
+    return SizedBox(
+      width: _width,
+      child: path == null
+          ? Shimmer(color: appearance.colors.border.withValues(alpha: 0.6))
+          : ColoredBox(
+              color: Colors.white, // the page's paper, in any theme
+              child: Image.file(
+                File(path),
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                cacheWidth: 240,
+                gaplessPlayback: true,
+                frameBuilder: (context, child, frame, sync) {
+                  // The note's opening picture was taken without the page.
+                  if (frame != null || sync) NoteMorphRoute.refreshOf(context);
+                  return child;
+                },
+                errorBuilder: (_, _, _) => Center(
+                  child: Icon(
+                    LucideIcons.fileText,
+                    size: AnchorTokens.sizeIconMedium,
+                    color: appearance.colors.muted,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }

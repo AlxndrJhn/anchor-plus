@@ -16,6 +16,7 @@ import 'package:anchor/features/notes/data/collab/collab_session.dart';
 import 'package:anchor/features/notes/data/repository/note_attachments_repository.dart';
 import 'package:anchor/features/notes/data/repository/note_copies_repository.dart';
 import 'package:anchor/features/notes/data/repository/notes_repository.dart';
+import 'package:anchor/features/notes/data/repository/pdf_page_provider.dart';
 import 'package:anchor/features/notes/domain/inline_image.dart';
 import 'package:anchor/features/notes/domain/note.dart';
 import 'package:anchor/features/notes/domain/note_attachment.dart';
@@ -144,6 +145,8 @@ void main() {
           notesRepositoryProvider.overrideWithValue(notesRepo),
           tagsRepositoryProvider.overrideWithValue(tagsRepo),
           noteAttachmentsRepositoryProvider.overrideWithValue(attachmentsRepo),
+          // No disk or plugin here to draw a PDF's page with.
+          pdfFirstPageProvider.overrideWith((ref, key) async => null),
           preferencesRepositoryProvider.overrideWithValue(prefsRepo),
           serverUrlProvider.overrideWith((ref) => null),
           connectivityStreamProvider.overrideWith(

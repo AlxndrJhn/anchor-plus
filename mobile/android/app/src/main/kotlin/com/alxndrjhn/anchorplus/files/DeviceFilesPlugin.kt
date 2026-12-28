@@ -5,11 +5,15 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -18,6 +22,8 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -27,7 +33,9 @@ import java.util.zip.ZipOutputStream
  * "pickFolderAsZip" opens Android's folder screen and zips the picked folder,
  * subfolders included, into the cache ({path, name, files}, or null when
  * nothing was picked); "open" shows an attached file in an app that can
- * (false when no app can); "copyImage" puts a picture on the clipboard.
+ * (false when no app can); "copyImage" puts a picture on the clipboard;
+ * "saveToDownloads" saves a file in Downloads (its name there, or null before
+ * Android 10, which needs a permission for it).
  */
 class DeviceFilesPlugin :
     FlutterPlugin,
@@ -98,8 +106,83 @@ class DeviceFilesPlugin :
                     }
                 }
             }
+            "saveToDownloads" -> {
+                val name = call.argument<String>("name")
+                val bytes = call.argument<ByteArray>("bytes")
+                val mime = call.argument<String>("mimeType")
+                val activity = binding?.activity
+                if (name == null || bytes == null || mime == null) {
+                    result.error("args", "No file", null)
+                } else if (activity == null) {
+                    result.error("save", "No activity", null)
+                } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    result.success(null)
+                } else {
+                    Thread {
+                        try {
+                            val saved = saveToDownloads(activity, name, bytes, mime)
+                            activity.runOnUiThread { result.success(saved) }
+                        } catch (e: Exception) {
+                            android.util.Log.w("AnchorFiles", "Couldn't save $name", e)
+                            activity.runOnUiThread { result.error("save", e.message, null) }
+                        }
+                    }.start()
+                }
+            }
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Saves [bytes] in Downloads and returns the name they got there. The file
+     * stays pending, hidden from other apps, until all of it is on disk;
+     * publishing it also has Android read its size. A document made on the
+     * save screen is listed while still empty instead, and other apps can go
+     * on seeing 0 bytes until Android next looks at it.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveToDownloads(
+        context: Context,
+        name: String,
+        bytes: ByteArray,
+        mimeType: String,
+    ): String {
+        val resolver = context.contentResolver
+        val uri = resolver.insert(
+            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            },
+        ) ?: throw IOException("No new file in Downloads")
+        try {
+            val file = resolver.openFileDescriptor(uri, "rw")
+                ?: throw IOException("Couldn't open the new file")
+            file.use {
+                FileOutputStream(it.fileDescriptor).apply {
+                    write(bytes)
+                    fd.sync()
+                }
+                if (it.statSize != bytes.size.toLong()) {
+                    throw IOException("Saved ${it.statSize} of ${bytes.size} bytes")
+                }
+            }
+            val published = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            if (resolver.update(uri, published, null, null) != 1) {
+                throw IOException("Couldn't publish the file")
+            }
+        } catch (e: Exception) {
+            // Nothing half-written stays behind.
+            runCatching { resolver.delete(uri, null, null) }
+            throw e
+        }
+        val columns = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME)
+        return resolver.query(uri, columns, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: name
     }
 
     private fun pickFolder(result: MethodChannel.Result) {

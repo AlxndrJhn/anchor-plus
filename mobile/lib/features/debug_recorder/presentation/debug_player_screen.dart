@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/files/device_files.dart';
 import '../../../core/files/save_to_device.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/motion/haptics.dart';
@@ -200,6 +201,33 @@ class _DebugPlayerScreenState extends State<DebugPlayerScreen>
     }
   }
 
+  /// Saves the report in Downloads, or where the person picks on phones
+  /// without it. The saved file's name and whether it is in Downloads; null
+  /// when it wasn't saved.
+  Future<({String name, bool inDownloads})?> _save(
+    Uint8List bytes,
+    String dialogTitle,
+  ) async {
+    final name = debugReportFilename(_recording.startedAt);
+    try {
+      final saved = await saveToDownloads(
+        name: name,
+        bytes: bytes,
+        mimeType: 'video/mp4',
+      );
+      if (saved != null) return (name: saved, inDownloads: true);
+    } on PlatformException catch (e) {
+      AppLogger.instance.warn(_tag, 'Saving to Downloads failed: $e');
+    }
+    final saved = await saveBytesToDevice(
+      name: name,
+      bytes: bytes,
+      dialogTitle: dialogTitle,
+      mimeType: 'video/mp4',
+    );
+    return saved ? (name: name, inDownloads: false) : null;
+  }
+
   /// Saves the report, then opens a new issue on GitHub that says to
   /// attach it: GitHub doesn't take attachments any other way.
   Future<void> _createIssue() async {
@@ -207,21 +235,16 @@ class _DebugPlayerScreenState extends State<DebugPlayerScreen>
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      final name = debugReportFilename(_recording.startedAt);
       final bytes = await _buildReport();
-      final saved = await saveBytesToDevice(
-        name: name,
-        bytes: bytes,
-        dialogTitle: l10n.debugSaveReport,
-        mimeType: 'video/mp4',
-      );
-      if (!mounted || !saved) return;
+      final saved = await _save(bytes, l10n.debugSaveReport);
+      if (!mounted || saved == null) return;
       final info = await PackageInfo.fromPlatform();
       final url = debugIssueUrl(
         repo: debugReportRepository,
         startedAt: _recording.startedAt,
         problems: _problems,
-        filename: name,
+        filename: saved.name,
+        inDownloads: saved.inDownloads,
         appVersion:
             '${info.version}+${info.buildNumber}'
             '${installedBuild > 0 ? ' (build $installedBuild)' : ''}',

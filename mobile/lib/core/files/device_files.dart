@@ -49,6 +49,23 @@ Future<bool> openWithApp({
       false;
 }
 
+/// Saves [bytes] as [name] in the phone's Downloads, where other apps see it
+/// only once it is whole. The name it got, which has a number added when
+/// [name] was taken; null where there is no such folder to save to without
+/// asking (iOS, Android 9 and older).
+Future<String?> saveToDownloads({
+  required String name,
+  required Uint8List bytes,
+  required String mimeType,
+}) async {
+  if (defaultTargetPlatform != TargetPlatform.android) return null;
+  return _channel.invokeMethod<String>('saveToDownloads', {
+    'name': name,
+    'bytes': bytes,
+    'mimeType': mimeType,
+  });
+}
+
 /// Whether a picture can be put on the clipboard (Android only).
 bool get canCopyPictures => defaultTargetPlatform == TargetPlatform.android;
 

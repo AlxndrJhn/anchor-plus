@@ -131,13 +131,15 @@ Uint8List buildDebugReport(
 }
 
 /// GitHub's "new issue" page for [repo], filled in with the problems and
-/// a reminder to attach [filename]: the API can't take attachments.
+/// a reminder to attach [filename]: the API can't take attachments. It says
+/// to look in the phone's Downloads when the file is [inDownloads].
 Uri debugIssueUrl({
   required String repo,
   required DateTime startedAt,
   required List<DebugProblem> problems,
   required String filename,
   required String appVersion,
+  bool inDownloads = false,
 }) {
   final sorted = [...problems]..sort((a, b) => a.tMs.compareTo(b.tMs));
   final body = StringBuffer()
@@ -156,7 +158,8 @@ Uri debugIssueUrl({
     ..writeln('App version: $appVersion')
     ..writeln()
     ..writeln(
-      'Debug package: please attach the saved file `$filename` here '
+      'Debug package: please attach the saved file `$filename` '
+      '${inDownloads ? '(in the phone’s Downloads) ' : ''}here '
       '(drag it into this box). It holds the screen recording, the app’s '
       'state over time and the problems above.',
     );
