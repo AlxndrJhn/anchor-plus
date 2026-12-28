@@ -1,6 +1,5 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -9,6 +8,7 @@ import '../../../../core/motion/haptics.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
 import 'checklist_lines.dart';
 import 'document_lines.dart';
+import 'edge_scroller.dart';
 
 /// Where a screen reader moves a checklist item, among the items at its
 /// level.
@@ -22,17 +22,22 @@ class ChecklistDragController extends ChangeNotifier {
     required ScrollController Function() scrollController,
     required TickerProvider vsync,
     required this.onDrop,
-    Rect? Function()? visibleArea,
+    required Rect Function() visibleArea,
     bool Function(int offset)? isFolded,
     double Function()? listEndGap,
   }) : _controller = controller,
        _editor = editor,
        _overlay = overlay,
-       _scrollController = scrollController,
-       _visibleArea = visibleArea ?? (() => null),
        _isFolded = isFolded ?? ((_) => false),
        _listEndGap = listEndGap ?? (() => 0) {
-    _scroller = vsync.createTicker(_scrollTick);
+    _scroller = EdgeScroller(
+      scrollController: scrollController,
+      visibleArea: visibleArea,
+      vsync: vsync,
+      topEdge: 40, // off-scale: autoscroll edge
+      bottomEdge: 56, // off-scale: autoscroll edge
+      onScroll: () => _updateHover(_globalPosition!),
+    );
   }
 
   final QuillController _controller;
@@ -41,25 +46,13 @@ class ChecklistDragController extends ChangeNotifier {
 
   final RenderBox? Function() _overlay;
 
-  final ScrollController Function() _scrollController;
-
-  /// In global coordinates.
-  final Rect? Function() _visibleArea;
-
   final bool Function(int offset) _isFolded;
 
   final double Function() _listEndGap;
 
   final ValueChanged<Delta> onDrop;
 
-  late final Ticker _scroller;
-
-  static const double _topEdge = 40; // off-scale: autoscroll edge
-  static const double _bottomEdge = 56; // off-scale: autoscroll edge
-
-  /// Per frame at 60 a second.
-  static const double _speedPerDistance = 0.25;
-  static const double _maxSpeed = 14; // off-scale: per frame
+  late final EdgeScroller _scroller;
 
   static const double _indentStep = AnchorTokens.sizeListIndent;
 
@@ -77,7 +70,6 @@ class ChecklistDragController extends ChangeNotifier {
   Offset? _globalPosition;
   String _text = '';
   bool _isChecked = false;
-  Duration? _lastTick;
   bool _isDisposed = false;
 
   final ValueNotifier<TextRange?> _dragged = ValueNotifier(null);
@@ -286,7 +278,7 @@ class ChecklistDragController extends ChangeNotifier {
     final gap = _hoverGap;
     final indent = _hoverIndent;
     final snapshot = _lines;
-    _stopAutoScroll();
+    _scroller.stop();
 
     if (index == null || gap == null || indent == null || snapshot == null) {
       _reset();
@@ -330,7 +322,7 @@ class ChecklistDragController extends ChangeNotifier {
 
   void cancel() {
     if (!isDragging) return;
-    _stopAutoScroll();
+    _scroller.stop();
     _reset();
   }
 
@@ -346,7 +338,7 @@ class ChecklistDragController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
-    _stopAutoScroll();
+    _scroller.stop();
     _scroller.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _dragged.dispose();
@@ -385,58 +377,7 @@ class ChecklistDragController extends ChangeNotifier {
     }
     _globalPosition = globalPosition;
     notifyListeners();
-    if (_scrollSpeed(globalPosition.dy) != 0 && !_scroller.isActive) {
-      _lastTick = null;
-      _scroller.start();
-    }
-  }
-
-  /// Pixels per frame at 60 a second; up is negative.
-  double _scrollSpeed(double y) {
-    final area = _visibleArea() ?? _viewport();
-    if (area == null) return 0;
-    final top = area.top + _topEdge;
-    final bottom = area.bottom - _bottomEdge;
-    final speed = y < top
-        ? (y - top) * _speedPerDistance
-        : y > bottom
-        ? (y - bottom) * _speedPerDistance
-        : 0.0;
-    return speed.clamp(-_maxSpeed, _maxSpeed);
-  }
-
-  Rect? _viewport() {
-    final scroll = _scrollController();
-    if (!scroll.hasClients) return null;
-    final box = scroll.position.context.notificationContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
-
-  void _scrollTick(Duration elapsed) {
-    final global = _globalPosition;
-    final scroll = _scrollController();
-    final speed = global == null ? 0.0 : _scrollSpeed(global.dy);
-    if (!isDragging || speed == 0 || !scroll.hasClients) {
-      _stopAutoScroll();
-      return;
-    }
-    final frames = _lastTick == null
-        ? 1.0
-        : (elapsed - _lastTick!).inMicroseconds / (1e6 / 60);
-    _lastTick = elapsed;
-    final position = scroll.position;
-    final next = (position.pixels + speed * frames).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    if (next == position.pixels) return;
-    position.jumpTo(next);
-    _updateHover(global!);
-  }
-
-  void _stopAutoScroll() {
-    if (_scroller.isActive) _scroller.stop();
+    _scroller.follow(globalPosition.dy);
   }
 
   void _reset() {
