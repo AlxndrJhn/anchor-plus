@@ -676,6 +676,7 @@ const moveChecklistItem = (step: -1 | 1): KeyHandler =>
  */
 export const QUILL_MODULES = {
   toolbar: false,
+  keepUntranslated: true,
   history: {
     delay: 1000,
     maxStack: 200,
