@@ -1,10 +1,11 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
 import 'markdown_shortcuts.dart';
 
-/// Quill's controller, with Undo and Redo that leave the caret where typing can
-/// go on.
+/// Quill's controller, with Undo and Redo that put the caret where an edit
+/// that moves lines needs it, and leave it where typing can go on.
 class NoteTextController extends QuillController {
   NoteTextController({
     required super.document,
@@ -14,11 +15,38 @@ class NoteTextController extends QuillController {
     super.onReplaceText,
   });
 
+  final _stepCarets = Expando<({int undone, int redone})>();
+
+  /// Makes [edit] part of the last Undo step and ends the step. Its Undo then
+  /// puts the caret where [origin], a place in the text now, was before the
+  /// step, and its Redo where [edit] leaves it.
+  bool endLastStepWith(bool Function() edit, {required int origin}) {
+    final history = document.history;
+    final steps = history.stack.undo;
+    final undone = steps.lastOrNull?.transformPosition(origin, force: false);
+    final lastRecorded = history.lastRecorded;
+    history.lastRecorded = DateTime.now().millisecondsSinceEpoch;
+    final didEdit = edit();
+    history.lastRecorded = didEdit ? 0 : lastRecorded;
+    if (didEdit) {
+      _stepCarets[steps.last] = (
+        undone: undone ?? origin,
+        redone: selection.baseOffset,
+      );
+    }
+    return didEdit;
+  }
+
   @override
   void undo() {
     if (!hasUndo) return;
     final stack = document.history.stack;
+    final carets = _stepCarets[stack.undo.last];
     super.undo();
+    if (carets != null) {
+      if (stack.redo.isNotEmpty) _stepCarets[stack.redo.last] = carets;
+      _putCaretAt(carets.undone);
+    }
     _leaveInlineCode(stack.redo.last);
   }
 
@@ -27,9 +55,19 @@ class NoteTextController extends QuillController {
     if (!hasRedo) return;
     final stack = document.history.stack;
     final edit = stack.redo.last;
+    final carets = _stepCarets[edit];
     super.redo();
+    if (carets != null) {
+      if (stack.undo.isNotEmpty) _stepCarets[stack.undo.last] = carets;
+      _putCaretAt(carets.redone);
+    }
     _leaveInlineCode(edit);
   }
+
+  void _putCaretAt(int offset) => updateSelection(
+    TextSelection.collapsed(offset: offset.clamp(0, document.length - 1)),
+    ChangeSource.local,
+  );
 
   /// [edit] is what was undone or redone. When that was typing code, more
   /// code can follow.

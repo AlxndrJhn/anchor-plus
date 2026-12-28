@@ -931,10 +931,22 @@ class RichTextEditorState extends State<RichTextEditor>
     final selection = _controller.selection;
     if (!selection.isCollapsed || selection.baseOffset != caret) return;
     if (_isCodeCarriedOver(caret)) _controller.typePlainNext();
+    var end = caret - 1;
+    if (isTyped) {
+      _controller.endLastStepWith(origin: end, () {
+        final change = _controller.openItemAfterEnter(
+          caret,
+          isSorted: widget.sortChecklistItems,
+        );
+        if (change == null) return false;
+        end = change.transformPosition(end, force: false);
+        return true;
+      });
+    }
     if (_ownUndoStep(_controller.applyMarkdownShortcut)) {
       Haptics.selection();
     } else if (isTyped) {
-      _ownUndoStep(() => _controller.linkTypedAddress(caret - 1));
+      _ownUndoStep(() => _controller.linkTypedAddress(end));
     }
   }
 
