@@ -30,6 +30,7 @@ import '../../../core/text_menu/text_menu_builder.dart';
 import '../../../core/theme/context_extensions.dart';
 import '../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/widgets/app_text_magnifier.dart';
 import '../../../core/widgets/bottom_bar_frame.dart';
 import '../../../core/widgets/destruction/destruction.dart';
 import '../../../core/widgets/page_bar.dart';
@@ -1449,15 +1450,29 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     final scale = view.devicePixelRatio;
     final size = view.physicalSize / scale;
     final keyboard = view.viewInsets.bottom / scale;
+    final covered = _hasReadOnlyBar
+        ? _readOnlyBarSpace
+        : keyboard > 0
+        ? keyboard + _editorOverlay.barHeight
+        : 0;
     return Rect.fromLTRB(
       0,
       view.viewPadding.top / scale + PageBar.heightOf(context),
       size.width,
-      keyboard > 0
-          ? size.height - keyboard - _editorOverlay.barHeight
-          : size.height,
+      size.height - covered,
     );
   }
+
+  /// A frozen note reads from the snowflake in the bar, not a bar at the
+  /// bottom.
+  bool get _hasReadOnlyBar {
+    final note = _draft.note;
+    if (note == null || note.isDeleted) return false;
+    return _isReadOnly && (!note.isFrozen || note.isTrashed);
+  }
+
+  double get _readOnlyBarSpace =>
+      context.safeBottomAtRest + 8 + _readOnlyBarHeight;
 
   void _shakeReadOnly() {
     Haptics.warning();
@@ -1487,10 +1502,9 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     final isTrashed = _draft.isTrashed;
     // Frozen reads from the snowflake in the bar, not a bar at the bottom.
     final isFrozen = note != null && note.isFrozen && !note.isTrashed;
-    final hasReadOnlyBar =
-        _isReadOnly && note != null && !note.isDeleted && !isFrozen;
+    final hasReadOnlyBar = note != null && _hasReadOnlyBar;
     final underText = hasReadOnlyBar
-        ? safeBottom + 8 + _readOnlyBarHeight + density.space24
+        ? _readOnlyBarSpace + density.space24
         : writing
         ? 2 * AnchorTokens.sizeControlMedium + AnchorTokens.space32
         : safeBottom + density.space48;
@@ -1576,6 +1590,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
                   controller: _draft.title,
                   focusNode: _titleFocus,
                   contextMenuBuilder: textMenuBuilder,
+                  magnifierConfiguration: AppTextMagnifier.configuration,
                   showCursor: _isOpen,
                   undoController: _titleHistory,
                   maxLines: null,
