@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,7 +29,8 @@ import 'debug_player_screen.dart';
 /// [DebugRecorder.maxDuration], stop it, and the player opens.
 ///
 /// Goes in `MaterialApp.builder`. It watches touches without taking them,
-/// and the camera sits outside what's filmed.
+/// until two fingers rest: then what's under them lets go, so the hold
+/// doesn't select a note or a word. The camera sits outside what's filmed.
 class DebugRecorderHost extends ConsumerStatefulWidget {
   const DebugRecorderHost({super.key, required this.child});
 
@@ -39,6 +41,15 @@ class DebugRecorderHost extends ConsumerStatefulWidget {
   /// How far a held finger may drift, in logical pixels.
   static const holdSlop = 24.0;
 
+  /// How long after a finger lands two resting ones are taken for a hold.
+  /// Shorter than the app's shortest long press,
+  /// [AnchorTokens.motionDurationLongPress].
+  static const restDuration = Duration(milliseconds: 350);
+
+  /// How far a finger may drift and still rest, in logical pixels. Less than
+  /// a slow pinch moves.
+  static const restSlop = 8.0;
+
   @override
   ConsumerState<DebugRecorderHost> createState() => _DebugRecorderHostState();
 }
@@ -47,33 +58,62 @@ class _DebugRecorderHostState extends ConsumerState<DebugRecorderHost> {
   final _boundary = GlobalKey();
   final _recorder = DebugRecorder.instance;
 
-  /// Where each finger on the screen went down.
-  final _pointers = <int, Offset>{};
+  /// How each finger on the screen went down.
+  final _pointers = <int, PointerDownEvent>{};
+
+  /// The fingers that moved more than [DebugRecorderHost.restSlop].
+  final _moved = <int>{};
   Timer? _hold;
+  Timer? _rest;
   GoRouter? _router;
 
   @override
   void dispose() {
     _hold?.cancel();
+    _rest?.cancel();
     _router?.routerDelegate.removeListener(_recordRoute);
     super.dispose();
   }
 
   void _onDown(PointerDownEvent event) {
-    _pointers[event.pointer] = event.position;
+    _pointers[event.pointer] = event;
     _recordPointer('down', event);
     _hold?.cancel();
     _hold = null;
     if (_pointers.length == 2 && _recorder.status == DebugRecorderStatus.idle) {
       _hold = Timer(DebugRecorderHost.holdDuration, _start);
     }
+    // From the first finger on, as its long press started then.
+    if (!(_rest?.isActive ?? false)) {
+      _rest = Timer(DebugRecorderHost.restDuration, _letGo);
+    }
+  }
+
+  /// Cancels the long presses, taps and drags under two resting fingers.
+  /// Only gesture recognizers hear of it: the fingers are still down for
+  /// [Listener]s, so this one goes on holding and a note still zooms.
+  void _letGo() {
+    if (_hold == null || _moved.isNotEmpty) return;
+    for (final down in _pointers.values.toList()) {
+      GestureBinding.instance.pointerRouter.route(
+        PointerCancelEvent(
+          viewId: down.viewId,
+          timeStamp: down.timeStamp + DebugRecorderHost.restDuration,
+          pointer: down.pointer,
+          kind: down.kind,
+          device: down.device,
+          position: down.position,
+        ),
+      );
+    }
   }
 
   void _onMove(PointerMoveEvent event) {
-    final start = _pointers[event.pointer];
-    if (_hold != null &&
-        start != null &&
-        (event.position - start).distance > DebugRecorderHost.holdSlop) {
+    final start = _pointers[event.pointer]?.position;
+    if (start == null) return;
+    final drift = (event.position - start).distance;
+    if (drift > DebugRecorderHost.restSlop) _moved.add(event.pointer);
+    if (_hold != null && drift > DebugRecorderHost.holdSlop) {
       _hold!.cancel();
       _hold = null;
     }
@@ -81,6 +121,8 @@ class _DebugRecorderHostState extends ConsumerState<DebugRecorderHost> {
 
   void _onUp(PointerEvent event) {
     _pointers.remove(event.pointer);
+    _moved.remove(event.pointer);
+    if (_pointers.isEmpty) _rest?.cancel();
     _recordPointer(event is PointerCancelEvent ? 'cancel' : 'up', event);
     _hold?.cancel();
     _hold = null;
