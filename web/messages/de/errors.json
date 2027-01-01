@@ -62,7 +62,6 @@
   "OIDC_SETTINGS_LOCKED": "Single Sign-on ist auf dem Server festgelegt. Entferne dort OIDC_ENABLED, OIDC_ISSUER_URL und OIDC_CLIENT_ID, um es hier einzurichten.",
   "OIDC_SIGN_IN_FAILED": "Die Anmeldung über den Anbieter hat nicht geklappt. Versuche es erneut.",
   "OIDC_STATE_INVALID": "Diese Anmeldung ist abgelaufen. Melde dich erneut an.",
-  "OIDC_TOKEN_INVALID": "Diese Anmeldung ist abgelaufen. Melde dich erneut an.",
   "CANNOT_SHARE_WITH_SELF": "Du kannst eine Notiz nicht mit dir selbst teilen.",
   "LOCK_PATTERN_INVALID": "Ein Muster verbindet mindestens 4 Punkte.",
   "LOCK_PIN_INVALID": "Eine PIN hat 4 bis 12 Ziffern.",

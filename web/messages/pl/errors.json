@@ -62,7 +62,6 @@
   "OIDC_SETTINGS_LOCKED": "Logowanie jednokrotne jest ustawione na serwerze. Usuń tam OIDC_ENABLED, OIDC_ISSUER_URL i OIDC_CLIENT_ID, aby skonfigurować je tutaj.",
   "OIDC_SIGN_IN_FAILED": "Nie udało się zalogować przez dostawcę. Spróbuj ponownie.",
   "OIDC_STATE_INVALID": "To logowanie wygasło. Zaloguj się ponownie.",
-  "OIDC_TOKEN_INVALID": "To logowanie wygasło. Zaloguj się ponownie.",
   "CANNOT_SHARE_WITH_SELF": "Nie możesz udostępnić notatki samemu sobie.",
   "LOCK_PATTERN_INVALID": "Wzór łączy co najmniej 4 punkty.",
   "LOCK_PIN_INVALID": "PIN ma od 4 do 12 cyfr.",

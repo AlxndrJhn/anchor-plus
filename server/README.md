@@ -109,7 +109,6 @@ go in `test/` and are reused across specs.
 - `GET /api/auth/oidc/callback/:provider` - Another provider's OIDC callback
 - `POST /api/auth/oidc/link` - Connect the signed-in account to a provider (`{ provider }`, the first when left out)
 - `POST /api/auth/oidc/exchange` - Exchange one-time code for tokens (web)
-- `POST /api/auth/oidc/exchange/mobile` - Exchange IdP access token for app tokens (mobile; `{ access_token, provider }`)
 
 ### Notes
 

@@ -302,54 +302,6 @@ export class OidcService {
   }
 
   /**
-   * Exchange mobile IdP access token for app tokens. An account with an
-   * authenticator app needs its code too ([totp]); the phone asks for it and
-   * sends the same access token again with it. The phone's [idToken] from the
-   * provider, when it sends one and it checks out, is kept with the session
-   * for signing out of the provider too.
-   */
-  async exchangeMobileToken(
-    accessToken: string,
-    providerId: string = PRIMARY_OIDC_PROVIDER_ID,
-    totp?: string,
-    idToken?: string,
-  ): Promise<OidcAuthResult> {
-    const provider = await this.requireProvider(providerId);
-    const userinfo = await this.oidcClientService.fetchUserInfo(
-      accessToken,
-      undefined,
-      providerId,
-    );
-    if (!userinfo) {
-      throw coded(
-        new UnauthorizedException(
-          'Invalid or expired OIDC token. Please sign in again.',
-        ),
-        ErrorCode.OIDC_TOKEN_INVALID,
-      );
-    }
-
-    const emptyTokenResponse = {
-      claims: () => ({}),
-    } as unknown as TokenEndpointResponse;
-    const claims = this.extractUserClaims(emptyTokenResponse, userinfo);
-
-    const user = await this.oidcUserService.findOrCreateUser(
-      claims,
-      this.identityKey(provider),
-    );
-
-    this.refusePending(user.status);
-
-    await this.twoStepService.checkSignIn(user.id, totp);
-    return this.issueSession(
-      user.id,
-      '/',
-      await this.phoneProviderSession(providerId, claims.subject, idToken),
-    );
-  }
-
-  /**
    * Redeems the authorization code the phone app got from a provider. The
    * phone runs the authorization step and checks the state; the server
    * redeems the code with its own credentials, so providers that require a
@@ -512,35 +464,6 @@ export class OidcService {
     if (config?.syncSignOut) return provider;
     const { idToken: _dropped, ...rest } = provider;
     return rest;
-  }
-
-  /**
-   * The provider sign-in behind a phone's session. Its ID token counts only
-   * when the provider signed it for this person; otherwise the session is
-   * still known to come from the provider, for a sign-out there that names
-   * the person.
-   */
-  private async phoneProviderSession(
-    providerId: string,
-    subject: string,
-    idToken?: string,
-  ): Promise<ProviderSession> {
-    if (!idToken) return { providerId };
-    const config = await this.oidcConfigService.getProvider(providerId);
-    if (!config?.syncSignOut) return { providerId };
-    try {
-      const { sub, sid } = await this.oidcClientService.verifyIdToken(
-        providerId,
-        idToken,
-      );
-      if (sub !== subject) throw new Error('it is about someone else');
-      return { providerId, idToken, ...(sid ? { sid } : {}) };
-    } catch (error) {
-      this.logger.warn(
-        `Ignoring the phone's ID token from ${providerId}: ${getErrorMessage(error, 'it did not check out')}`,
-      );
-      return { providerId };
-    }
   }
 
   /**

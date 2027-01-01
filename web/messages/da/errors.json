@@ -62,7 +62,6 @@
   "OIDC_SETTINGS_LOCKED": "Enkeltlogon (SSO) er fastlagt på serveren. Fjern OIDC_ENABLED, OIDC_ISSUER_URL og OIDC_CLIENT_ID dér for at konfigurere det her.",
   "OIDC_SIGN_IN_FAILED": "Loginet via udbyderen mislykkedes. Prøv igen.",
   "OIDC_STATE_INVALID": "Loginet er udløbet. Log ind igen.",
-  "OIDC_TOKEN_INVALID": "Loginet er udløbet. Log ind igen.",
   "CANNOT_SHARE_WITH_SELF": "Du kan ikke dele en note med dig selv.",
   "LOCK_PATTERN_INVALID": "Et mønster forbinder mindst 4 prikker.",
   "LOCK_PIN_INVALID": "En pinkode består af 4 til 12 cifre.",

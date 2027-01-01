@@ -62,7 +62,6 @@
   "OIDC_SETTINGS_LOCKED": "Single sign-on is set on the server. Remove OIDC_ENABLED, OIDC_ISSUER_URL and OIDC_CLIENT_ID there to set it up here.",
   "OIDC_SIGN_IN_FAILED": "Couldn’t sign in with the provider. Try again.",
   "OIDC_STATE_INVALID": "That sign-in has run out. Sign in again.",
-  "OIDC_TOKEN_INVALID": "That sign-in has run out. Sign in again.",
   "CANNOT_SHARE_WITH_SELF": "You can’t share a note with yourself.",
   "LOCK_PATTERN_INVALID": "A pattern joins at least 4 dots.",
   "LOCK_PIN_INVALID": "A PIN is 4 to 12 digits.",

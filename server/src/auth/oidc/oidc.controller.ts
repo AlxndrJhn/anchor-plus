@@ -25,6 +25,7 @@ import { getErrorMessage } from './oidc.utils';
 import { PRIMARY_OIDC_PROVIDER_ID } from './oidc-providers';
 import { SIGNED_OUT_STATE } from './oidc.constants';
 import { coded, ErrorCode } from '../../common/errors/coded';
+import { UPGRADE_REQUIRED } from '../../common/protocol/protocol.constants';
 
 /** The provider a request names; the first one when it names none. */
 function providerIdOf(value: unknown): string {
@@ -57,18 +58,6 @@ function requiredTextOf(value: unknown, what: string): string {
   if (typeof value !== 'string' || !value.trim() || value.length > 4096) {
     throw coded(
       new BadRequestException(`Missing or invalid ${what}`),
-      ErrorCode.OIDC_CALLBACK_INVALID,
-    );
-  }
-  return value;
-}
-
-/** A JWT the phone sends along: a string of sane length, if anything. */
-function idTokenOf(value: unknown): string | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  if (typeof value !== 'string' || value.length > 16384) {
-    throw coded(
-      new BadRequestException('Invalid id_token'),
       ErrorCode.OIDC_CALLBACK_INVALID,
     );
   }
@@ -305,27 +294,18 @@ export class OidcController {
   }
 
   /**
-   * Exchange a phone's IdP access token, from the provider it names (the
-   * first when it names none), for app tokens
+   * Tell apps that still send the provider's access token to update. Newer
+   * apps use `exchange/mobile-code`.
    */
   @Post('exchange/mobile')
-  async exchangeMobile(
-    @Body('access_token') accessToken: string | undefined,
-    @Body('provider') provider: unknown,
-    @Body('totp') totp: unknown,
-    @Body('id_token') idToken: unknown,
-  ) {
-    if (!accessToken || typeof accessToken !== 'string') {
-      throw coded(
-        new BadRequestException('Missing or invalid access_token'),
-        ErrorCode.OIDC_CALLBACK_INVALID,
-      );
-    }
-    return this.oidcService.exchangeMobileToken(
-      accessToken,
-      providerIdOf(provider),
-      totpOf(totp),
-      idTokenOf(idToken),
+  refuseMobileToken() {
+    throw new HttpException(
+      {
+        code: 'APP_OUTDATED',
+        message:
+          'This app is too old to sign in with your provider. Update the app to continue.',
+      },
+      UPGRADE_REQUIRED,
     );
   }
 

@@ -297,20 +297,4 @@ describe('OidcClientService signing out with the provider', () => {
       response: { code: ErrorCode.OIDC_LOGOUT_TOKEN_INVALID },
     });
   });
-
-  it('checks the phone ID token against the phone client', async () => {
-    useMetadata();
-    const idToken = await new SignJWT({ sid: 'phone-session' })
-      .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-      .setIssuer(issuer)
-      .setAudience(provider.mobileClientId)
-      .setSubject('subject-1')
-      .setIssuedAt()
-      .setExpirationTime('5m')
-      .sign(privateKey);
-    expect(await service.verifyIdToken('default', idToken)).toEqual({
-      sub: 'subject-1',
-      sid: 'phone-session',
-    });
-  });
 });

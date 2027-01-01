@@ -445,17 +445,6 @@ export class OidcClientService {
   }
 
   /**
-   * Checks an ID token the phone got from the provider itself (signature,
-   * issuer, audience, expiry), and returns whom it is about.
-   */
-  async verifyIdToken(
-    providerId: string,
-    idToken: string,
-  ): Promise<ProviderTokenClaims> {
-    return claimsOf(await this.verifyProviderJwt(providerId, idToken, {}));
-  }
-
-  /**
    * Verifies a token the provider signed for one of Anchor+'s clients (the
    * web's or the phone's): with its published keys, or with the client
    * secret when the provider has no signing key and signs with that.

@@ -275,19 +275,6 @@ describe('OidcService redirects', () => {
       expect(oidcStateService.deleteState).toHaveBeenCalledWith('state-1');
       expect(oidcClientService.exchangeCodeForTokens).not.toHaveBeenCalled();
     });
-
-    it('signs the phone in with the provider it names', async () => {
-      await service.exchangeMobileToken('idp-token', 'work');
-      expect(oidcClientService.fetchUserInfo).toHaveBeenCalledWith(
-        'idp-token',
-        undefined,
-        'work',
-      );
-      expect(oidcUserService.findOrCreateUser).toHaveBeenCalledWith(
-        expect.anything(),
-        { issuer: 'https://sso.example.org/realms/staff', isPrimary: false },
-      );
-    });
   });
 
   describe('when the phone signs in', () => {
@@ -549,19 +536,6 @@ describe('OidcService redirects', () => {
       expect(authService.createTokenPair).not.toHaveBeenCalled();
     });
 
-    it('asks the phone for the code too', async () => {
-      twoStepOn = true;
-      const missing = await withStore
-        .exchangeMobileToken('idp-token')
-        .catch((e: unknown) => e);
-      expect(codeOf(missing)).toBe(ErrorCode.TWO_STEP_REQUIRED);
-      expect(authService.createTokenPair).not.toHaveBeenCalled();
-
-      await expect(
-        withStore.exchangeMobileToken('idp-token', 'default', '123456'),
-      ).resolves.toMatchObject({ access_token: 'access', redirectUrl: '/' });
-    });
-
     it("goes on with a login code after redeeming the phone's code", async () => {
       twoStepOn = true;
       const missing = await withStore
@@ -664,12 +638,6 @@ describe('OidcService signing out with the provider', () => {
         sid: 'provider-session',
       }),
     ),
-    verifyIdToken: vi.fn(() =>
-      Promise.resolve<{ sub?: string; sid?: string }>({
-        sub: 'subject-1',
-        sid: 'phone-session',
-      }),
-    ),
     fetchUserInfo: vi.fn(() =>
       Promise.resolve({
         sub: 'subject-1',
@@ -762,47 +730,6 @@ describe('OidcService signing out with the provider', () => {
           idToken: 'id-token',
         }),
       ).toBeUndefined();
-    });
-  });
-
-  describe('a phone sign-in', () => {
-    it('keeps the checked ID token and its session with the session', async () => {
-      await service.exchangeMobileToken(
-        'idp-access',
-        'default',
-        undefined,
-        'phone-id-token',
-      );
-      expect(authService.createTokenPair).toHaveBeenCalledWith(
-        'user-1',
-        'pat@example.com',
-        undefined,
-        undefined,
-        {
-          providerId: 'default',
-          idToken: 'phone-id-token',
-          sid: 'phone-session',
-        },
-      );
-    });
-
-    it('drops an ID token about someone else', async () => {
-      oidcClientService.verifyIdToken.mockResolvedValueOnce({
-        sub: 'someone-else',
-      });
-      await service.exchangeMobileToken(
-        'idp-access',
-        'default',
-        undefined,
-        'phone-id-token',
-      );
-      expect(authService.createTokenPair).toHaveBeenLastCalledWith(
-        'user-1',
-        'pat@example.com',
-        undefined,
-        undefined,
-        { providerId: 'default' },
-      );
     });
   });
 

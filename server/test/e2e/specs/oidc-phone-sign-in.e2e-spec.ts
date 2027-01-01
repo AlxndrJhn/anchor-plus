@@ -171,6 +171,16 @@ describe('signing in through a provider on the phone', () => {
     expect(refusal.params).toEqual({ detail: 'Client authentication failed' });
   });
 
+  it("refuses the provider's access token, which older apps send", async () => {
+    const res = await request(ctx.http)
+      .post('/api/auth/oidc/exchange/mobile')
+      .send({ access_token: 'idp-access-token' })
+      .expect(426);
+
+    expect(res.body).toMatchObject({ code: 'APP_OUTDATED' });
+    expect(res.body).not.toHaveProperty('access_token');
+  });
+
   it("lists the provider's endpoints, so the phone needs no discovery", async () => {
     const res = await request(ctx.http)
       .get('/api/auth/oidc/endpoints')
