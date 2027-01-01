@@ -12,6 +12,8 @@ import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/folded_checklists.dart';
+import '../../domain/note_blocks.dart';
+import 'document_lines.dart';
 
 /// Equal to [Attribute.checked]: the document and its delta never see it.
 class FoldedCheckedAttribute extends ListAttribute {
@@ -34,6 +36,7 @@ class ListLine {
     this.checkedBelow = 0,
     this.isAllChecked = false,
     this.isFolded = false,
+    this.number = 0,
   });
 
   final bool endsList;
@@ -47,6 +50,9 @@ class ListLine {
 
   /// Whether its checklist's trailing checked items are folded away.
   final bool isFolded;
+
+  /// 0 for lines without a number.
+  final int number;
 }
 
 class TrackedChecklist {
@@ -132,6 +138,7 @@ class ListLines {
     }
     final lines = HashMap<Line, ListLine>.identity();
     final folded = <TextRange>[];
+    final numbers = _numbersOf(all);
     final runs = <(_ListKind, int, int)>[];
     var i = 0;
     while (i < all.length) {
@@ -167,6 +174,7 @@ class ListLines {
           checkedBelow: k == head ? end - head + 1 : 0,
           isAllChecked: k == head && head == start,
           isFolded: isFolded,
+          number: numbers[k],
         );
         if (kind == _ListKind.checklist) {
           _tag(all[k], isFolded: isFolded && k >= head);
@@ -196,6 +204,31 @@ class ListLines {
 
   bool isFolded(int offset) =>
       folded.any((range) => offset >= range.start && offset <= range.end);
+
+  static List<int> _numbersOf(List<Line> all) {
+    final counts = List.filled(maxListIndent + 1, 0);
+    return [
+      for (final line in all)
+        switch (_kindOf(line)) {
+          null => _restart(counts),
+          _ListKind.numbered => _count(
+            counts,
+            line.style.attributes.indentLevel.clamp(0, maxListIndent),
+          ),
+          _ => 0,
+        },
+    ];
+  }
+
+  static int _restart(List<int> counts) {
+    counts.fillRange(0, counts.length, 0);
+    return 0;
+  }
+
+  static int _count(List<int> counts, int level) {
+    counts.fillRange(level + 1, counts.length, 0);
+    return ++counts[level];
+  }
 
   static void _tag(Line line, {required bool isFolded}) {
     if (isFoldedLine(line) == isFolded) return;

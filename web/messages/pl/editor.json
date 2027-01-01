@@ -40,6 +40,9 @@
     "linkCopyFailed": "Nie udało się skopiować linku",
     "noteText": "Tekst notatki",
     "noteTextReadOnly": "Tekst notatki, tylko do odczytu",
+    "editorEmbedPicture": "Obraz",
+    "editorEmbedVideo": "Wideo",
+    "editorEmbedUnsupported": "Nieobsługiwana zawartość",
     "dragToReorder": "Przeciągnij, aby zmienić kolejność ({shortcut})"
   },
   "bubble": {

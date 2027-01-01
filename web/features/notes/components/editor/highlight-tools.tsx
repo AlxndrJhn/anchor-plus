@@ -33,6 +33,7 @@ import {
   rememberConversion,
   toggleTextFormat,
 } from "../../quill";
+import { textWithEmbeds } from "../../quill-lines";
 import { useColorsMenu } from "./colors-menu";
 import { TextStyleButton } from "./text-style-tools";
 
@@ -452,7 +453,7 @@ export function SelectionToolbar({
       if (quill.getFormat(selection.index, 0)["code-block"]) return;
       const [, offset] = quill.getLine(selection.index);
       const start = selection.index - offset;
-      const text = quill.getText(start, offset);
+      const text = textWithEmbeds(quill, start, offset);
       const mark = TYPED_MARKS.find((option) => option.pattern.test(text));
       const match = mark?.pattern.exec(text);
       if (!mark || !match) return;

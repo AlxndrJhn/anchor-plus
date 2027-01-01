@@ -5,12 +5,14 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import Delta from "quill-delta";
 import {
+  type CSSProperties,
   Fragment,
   forwardRef,
   useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -34,6 +36,7 @@ import { useLiveImages } from "../../hooks/use-live-images";
 import { showInlineImages } from "../../inline-images";
 import type { LinkRange } from "../../link-utils";
 import {
+  isAddressText,
   isFullUrl,
   isLikelyUrl,
   linkAtIndex,
@@ -49,18 +52,22 @@ import type {
 import {
   dropPendingFormat,
   isInCodeBlock,
-  parseStoredContent,
   QUILL_FORMATS,
   QUILL_MODULES,
   startTypedBlock,
-  stringifyDelta,
   undoConversion,
 } from "../../quill";
 import {
   createHideCheckboxesDelta,
   createShowCheckboxesDelta,
 } from "../../quill-checklist";
+import { registerForeignEmbedBlot } from "../../quill-foreign-blot";
+import {
+  parseEditorContent,
+  stringifyEditorDelta,
+} from "../../quill-foreign-embeds";
 import { registerNoteFormats } from "../../quill-formats";
+import { textWithEmbeds } from "../../quill-lines";
 import { showScans } from "../../scan-render";
 import {
   targetHandlesOwnUndo,
@@ -83,7 +90,7 @@ import { QuillToolbar } from "./quill-toolbar";
 import { ScanTools, type ScanToolsHandle } from "./scan-tools";
 import { SlashMenu } from "./slash-menu";
 import type { UndoableEdit } from "./undoable-edit";
-import { useCheckedFolds } from "./use-checked-folds";
+import { nearestShownIndex, useCheckedFolds } from "./use-checked-folds";
 import { useChecklistBoxes } from "./use-checklist-boxes";
 import { scrollerOf, useChecklistDrag } from "./use-checklist-drag";
 import { useChecklistEdits } from "./use-checklist-edits";
@@ -98,6 +105,11 @@ const ReactQuill: any = dynamic(
     const quillModule = await import("react-quill-new");
     registerNoteFormats(
       quillModule.Quill as unknown as Parameters<typeof registerNoteFormats>[0],
+    );
+    registerForeignEmbedBlot(
+      quillModule.Quill as unknown as Parameters<
+        typeof registerForeignEmbedBlot
+      >[0],
     );
     return quillModule.default;
   },
@@ -130,10 +142,12 @@ function pasteAsLink(
     quill.insertText(sel.index, url, "user");
     quill.formatText(sel.index, url.length, "link", address, "user");
     quill.setSelection(sel.index + url.length, 0, "user");
-  } else {
-    quill.formatText(sel.index, sel.length, "link", address, "user");
-    quill.setSelection(sel.index + sel.length, 0, "user");
+    return;
   }
+  const selected = quill.getText(sel.index, sel.length);
+  const { link } = quill.getFormat(sel.index, sel.length);
+  const text = isAddressText(selected, link) ? url : selected;
+  replaceWithLink(quill, sel.index, sel.length, text, address);
 }
 
 const TEXT_FORMATS = [
@@ -148,6 +162,15 @@ const TEXT_FORMATS = [
 ];
 
 const CARET_GAP = 12;
+
+function wordsIn(
+  quill: QuillInstance,
+  selection: { index: number; length: number },
+) {
+  const text = textWithEmbeds(quill, selection.index, selection.length);
+  const lead = text.length - text.trimStart().length;
+  return { index: selection.index + lead, length: text.trim().length };
+}
 
 function replaceWithLink(
   quill: QuillInstance,
@@ -376,15 +399,24 @@ export const RichTextEditor = forwardRef<
       canPlacePictures ? pictures?.upload : undefined,
     );
 
+    const embedLabels = useMemo(
+      () =>
+        ({
+          "--embed-picture": JSON.stringify(t("editorEmbedPicture")),
+          "--embed-video": JSON.stringify(t("editorEmbedVideo")),
+          "--embed-unsupported": JSON.stringify(t("editorEmbedUnsupported")),
+        }) as CSSProperties,
+      [t],
+    );
     const [longContent, setLongContent] = useState<QuillDelta | null>(() => {
-      const content = parseStoredContent(value);
+      const content = parseEditorContent(value);
       return isLongNote(content) ? content : null;
     });
     // What Quill opens with. It's uncontrolled after that: handing it its own
     // contents back on every keystroke let a render that ran behind put older
     // text back, and set off one render per keystroke inside Quill's events.
     const [initialContents, setInitialContents] = useState<QuillDelta>(() =>
-      parseStoredContent(longContent ? "" : value),
+      parseEditorContent(longContent ? "" : value),
     );
     const previousContents = useRef(initialContents);
     const checklistEdits = useChecklistEdits({
@@ -405,13 +437,13 @@ export const RichTextEditor = forwardRef<
       knownValue.current = value;
       // The session decides the text now; it knows what's merged.
       if (collab?.isTracking) return;
-      const next = parseStoredContent(value);
+      const next = parseEditorContent(value);
       const quill = getQuill();
       if (!quill || quill.getLength() <= 1) {
         const isLong = isLongNote(next);
         setLongContent(isLong ? next : null);
         if (isLong) {
-          if (!quill) setInitialContents(parseStoredContent(""));
+          if (!quill) setInitialContents(parseEditorContent(""));
         } else if (quill) quill.setContents(next, "api");
         else setInitialContents(next);
         return;
@@ -425,7 +457,7 @@ export const RichTextEditor = forwardRef<
     const remoteChanged = useCallback(() => {
       const quill = getQuill();
       if (!quill) return;
-      const current = stringifyDelta(quill.getContents());
+      const current = stringifyEditorDelta(quill.getContents());
       knownValue.current = current;
       onRemoteContentRef.current?.(current);
     }, [getQuill]);
@@ -477,7 +509,7 @@ export const RichTextEditor = forwardRef<
         try {
           // The text goes up first: nothing below may keep it from the host.
           if (isUserEdit) {
-            const currentStr = stringifyDelta(currentDelta);
+            const currentStr = stringifyEditorDelta(currentDelta);
             knownValue.current = currentStr;
             onChange(currentStr);
           }
@@ -496,9 +528,22 @@ export const RichTextEditor = forwardRef<
             !checklistEdits.isApplying()
           ) {
             checklistSort.noteChange(changeDelta as QuillDelta, before);
+            const changesText = (changeDelta as QuillDelta).ops.some(
+              (op) => op.insert !== undefined || op.delete !== undefined,
+            );
             queueMicrotask(() => {
               startTypedBlock(quill, changeDelta as QuillDelta);
               linkTypedAddress(quill, changeDelta as QuillDelta);
+              const isWriting =
+                changesText || document.activeElement === quill.root;
+              const caret = isWriting ? quill.getSelection() : null;
+              if (
+                caret &&
+                !caret.length &&
+                (changesText ||
+                  nearestShownIndex(quill, caret.index) === caret.index)
+              )
+                checkedFolds.revealSelection(caret.index);
             });
           }
           bumpToolbar();
@@ -510,6 +555,7 @@ export const RichTextEditor = forwardRef<
       },
       [
         checkedFolds.refresh,
+        checkedFolds.revealSelection,
         checklistEdits,
         checklistSort,
         getQuill,
@@ -742,7 +788,8 @@ export const RichTextEditor = forwardRef<
       if (!quill) return;
       const sel = quill.getSelection(true);
       if (sel && isInCodeBlock(quill, sel)) return;
-      const existing = sel ? linkAtIndex(quill, sel.index) : null;
+      const words = sel && wordsIn(quill, sel);
+      const existing = words ? linkAtIndex(quill, words.index) : null;
       if (existing) {
         setLinkDialogState((s) => ({
           open: true,
@@ -753,15 +800,15 @@ export const RichTextEditor = forwardRef<
           anchor: rectOf(existing.start, existing.length),
         }));
       } else {
-        const selectedText = sel?.length
-          ? (quill.getText(sel.index, sel.length) ?? "")
+        const selectedText = words
+          ? quill.getText(words.index, words.length)
           : "";
         const selectionIsUrl = isLikelyUrl(selectedText);
         setLinkDialogState((s) => ({
           open: true,
           version: s.version + 1,
           initialText: selectionIsUrl ? "" : selectedText,
-          initialUrl: selectionIsUrl ? selectedText.trim() : "",
+          initialUrl: selectionIsUrl ? selectedText : "",
           editingRange: null,
           anchor: sel ? rectOf(sel.index, sel.length) : null,
         }));
@@ -825,26 +872,13 @@ export const RichTextEditor = forwardRef<
         } else {
           const sel = quill.getSelection(true);
           if (!sel) return;
-          if (sel.length === 0) {
-            quill.insertText(sel.index, text, "user");
-            quill.formatText(sel.index, text.length, "link", url, "user");
-            quill.setSelection(sel.index + text.length, 0, "user");
+          const words = wordsIn(quill, sel);
+          if (words.length === 0) {
+            quill.insertText(words.index, text, "user");
+            quill.formatText(words.index, text.length, "link", url, "user");
+            quill.setSelection(words.index + text.length, 0, "user");
           } else {
-            const selectedText = quill.getText(sel.index, sel.length) ?? "";
-            const trimmed = selectedText.trim();
-            if (selectedText.includes("\n") || text === trimmed) {
-              const lead =
-                selectedText.length - selectedText.trimStart().length;
-              quill.formatText(
-                sel.index + lead,
-                trimmed.length,
-                "link",
-                url,
-                "user",
-              );
-            } else {
-              replaceWithLink(quill, sel.index, sel.length, text, url);
-            }
+            replaceWithLink(quill, words.index, words.length, text, url);
           }
         }
 
@@ -1111,6 +1145,7 @@ export const RichTextEditor = forwardRef<
         <div
           ref={setEditorContainerEl}
           className={cn("anchor-quill", readOnly && "read-only")}
+          style={embedLabels}
           data-building={longContent ? "" : undefined}
           data-folds={checkedFolds.scopeId}
         >

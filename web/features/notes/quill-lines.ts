@@ -158,6 +158,15 @@ export function lineFormatOps(
 
 export const MAX_LIST_INDENT = 3;
 
+export const LINE_FORMATS = [
+  "header",
+  "list",
+  "blockquote",
+  "indent",
+  "code-block",
+  "align",
+];
+
 /**
  * Delta that indents (direction 1) or outdents (direction -1) the list lines
  * intersecting the selection [index, index+length]. Indenting is clamped to
@@ -237,6 +246,18 @@ export function buildAlignDelta(
     },
   );
   return ops.length ? { ops } : null;
+}
+
+/** Quill's getText leaves embeds out. */
+export function textWithEmbeds(
+  quill: QuillInstance,
+  index: number,
+  length: number,
+): string {
+  return quill
+    .getContents(index, length)
+    .ops.map((op) => (typeof op.insert === "string" ? op.insert : "\uFFFC"))
+    .join("");
 }
 
 /** The one text `change` puts in, when the caret is right after it. */

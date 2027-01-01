@@ -73,6 +73,7 @@ import 'editor/flowchart_embed.dart';
 import 'editor/inline_image_embed.dart';
 import 'editor/line_kind.dart';
 import 'editor/live_image_embed.dart';
+import 'editor/note_text_controller.dart';
 import 'editor/note_zoom.dart';
 import 'editor/rich_text_editor.dart';
 import 'editor/scan_embed.dart';
@@ -490,6 +491,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
   }
 
   void _onEditorChanged() {
+    _editorOverlay.closeLink();
     _draft.contentChanged();
     final shown = {
       for (final data
@@ -1428,11 +1430,13 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         ? value.selection
         : TextSelection.collapsed(offset: text.length);
     final head = text.substring(0, selection.start);
+    final words = text.substring(selection.end);
     _draft.title.value = TextEditingValue(
       text: head,
       selection: TextSelection.collapsed(offset: head.length),
     );
-    editor.addFirstLine(text.substring(selection.end));
+    editor.addFirstLine(words);
+    _tieToTextUndo(head, words, isInTitle: false);
   }
 
   void _joinTitle(String words) {
@@ -1443,7 +1447,64 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     );
     _titleFocus.requestFocus();
     Haptics.light();
+    _tieToTextUndo(title, words, isInTitle: true);
   }
+
+  void _tieToTextUndo(String head, String words, {required bool isInTitle}) {
+    if (words.isEmpty) return;
+    final whole = '$head$words';
+    bool reads(String title) => _draft.title.text == title;
+
+    void toTitle({required bool isUndo}) {
+      final title = _draft.title.text;
+      if (title == head) _stepTitleHistory(isUndo: isUndo);
+      final kept = reads(whole) ? head : title;
+      _draft.title.value = TextEditingValue(
+        text: '$kept$words',
+        selection: TextSelection.collapsed(offset: kept.length),
+      );
+      _editor?.leaveFocus();
+      _titleFocus.requestFocus();
+    }
+
+    void toText({required bool isUndo}) {
+      if (reads(whole)) {
+        _stepTitleHistory(isUndo: isUndo);
+        if (!reads(head)) {
+          _draft.title.value = TextEditingValue(
+            text: head,
+            selection: TextSelection.collapsed(offset: head.length),
+          );
+        }
+      }
+      _editor?.focusStart();
+    }
+
+    _editor?.controller.addToLastStep(
+      isInTitle
+          ? OutsideChange(
+              isDone: () => reads(whole),
+              isUndone: () => reads(head),
+              undo: () => toText(isUndo: true),
+              redo: () => toTitle(isUndo: false),
+            )
+          : OutsideChange(
+              isDone: () => reads(head),
+              isUndone: () => reads(whole),
+              undo: () => toTitle(isUndo: true),
+              redo: () => toText(isUndo: false),
+            ),
+    );
+  }
+
+  void _stepFromTitle({required bool isUndo}) {
+    final text = _editor?.controller;
+    if (text == null) return _stepTitleHistory(isUndo: isUndo);
+    isUndo ? text.undoWith(_titleHistory) : text.redoWith(_titleHistory);
+  }
+
+  void _stepTitleHistory({required bool isUndo}) =>
+      isUndo ? _titleHistory.undo() : _titleHistory.redo();
 
   Rect _visibleArea() {
     final view = View.of(context);
@@ -1586,30 +1647,42 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
             // A Hebrew or Arabic title reads from the right as it's typed.
             : ValueListenableBuilder(
                 valueListenable: _draft.title,
-                builder: (context, title, _) => TextField(
-                  controller: _draft.title,
-                  focusNode: _titleFocus,
-                  contextMenuBuilder: textMenuBuilder,
-                  magnifierConfiguration: AppTextMagnifier.configuration,
-                  showCursor: _isOpen,
-                  undoController: _titleHistory,
-                  maxLines: null,
-                  textDirection: firstStrongDirection(title.text),
-                  keyboardType: TextInputType.text,
-                  textInputAction: TextInputAction.next,
-                  textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: [TitleInputFormatter(onEnter: _splitTitle)],
-                  onEditingComplete: _splitTitle,
-                  style: titleStyle.copyWith(color: colors.appText),
-                  cursorColor: colors.accentStrong,
-                  // The gutters are part of the field, so a tap beside the
-                  // title puts the caret in it.
-                  decoration: InputDecoration(
-                    hintText: context.l10n.noteTitleHint,
-                    hintStyle: titleStyle.copyWith(
-                      color: appearance.colors.muted,
+                builder: (context, title, _) => Actions(
+                  actions: {
+                    UndoTextIntent: CallbackAction<UndoTextIntent>(
+                      onInvoke: (_) => _stepFromTitle(isUndo: true),
                     ),
-                    contentPadding: titlePadding,
+                    RedoTextIntent: CallbackAction<RedoTextIntent>(
+                      onInvoke: (_) => _stepFromTitle(isUndo: false),
+                    ),
+                  },
+                  child: TextField(
+                    controller: _draft.title,
+                    focusNode: _titleFocus,
+                    contextMenuBuilder: textMenuBuilder,
+                    magnifierConfiguration: AppTextMagnifier.configuration,
+                    showCursor: _isOpen,
+                    undoController: _titleHistory,
+                    maxLines: null,
+                    textDirection: firstStrongDirection(title.text),
+                    keyboardType: TextInputType.text,
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: [
+                      TitleInputFormatter(onEnter: _splitTitle),
+                    ],
+                    onEditingComplete: _splitTitle,
+                    style: titleStyle.copyWith(color: colors.appText),
+                    cursorColor: colors.accentStrong,
+                    // The gutters are part of the field, so a tap beside the
+                    // title puts the caret in it.
+                    decoration: InputDecoration(
+                      hintText: context.l10n.noteTitleHint,
+                      hintStyle: titleStyle.copyWith(
+                        color: appearance.colors.muted,
+                      ),
+                      contentPadding: titlePadding,
+                    ),
                   ),
                 ),
               ),
@@ -1681,6 +1754,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
                       bottom: 0,
                       width: isLeft ? gutters.left : gutters.right,
                       child: GestureDetector(
+                        excludeFromSemantics: true,
                         behavior: HitTestBehavior.opaque,
                         onTapUp: (details) =>
                             _editor?.tapBeside(details.globalPosition),
@@ -1833,6 +1907,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
                           SliverFillRemaining(
                             hasScrollBody: false,
                             child: GestureDetector(
+                              excludeFromSemantics: true,
                               behavior: HitTestBehavior.opaque,
                               onTap: _focusEditorEnd,
                               child: _BottomSpacer(

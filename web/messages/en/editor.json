@@ -40,6 +40,9 @@
     "linkCopyFailed": "Couldn’t copy the link",
     "noteText": "Note text",
     "noteTextReadOnly": "Note text, read-only",
+    "editorEmbedPicture": "Picture",
+    "editorEmbedVideo": "Video",
+    "editorEmbedUnsupported": "Unsupported content",
     "dragToReorder": "Drag to reorder ({shortcut})"
   },
   "bubble": {

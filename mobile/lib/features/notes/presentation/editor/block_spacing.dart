@@ -149,6 +149,13 @@ class RenderCollapsedBlockSpacing extends RenderProxyBox {
     ) {
       final VerticalSpacing margins;
       if (child is RenderEditableTextBlock) {
+        for (
+          var line = child.firstChild;
+          line != null;
+          line = child.childAfter(line)
+        ) {
+          if (line is RenderEditableTextLine) _setEmptyLineHeight(line);
+        }
         final attributes = child.container.style.attributes;
         if (attributes.containsKey(Attribute.blockQuote.key)) {
           margins = _spacing.quote;
@@ -199,6 +206,7 @@ class RenderCollapsedBlockSpacing extends RenderProxyBox {
           );
         }
       } else if (child is RenderEditableTextLine) {
+        _setEmptyLineHeight(child);
         below = _space(child, below);
         continue;
       } else {
@@ -226,6 +234,20 @@ class RenderCollapsedBlockSpacing extends RenderProxyBox {
       _ => padding,
     });
     return margins.bottom;
+  }
+
+  /// Flutter adds height to an empty paragraph with even leading unless the
+  /// strut is forced.
+  static void _setEmptyLineHeight(RenderEditableTextLine line) {
+    if (line.line.length > 1) return;
+    line.visitChildren((body) {
+      if (body case RenderProxyBox(child: final RenderParagraph paragraph)) {
+        paragraph.strutStyle = StrutStyle.fromTextStyle(
+          paragraph.text.style!,
+          forceStrutHeight: true,
+        );
+      }
+    });
   }
 
   static double _collapsed(double above, double? below) =>

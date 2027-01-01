@@ -27,7 +27,11 @@ import { usePreferencesStore } from "@/features/preferences";
 import { isPhoneWidth } from "@/lib/hooks/use-is-phone";
 import { cn } from "@/lib/utils";
 import { formatDate } from "../../date-stamp";
-import { lineFormatChange, type QuillInstance } from "../../quill";
+import {
+  keepTextStylesOnEmptyLine,
+  lineFormatChange,
+  type QuillInstance,
+} from "../../quill";
 import { findSlashItems } from "../../slash-search";
 
 type Kind =
@@ -330,6 +334,7 @@ export function SlashMenu({
       const end = current.index + length;
       const lineEnd = current.index - offset + line.length() - 1;
       const formats = line.formats();
+      const typedFormat = quill.getFormat(end, 0);
       const dropsSpace =
         !!item.format &&
         offset > 1 &&
@@ -372,6 +377,7 @@ export function SlashMenu({
       );
       quill.history.cutoff();
       quill.setSelection(from, 0, "user");
+      keepTextStylesOnEmptyLine(quill, typedFormat);
     },
     [
       getQuill,

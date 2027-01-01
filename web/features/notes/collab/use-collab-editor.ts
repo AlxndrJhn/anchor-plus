@@ -2,6 +2,8 @@
 
 import Delta, { type Op } from "quill-delta";
 import { useEffect } from "react";
+import type { QuillOp } from "../quill";
+import { toEditorEmbeds, toStoredEmbeds } from "../quill-foreign-embeds";
 import type { CollabPeer, CollabSession } from "./session";
 
 const COLORS = [
@@ -172,6 +174,9 @@ export class CursorLayer {
   }
 }
 
+/** The note keeps embeds the editor can't draw as they were. */
+const storedOps = (ops: Op[]) => toStoredEmbeds(ops as QuillOp[]) as Op[];
+
 /**
  * Joins the Quill editor to a session: what's typed goes up, what others type
  * comes in, and their carets show. Waits for the editor, and for a long
@@ -200,7 +205,7 @@ export function useCollabEditor(
       // Straight from Quill, not through React: what's typed reaches the
       // session whatever the components make of it.
       const onText = (change: { ops: Op[] }) => {
-        if (!isApplying) session.localChange(new Delta(change.ops));
+        if (!isApplying) session.localChange(new Delta(storedOps(change.ops)));
         try {
           layer.draw();
         } catch (error) {
@@ -216,11 +221,12 @@ export function useCollabEditor(
       quill.on("text-change", onText as never);
       quill.on("selection-change", onSelection as never);
       session.attachEditor({
-        getDoc: () => new Delta(quill.getContents().ops as Op[]),
+        getDoc: () => new Delta(storedOps(quill.getContents().ops as Op[])),
         apply: (change) => {
           isApplying = true;
           try {
-            quill.updateContents(change as never, "api");
+            const ops = toEditorEmbeds((change as Delta).ops as QuillOp[]);
+            quill.updateContents(new Delta(ops as Op[]) as never, "api");
           } finally {
             isApplying = false;
           }

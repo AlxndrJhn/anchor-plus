@@ -40,6 +40,9 @@
     "linkCopyFailed": "Link konnte nicht kopiert werden",
     "noteText": "Notiztext",
     "noteTextReadOnly": "Notiztext, schreibgeschützt",
+    "editorEmbedPicture": "Bild",
+    "editorEmbedVideo": "Video",
+    "editorEmbedUnsupported": "Nicht unterstützter Inhalt",
     "dragToReorder": "Zum Umsortieren ziehen ({shortcut})"
   },
   "bubble": {

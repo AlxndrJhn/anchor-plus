@@ -40,6 +40,9 @@
     "linkCopyFailed": "Linket kunne ikke kopieres",
     "noteText": "Notetekst",
     "noteTextReadOnly": "Notetekst, skrivebeskyttet",
+    "editorEmbedPicture": "Billede",
+    "editorEmbedVideo": "Video",
+    "editorEmbedUnsupported": "Indhold, der ikke understøttes",
     "dragToReorder": "Træk for at ændre rækkefølgen ({shortcut})"
   },
   "bubble": {

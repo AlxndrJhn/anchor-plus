@@ -113,6 +113,9 @@
   border-radius: 3px;
   transition: text-decoration-color var(--duration-hover);
 }
+.anchor-quill .ql-editor :is(h1, h2, h3, strong) a {
+  font-weight: inherit;
+}
 .anchor-quill .ql-editor a:hover,
 .anchor-quill .ql-editor a.open {
   text-decoration-color: currentColor;
@@ -196,6 +199,32 @@
 .anchor-quill .ql-editor code:has(mark.hl) {
   background: none;
 }
+/* An embed the editor can't draw. */
+.anchor-quill .ql-editor .anchor-foreign-embed > span {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--note-surface);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--note-border) 70%, transparent);
+  color: var(--note-muted);
+  font-size: 0.88em;
+  user-select: none;
+}
+.anchor-quill .ql-editor .anchor-foreign-embed > span::before {
+  content: var(--embed-unsupported);
+}
+.anchor-quill
+  .ql-editor
+  .anchor-foreign-embed[data-foreign-key="image"]
+  > span::before {
+  content: var(--embed-picture);
+}
+.anchor-quill
+  .ql-editor
+  .anchor-foreign-embed[data-foreign-key="video"]
+  > span::before {
+  content: var(--embed-video);
+}
 
 /* Lists. Nesting must stay a margin: the drag handle aligns to the li box. */
 .anchor-quill .ql-editor ol {
@@ -254,6 +283,13 @@
   height: calc(var(--note-line-height, 1.7) * 1em);
   margin: 0;
   color: var(--note-muted);
+}
+/* Safari on iOS can't put the caret before an item's first letter without this. */
+@supports (-webkit-touch-callout: none) {
+  .anchor-quill .ql-editor li > .ql-ui {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 .anchor-quill .ql-editor li > .ql-ui::before {
   margin: 0;
@@ -324,8 +360,24 @@
   position: absolute;
   inset: calc((var(--box) - 29px) / 2);
 }
-.anchor-quill .ql-editor li[data-list="unchecked"] > .ql-ui:hover {
-  border-color: var(--accent-strong);
+@media (pointer: coarse) {
+  .anchor-quill .ql-editor li[data-list="checked"] > .ql-ui::before,
+  .anchor-quill .ql-editor li[data-list="unchecked"] > .ql-ui::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--box) / 2 - 0.95em - 1.5px) -8px;
+    transition: transform var(--duration-press);
+  }
+  /* Undoes the box's own press scale. */
+  .anchor-quill .ql-editor li[data-list="checked"] > .ql-ui:active::before,
+  .anchor-quill .ql-editor li[data-list="unchecked"] > .ql-ui:active::before {
+    transform: scale(calc(1 / 0.9));
+  }
+}
+@media (hover: hover) {
+  .anchor-quill .ql-editor li[data-list="unchecked"] > .ql-ui:hover {
+    border-color: var(--accent-strong);
+  }
 }
 .anchor-quill .ql-editor li[data-list] > .ql-ui:active {
   transform: scale(0.9);
@@ -360,6 +412,7 @@
 /* Checked items fold */
 .anchor-quill .ck-fold {
   position: absolute;
+  right: 0;
   z-index: 2;
   display: flex;
   align-items: center;

@@ -11,6 +11,31 @@ import 'line_kind.dart';
 /// Notes store a highlight's name, never a color.
 const String highlightKey = 'highlight';
 
+/// The styles that go on in a new line.
+final List<Attribute> _keptStyles = [
+  Attribute.bold,
+  Attribute.italic,
+  Attribute.underline,
+  Attribute.strikeThrough,
+];
+
+final List<String> lineFormatKeys = [
+  Attribute.header.key,
+  Attribute.list.key,
+  Attribute.blockQuote.key,
+  Attribute.indent.key,
+  Attribute.codeBlock.key,
+  Attribute.align.key,
+];
+
+Map<String, dynamic> lineFormats(Line line) =>
+    lineFormatsOf(line.style.toJson());
+
+Map<String, dynamic> lineFormatsOf(Map<String, dynamic>? attributes) => {
+  for (final key in lineFormatKeys)
+    if (attributes?[key] != null) key: attributes![key],
+};
+
 /// The highlight attribute for [name]; null removes it.
 Attribute<String?> highlightAttribute(String? name) =>
     Attribute<String?>(highlightKey, AttributeScope.inline, name);
@@ -60,7 +85,7 @@ Map<String, dynamic> lineAttributesOf(LineKind kind) => {
   if (kind == LineKind.code) Attribute.align.key: null,
 };
 
-final _clearedFormats = [
+final textStyleKeys = [
   Attribute.bold.key,
   Attribute.italic.key,
   Attribute.underline.key,
@@ -239,6 +264,31 @@ extension EditorFormat on QuillController {
     );
   }
 
+  /// With the text color and font, which go on too.
+  List<Attribute> get keptStyles => [
+    ..._keptStyles.where(_style.isOn),
+    for (final key in [Attribute.color.key, Attribute.font.key])
+      if (_style.attributes[key] case final attribute?)
+        if (attribute.value != null) attribute,
+  ];
+
+  void keepStyles(List<Attribute> styles) {
+    toggledStyle = const Style();
+    final current = keptStyles;
+    final toggled = {
+      for (final style in styles)
+        if (!_keptStyles.contains(style)) style.key: style,
+      for (final style in _keptStyles)
+        if (styles.contains(style) && !current.contains(style))
+          style.key: style
+        else if (current.contains(style) && !styles.contains(style))
+          style.key: Attribute.clone(style, null),
+    };
+    forceToggledStyle(
+      lineKind == LineKind.code ? const Style() : Style.attr(toggled),
+    );
+  }
+
   /// Null unless all of the selection has the same one.
   String? get highlight => _style.highlight;
 
@@ -254,7 +304,7 @@ extension EditorFormat on QuillController {
       Delta()
         ..retain(range.start)
         ..retain(range.end - range.start, {
-          for (final key in _clearedFormats) key: null,
+          for (final key in textStyleKeys) key: null,
         }),
       range,
       ChangeSource.local,
@@ -301,7 +351,7 @@ extension EditorFormat on QuillController {
       isAbove ? below - 1 : below,
       isSorted: isSorted,
     );
-    final typingStyle = toggledStyle;
+    final styles = keptStyles;
     compose(change, selection, ChangeSource.local);
     if (isSorted || !isAbove) {
       updateSelection(
@@ -309,8 +359,23 @@ extension EditorFormat on QuillController {
         ChangeSource.local,
       );
     }
-    toggledStyle = typingStyle;
+    keepStyles(styles);
     return change;
+  }
+
+  bool stepOutBelowChecked(int offset) {
+    final lines = parseDocumentLines(document);
+    final steppedOut = buildLineBelowCheckedDelta(
+      lines,
+      lineIndexAt(lines, offset),
+    );
+    if (steppedOut == null) return false;
+    compose(steppedOut.change, selection, ChangeSource.local);
+    updateSelection(
+      TextSelection.collapsed(offset: steppedOut.caret),
+      ChangeSource.local,
+    );
+    return true;
   }
 
   bool _isCheckedAt(int offset) {
@@ -370,7 +435,10 @@ extension StyleFormat on Style {
   bool isOn(Attribute attribute) =>
       attributes[attribute.key]?.value == attribute.value;
 
-  String? get highlight => attributes[highlightKey]?.value as String?;
+  String? get highlight => switch (attributes[highlightKey]?.value) {
+    final String name => name,
+    _ => null,
+  };
 
   /// The text color, `#rrggbb`, when all of the selection has the same one.
   String? get textColor => switch (attributes[Attribute.color.key]?.value) {

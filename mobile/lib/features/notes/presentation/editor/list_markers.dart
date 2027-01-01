@@ -11,6 +11,7 @@ import '../../../../core/theme/note_typography.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/move_actions.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/note_blocks.dart';
 import 'checklist_drag_controller.dart';
 import 'checklist_fold.dart';
 import 'document_lines.dart';
@@ -221,7 +222,8 @@ Widget? buildListMarker(
   final Widget Function() marker;
   final Object key;
   if (config.attribute == Attribute.ol) {
-    final number = '${config.getIndexNumberByIndent ?? config.index ?? 1}.';
+    final place = role?.number ?? config.index ?? 1;
+    final number = '${orderedMarker(place, level)}.';
     final style = typography.listNumber.copyWith(color: muted);
     key = (number, left, lineHeight, style, direction);
     marker = () => Padding(
@@ -348,6 +350,7 @@ class _CheckboxTarget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     checked: checked,
     enabled: enabled,
     label: label.isEmpty ? context.l10n.editorEmptyItem : label,

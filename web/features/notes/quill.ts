@@ -1,5 +1,5 @@
 import Delta from "quill-delta";
-import { openItemAfterEnter } from "./checked-item-enter";
+import { openItemAfterEnter, stepOutBelowChecked } from "./checked-item-enter";
 import { FLOWCHART_EMBED, flowchartText, parseFlowchart } from "./flowcharts";
 import { buildChecklistStepMove } from "./quill-checklist";
 import {
@@ -9,6 +9,7 @@ import {
   deltaToLines,
   getLineLength,
   insertedBeforeCaret,
+  textWithEmbeds,
 } from "./quill-lines";
 
 // ============================================================================
@@ -137,7 +138,11 @@ export const QUILL_FORMATS = [
   "live-image",
   "flowchart",
   "scan",
+  "foreign",
 ] as const;
+
+/** The styles that go on in a new line. */
+const KEPT_STYLES = ["bold", "italic", "underline", "strike"] as const;
 
 /**
  * Applies a clamped list indent change at [range]; no-op when not allowed.
@@ -233,6 +238,28 @@ export function toggleTextFormat(
   quill.root.dispatchEvent(new Event("formatchange", { bubbles: true }));
 }
 
+export function keepTextStyles(
+  quill: QuillInstance,
+  format: Record<string, unknown>,
+) {
+  const caret = quill.getSelection();
+  if (!caret || caret.length || isInCodeBlock(quill, caret)) return;
+  const current = quill.getFormat(caret.index, 0);
+  const changed = KEPT_STYLES.filter((key) => !current[key] !== !format[key]);
+  if (!changed.length) return;
+  for (const key of changed) quill.format(key, !!format[key], "silent");
+  quill.root.dispatchEvent(new Event("formatchange", { bubbles: true }));
+}
+
+export function keepTextStylesOnEmptyLine(
+  quill: QuillInstance,
+  format: Record<string, unknown>,
+) {
+  const caret = quill.getSelection();
+  if (caret && quill.getLine(caret.index)[0]?.length() === 1)
+    keepTextStyles(quill, format);
+}
+
 /** What Clear formatting takes off; links stay. */
 const CLEARED_FORMATS = [
   "bold",
@@ -308,24 +335,6 @@ export function deleteWholeLines(
   return true;
 }
 
-type PastedDelta = QuillDelta & { insert: (text: string) => PastedDelta };
-
-function endPastedHeaderCell(_node: Node, delta: PastedDelta) {
-  const last = delta.ops[delta.ops.length - 1];
-  return typeof last?.insert === "string" && last.insert.endsWith("\n")
-    ? delta
-    : delta.insert("\n");
-}
-
-export function capPastedHeading(_node: Node, delta: QuillDelta): QuillDelta {
-  for (const op of delta.ops) {
-    const level = op.attributes?.header;
-    if (typeof level === "number" && level > 3)
-      op.attributes = { ...op.attributes, header: 3 };
-  }
-  return delta;
-}
-
 type KeyHandler = (
   this: { quill: QuillInstance },
   range: Range,
@@ -337,7 +346,8 @@ const graphemes =
     ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
     : null;
 
-/** Length of the character, as a person sees it, before (-1) or after (1) `index`. */
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+
 function clusterLength(
   quill: QuillInstance,
   index: number,
@@ -345,15 +355,16 @@ function clusterLength(
 ): number {
   const [line, offset] = quill.getLine(index);
   if (!line || !graphemes) return 1;
-  const text = quill.getText(index - offset, line.length() - 1);
+  const text = textWithEmbeds(quill, index - offset, line.length() - 1);
   for (const { segment, index: at } of graphemes.segment(text)) {
-    if (direction < 0 && at + segment.length === offset) return segment.length;
+    if (direction < 0 && at + segment.length === offset)
+      return EMOJI.test(segment) ? segment.length : 1;
     if (direction > 0 && at === offset) return segment.length;
   }
   return 1;
 }
 
-/** The browser's own delete can split an emoji at a format edge. */
+/** The browser's own delete can split a character at a format edge. */
 function deleteCluster(direction: 1 | -1): KeyHandler {
   return function (range) {
     const length = clusterLength(this.quill, range.index, direction);
@@ -461,6 +472,7 @@ const enterInCheckedItem: KeyHandler = function (range) {
 };
 
 const leaveEmptyListItem: KeyHandler = function (range, context) {
+  if (stepOutBelowChecked(this.quill, range.index)) return false;
   const indent = Number(context.format.indent ?? 0);
   if (indent)
     this.quill.formatLine(
@@ -522,6 +534,7 @@ function startBlock(
   if (!line) return;
   const formats = lineFormatChange(line.formats(), starterFormat(mark));
   const rest = line.length() - 1 - length;
+  const typedFormat = quill.getFormat(start + length, 0);
   quill.history.cutoff();
   quill.updateContents(
     {
@@ -536,6 +549,7 @@ function startBlock(
   );
   quill.history.cutoff();
   quill.setSelection(start, 0, "silent");
+  keepTextStyles(quill, typedFormat);
   rememberConversion(quill);
 }
 
@@ -666,12 +680,6 @@ export const QUILL_MODULES = {
     delay: 1000,
     maxStack: 200,
     userOnly: true,
-  },
-  clipboard: {
-    matchers: [
-      ["h4, h5, h6", capPastedHeading],
-      ["th", endPastedHeaderCell],
-    ],
   },
   keyboard: {
     bindings: {
@@ -920,7 +928,7 @@ export function startTypedBlock(quill: QuillInstance, change: QuillDelta) {
   if (!line || inserted.from < start) return;
   const formats = line.formats();
   if (formats["code-block"] || formats.blockquote) return;
-  const match = BLOCK_STARTER.exec(quill.getText(start, offset - 1));
+  const match = BLOCK_STARTER.exec(textWithEmbeds(quill, start, offset - 1));
   if (match) startBlock(quill, start, offset, match[1]);
 }
 

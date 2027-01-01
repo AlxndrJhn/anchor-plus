@@ -80,7 +80,10 @@ class EditorOverlay extends StatelessWidget {
           Positioned.fill(
             child: _KeyboardAccessory(
               isWriting: isWriting,
-              onKeyboardDown: controller.closeSubmenu,
+              onKeyboardDown: () {
+                controller.closeSubmenu();
+                editor.closeSlash();
+              },
               child: ListenableBuilder(
                 listenable: Listenable.merge([
                   editor.controller,
@@ -142,8 +145,12 @@ class EditorOverlay extends StatelessWidget {
       hasTextStyle: hasWords && (style.textColor != null || style.font != null),
       align: isTitleFocused ? LineAlign.left : controller.lineAlign,
       lastHighlight: this.controller.highlight,
-      canUndo: isTitleFocused ? history.canUndo : controller.hasUndo,
-      canRedo: isTitleFocused ? history.canRedo : controller.hasRedo,
+      canUndo: isTitleFocused
+          ? history.canUndo || controller.undoesOutsideChange
+          : controller.hasUndo,
+      canRedo: isTitleFocused
+          ? history.canRedo || controller.redoesOutsideChange
+          : controller.hasRedo,
     );
   }
 
@@ -204,9 +211,9 @@ class EditorOverlay extends StatelessWidget {
       case EditorTool.removeHighlight:
         this.controller.removeHighlight();
       case EditorTool.undo:
-        isTitleFocused ? titleHistory.undo() : controller.undo();
+        isTitleFocused ? controller.undoWith(titleHistory) : controller.undo();
       case EditorTool.redo:
-        isTitleFocused ? titleHistory.redo() : controller.redo();
+        isTitleFocused ? controller.redoWith(titleHistory) : controller.redo();
       case EditorTool.hideKeyboard:
         // The scope's unfocus gives the editor focus back when a sheet closes.
         FocusManager.instance.primaryFocus?.unfocus();
@@ -216,7 +223,7 @@ class EditorOverlay extends StatelessWidget {
   void _pickSlash(BuildContext context, SlashItem item) {
     final editor = controller.editor;
     if (editor == null) return;
-    editor.clearSlash();
+    editor.clearSlash(withSpace: item.kind != null);
     if (item.kind case final kind?) {
       // Applying the same kind again would turn the line back into text.
       if (editor.controller.lineKind != kind) editor.applyLineKind(kind);
@@ -258,13 +265,14 @@ class EditorOverlay extends StatelessWidget {
   void _editLink(BuildContext context, {EditorLink? link}) {
     final editor = controller.editor;
     if (editor == null) return;
-    final range = link?.range ?? editor.selection;
+    final edited = link ?? editor.selectedLink;
+    final range = edited?.range ?? editor.selectedWords;
     final text = editor.textIn(range);
     LinkEditSheet.show(
       context,
       initialText: text,
-      initialUrl: link?.url ?? (isLikelyUrl(text) ? text : ''),
-      onRemove: link == null ? null : () => editor.removeLink(link),
+      initialUrl: edited?.url ?? (isLikelyUrl(text) ? text : ''),
+      onRemove: edited == null ? null : () => editor.removeLink(edited),
       onSubmit: (newText, url) => editor.setLink(range, newText, url),
     );
   }
