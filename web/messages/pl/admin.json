@@ -110,7 +110,7 @@
     "emailTaken": "Konto z tym adresem e-mail już istnieje.",
     "added": "{name} może się już zalogować",
     "addFailed": "Nie udało się dodać: {name}",
-    "nameRequired": "Wpisz imię.",
+    "nameRequired": "Wpisz imię i nazwisko.",
     "addTitle": "Dodaj osobę",
     "addDescription": "Osoba może zalogować się od razu i zmienić hasło w Ustawieniach.",
     "name": "Imię",

@@ -152,7 +152,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get fieldName => 'Imię';
 
   @override
-  String get fieldNameHint => 'Twoje imię';
+  String get fieldNameHint => 'Twoje imię i nazwisko';
 
   @override
   String get fieldEmail => 'E-mail';
@@ -183,7 +183,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get authEnterName => 'Wpisz swoje imię.';
+  String get authEnterName => 'Wpisz swoje imię i nazwisko.';
 
   @override
   String get authEnterEmail => 'Wpisz swój adres e-mail.';
