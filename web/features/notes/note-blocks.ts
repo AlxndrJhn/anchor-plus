@@ -73,58 +73,70 @@ function runsOf(
   return runs;
 }
 
+export function blockTypeOf(attrs: Record<string, unknown>): BlockType {
+  if (attrs["code-block"]) return "code";
+  if (typeof attrs.header === "number" && HEADERS[attrs.header])
+    return HEADERS[attrs.header];
+  if (attrs.blockquote) return "quote";
+  if (attrs.list === "checked" || attrs.list === "unchecked") return "check";
+  if (attrs.list === "bullet") return "bullet";
+  if (attrs.list === "ordered") return "ordered";
+  return "p";
+}
+
+export class ListCounter {
+  private readonly counts = new Map<number, number>();
+
+  /** The line's number, or 0 when it has none. */
+  next(type: BlockType, level: number) {
+    // A list goes on past a quote or code between its items.
+    if (type === "quote" || type === "code") return 0;
+    const isListItem =
+      type === "check" || type === "bullet" || type === "ordered";
+    for (const depth of [...this.counts.keys()])
+      if (!isListItem || depth > level) this.counts.delete(depth);
+    if (type !== "ordered") return 0;
+    const count = (this.counts.get(level) ?? 0) + 1;
+    this.counts.set(level, count);
+    return count;
+  }
+
+  nextMarker({ type, level }: NoteBlock) {
+    const count = this.next(type, level);
+    return count ? orderedPreviewMarker(count, level) : undefined;
+  }
+}
+
 /** One block per line, except code lines join into one. */
 export function deltaToBlocks(content: string | null | undefined): NoteBlock[] {
   const lines = deltaToLines(parseStoredContent(content).ops);
   const blocks: NoteBlock[] = [];
-  const counters = new Map<number, number>();
+  const counter = new ListCounter();
   for (const [lineIndex, line] of lines.entries()) {
     const attrs = line.newlineOp.attributes ?? {};
     const level = indentOf(line);
     const runs = runsOf(line.contentOps);
     const alignment = alignmentOf(attrs.align);
     const align = alignment === "left" ? undefined : alignment;
-    let type: BlockType = "p";
-    if (attrs["code-block"]) type = "code";
-    else if (typeof attrs.header === "number" && HEADERS[attrs.header])
-      type = HEADERS[attrs.header];
-    else if (attrs.blockquote) type = "quote";
-    else if (attrs.list === "checked" || attrs.list === "unchecked")
-      type = "check";
-    else if (attrs.list === "bullet") type = "bullet";
-    else if (attrs.list === "ordered") type = "ordered";
+    const type = blockTypeOf(attrs);
 
     if (type === "code") {
       const last = blocks[blocks.length - 1];
       const text = runs.map((run) => run.text).join("");
       if (last?.type === "code") last.runs.push({ text: `\n${text}` });
       else blocks.push({ type, level: 0, runs: [{ text }] });
-      counters.clear();
       continue;
     }
-    if (type === "ordered") {
-      for (const depth of [...counters.keys()])
-        if (depth > level) counters.delete(depth);
-      const count = (counters.get(level) ?? 0) + 1;
-      counters.set(level, count);
-      blocks.push({
-        type,
-        level,
-        runs,
-        marker: orderedPreviewMarker(count, level),
-        ...(align && { align }),
-      });
-      continue;
-    }
-    if (type !== "check" && type !== "bullet") counters.clear();
-    blocks.push({
+    const block: NoteBlock = {
       type,
       level,
       runs,
       done: type === "check" ? attrs.list === "checked" : undefined,
       line: type === "check" ? lineIndex : undefined,
       ...(align && { align }),
-    });
+    };
+    const marker = counter.nextMarker(block);
+    blocks.push(marker ? { ...block, marker } : block);
   }
   return blocks;
 }

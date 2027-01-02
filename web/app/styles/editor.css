@@ -38,7 +38,6 @@
   line-height: var(--note-line-height, 1.7);
   color: var(--foreground);
   overflow-y: visible;
-  counter-reset: none;
   /* Each line reads its own direction (dir="auto"), so RTL lines align right. */
   text-align: start;
 }
@@ -230,6 +229,11 @@
 .anchor-quill .ql-editor ol {
   margin: 0.15em 0 0.75em;
   padding: 0;
+}
+/* Quill gives each item its own deeper counters, which end with its list; shared
+   ones let nested numbers go on past a quote or code. */
+.anchor-quill .ql-editor ol > li[data-list] {
+  counter-reset: none;
 }
 .anchor-quill .ql-editor li {
   --lvl: 0;

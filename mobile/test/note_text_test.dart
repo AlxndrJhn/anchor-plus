@@ -42,6 +42,29 @@ void main() {
     );
   });
 
+  test('numbers items as the note does, across a quote and under each', () {
+    List<Map<String, Object>> line(
+      String text,
+      Map<String, Object> attributes,
+    ) => [
+      {'insert': text},
+      {'insert': '\n', 'attributes': attributes},
+    ];
+    final content = jsonEncode({
+      'ops': [
+        ...line('a', {'list': 'ordered'}),
+        ...line('sub', {'list': 'ordered', 'indent': 1}),
+        ...line('quote', {'blockquote': true}),
+        ...line('b', {'list': 'ordered'}),
+        ...line('sub', {'list': 'ordered', 'indent': 1}),
+      ],
+    });
+    expect(
+      noteToPlainText('', content),
+      '1. a\n  1. sub\nquote\n2. b\n  1. sub',
+    );
+  });
+
   test('leaves out an empty title or body', () {
     expect(
       noteToPlainText(

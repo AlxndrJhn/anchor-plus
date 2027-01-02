@@ -38,9 +38,8 @@ class CardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:lineOf, :shown, :isTruncated) = _preview(context, content, layout);
+    final (:shown, :isTruncated) = _preview(context, content, layout);
     if (shown.isEmpty) return const SizedBox.shrink();
-    final numbers = orderedMarkers(shown.map((l) => l.block).toList());
     final colors = context.anchor;
     final base = context.noteTypography.cardBody
         .withSize(13) // off-scale: card text
@@ -86,8 +85,8 @@ class CardBody extends StatelessWidget {
               block: block,
               onToggle: onToggle == null || block.type != BlockType.check
                   ? null
-                  : () => onToggle(lineOf[block]!, block.text),
-              marker: numbers[i],
+                  : () => onToggle(line.index, block.text),
+              marker: line.marker,
               base: base,
               appearance: appearance,
               isFirst: i == 0,
@@ -132,31 +131,20 @@ class CardBody extends StatelessWidget {
 Widget _spanning(bool spans, Widget child) =>
     spans ? SizedBox(width: double.infinity, child: child) : child;
 
-/// The lines a card shows of [content], each block with its line in the
-/// note.
-({Map<NoteBlock, int> lineOf, List<CardLine> shown, bool isTruncated}) _preview(
+/// The lines a card shows of [content].
+({List<CardLine> shown, bool isTruncated}) _preview(
   BuildContext context,
   String? content,
   CardLayout layout,
 ) {
-  final all = parseNoteBlocks(content);
-  final lineOf = Map<NoteBlock, int>.identity();
-  for (var i = 0; i < all.length; i++) {
-    lineOf[all[i]] = i;
-  }
-  final blocks = all.where((b) => !b.isEmpty).toList();
-  final lines = foldCheckedItems(blocks);
+  final lines = cardLinesOf(content);
   final density = context.density;
   final cap = switch (layout) {
     CardLayout.list => density.previewList,
     CardLayout.grid => density.previewGrid,
     CardLayout.masonry => density.previewMasonry,
   };
-  return (
-    lineOf: lineOf,
-    shown: lines.take(cap).toList(),
-    isTruncated: lines.length > cap,
-  );
+  return (shown: lines.take(cap).toList(), isTruncated: lines.length > cap);
 }
 
 /// The checklist items a card shows, which can be ticked from it: each
@@ -166,11 +154,11 @@ List<({int line, String text, bool done})> cardChecklistItems(
   String? content,
   CardLayout layout,
 ) {
-  final (:lineOf, :shown, isTruncated: _) = _preview(context, content, layout);
+  final (:shown, isTruncated: _) = _preview(context, content, layout);
   return [
     for (final line in shown)
       if (line.block case final block? when block.type == BlockType.check)
-        (line: lineOf[block]!, text: block.text, done: block.done),
+        (line: line.index, text: block.text, done: block.done),
   ];
 }
 
