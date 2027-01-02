@@ -6,6 +6,7 @@ import { type FoldedLists, usePreferencesStore } from "@/features/preferences";
 import { DURATION, EASE } from "@/lib/design/tokens";
 import { isNearScreen, prefersReducedMotion } from "@/lib/motion";
 import type { QuillDelta, QuillInstance } from "../../quill";
+import { isFoldedAway } from "../../quill-lines";
 import {
   type CheckedFold,
   carryFolds,
@@ -19,16 +20,23 @@ import {
 export interface CheckedFoldRow {
   top: number;
   left: number;
+  indent: number;
   count: number;
   isFolded: boolean;
   /** Shows an "Add item" row above the fold row. */
   canAdd: boolean;
 }
 
-function listStates(root: HTMLElement) {
+const indentOf = (item: Element) =>
+  Number(/ql-indent-(\d)/.exec(item.className)?.[1] ?? 0);
+
+function listItems(root: HTMLElement) {
   return [...root.children].map((block) =>
     block.tagName === "OL"
-      ? [...block.children].map((item) => item.getAttribute("data-list"))
+      ? [...block.children].map((item) => ({
+          list: item.getAttribute("data-list"),
+          indent: indentOf(item),
+        }))
       : null,
   );
 }
@@ -50,6 +58,11 @@ const foldedListsOf = (noteId: string): FoldedLists =>
 const includesList = (lists: FoldedLists, checklist: number) =>
   lists === "all" || lists.includes(checklist);
 
+function firstItemOf(root: HTMLElement, fold: CheckedFold) {
+  const item = root.children[fold.block - 1]?.children[fold.first - 1];
+  return item instanceof HTMLElement ? item : null;
+}
+
 type Lines = Map<HTMLElement, DOMRect>;
 type Run = [HTMLElement, DOMRect][];
 
@@ -64,18 +77,6 @@ function linesOnScreen(root: HTMLElement): Lines {
 }
 
 const hasHeight = (rect: DOMRect | undefined) => !!rect && rect.height > 0;
-
-export const isFoldedAway = (line: Element) =>
-  !hasHeight(line.getBoundingClientRect());
-
-export function nearestShownIndex(quill: QuillInstance, index: number) {
-  for (let at = index; at >= 0; ) {
-    const [line] = quill.getLine(at);
-    if (!line || !isFoldedAway(line.domNode)) return at;
-    at = quill.getIndex(line) - 1;
-  }
-  return index;
-}
 
 /** [shift] and [edge] are [start, end] in page pixels; copies are cut off below [edge]. */
 export function rollLines(
@@ -117,17 +118,26 @@ export function rollLines(
   return roll;
 }
 
-/** Runs of lines matching [isIn], each with the steady line above it. */
+/** Each fold's lines matching [isIn], and the line the fold moves with. */
 function runsOf(
   root: HTMLElement,
+  firstItems: HTMLElement[],
   before: Lines,
   after: Lines,
   isIn: (line: HTMLElement) => boolean,
 ) {
-  const runs: { run: Run; above?: HTMLElement }[] = [];
-  let above: HTMLElement | undefined;
+  const runs: { run: Run; steady?: HTMLElement }[] = [];
+  let steady: HTMLElement | undefined;
   let current: Run = [];
+  const endRun = () => {
+    if (current.length) runs.push({ run: current, steady });
+    current = [];
+  };
   for (const line of lineElements(root)) {
+    if (firstItems.includes(line) && before.has(line) && after.has(line)) {
+      endRun();
+      steady = line;
+    }
     if (isIn(line)) {
       const rect = hasHeight(before.get(line))
         ? before.get(line)
@@ -137,11 +147,10 @@ function runsOf(
     }
     const isSteady = hasHeight(before.get(line)) && hasHeight(after.get(line));
     if (!isSteady) continue;
-    if (current.length) runs.push({ run: current, above });
-    current = [];
-    above = line;
+    endRun();
+    steady = line;
   }
-  if (current.length) runs.push({ run: current, above });
+  endRun();
   return runs;
 }
 
@@ -185,8 +194,8 @@ export function useCheckedFolds({
     const folds = foldsRef.current;
     const box = folds.length ? containerEl.getBoundingClientRect() : null;
     const next = folds.flatMap((fold) => {
-      const firstItem = root.children[fold.block - 1]?.children[fold.first - 1];
-      if (!(firstItem instanceof HTMLElement) || !box) return [];
+      const firstItem = firstItemOf(root, fold);
+      if (!firstItem || !box) return [];
       const rect = firstItem.getBoundingClientRect();
       const marginTop =
         Number.parseFloat(getComputedStyle(firstItem).marginTop) || 0;
@@ -194,6 +203,7 @@ export function useCheckedFolds({
         {
           top: rect.top - box.top - marginTop,
           left: rect.left - box.left,
+          indent: indentOf(firstItem),
           count: foldCount(fold),
           isFolded: isFolded(fold.checklist),
           canAdd: canAdd && fold.isAllChecked,
@@ -206,6 +216,7 @@ export function useCheckedFolds({
         (row, i) =>
           Math.abs(row.top - next[i].top) < 0.5 &&
           Math.abs(row.left - next[i].left) < 0.5 &&
+          row.indent === next[i].indent &&
           row.count === next[i].count &&
           row.isFolded === next[i].isFolded &&
           row.canAdd === next[i].canAdd,
@@ -249,7 +260,7 @@ export function useCheckedFolds({
       if (trackedNoteId.current) checklistsRef.current = [];
       trackedNoteId.current = noteId;
     }
-    const blocks = listStates(root);
+    const blocks = listItems(root);
     const checklists = findChecklists(blocks);
     const saved = noteId ? foldedListsOf(noteId) : [];
     checklistsRef.current = carryFolds(
@@ -313,21 +324,29 @@ export function useCheckedFolds({
         const to = line && after.get(line);
         return from && to ? to.top - from.top : 0;
       };
+      const runs = (isIn: (line: HTMLElement) => boolean) =>
+        runsOf(
+          root,
+          foldsRef.current.flatMap((fold) => firstItemOf(root, fold) ?? []),
+          before,
+          after,
+          isIn,
+        );
       const isFolding = (line: HTMLElement) =>
         hasHeight(before.get(line)) && !hasHeight(after.get(line));
-      for (const { run, above } of runsOf(root, before, after, isFolding)) {
+      for (const { run, steady } of runs(isFolding)) {
         const { top, bottom } = spanOf(run);
         rollLines(
           containerEl,
           run,
-          [0, shiftOf(above)],
+          [0, shiftOf(steady)],
           [bottom, top],
           DURATION.move,
         );
       }
       const isOpening = (line: HTMLElement) =>
         !hasHeight(before.get(line)) && hasHeight(after.get(line));
-      for (const { run, above } of runsOf(root, before, after, isOpening)) {
+      for (const { run, steady } of runs(isOpening)) {
         const { top, bottom } = spanOf(run);
         for (const [line] of run)
           line.animate([{ opacity: 0 }, { opacity: 0 }], {
@@ -336,7 +355,7 @@ export function useCheckedFolds({
         rollLines(
           containerEl,
           run,
-          [-shiftOf(above), 0],
+          [-shiftOf(steady), 0],
           [top, bottom],
           DURATION.move,
         );
@@ -383,8 +402,14 @@ export function useCheckedFolds({
     [getQuill],
   );
 
+  /** Whether any checklist is folded, or the one holding [item]. */
   const isActive = useCallback(
-    () => foldsRef.current.some((fold) => isFolded(fold.checklist)),
+    (item?: Element) =>
+      foldsRef.current.some(
+        ({ checklist }) =>
+          isFolded(checklist) &&
+          (!item || !!checklistsRef.current[checklist]?.items.includes(item)),
+      ),
     [isFolded],
   );
   /** Folds or opens the checklist of fold [row] alone. */

@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import '../../../core/theme/tokens/anchor_tokens.dart';
+import '../../notes/domain/checklist_blocks.dart';
 import '../../notes/domain/note.dart';
 import '../../notes/domain/note_blocks.dart';
 import '../../reminders/domain/reminder_schedule.dart';
@@ -75,7 +76,7 @@ class WidgetCheckLine extends WidgetLine {
   };
 }
 
-/// Checked items at the end of a checklist, folded as the editor folds them.
+/// Checked items that fold away together, as the editor folds them.
 class WidgetFoldedLine extends WidgetLine {
   const WidgetFoldedLine(this.count);
 
@@ -120,10 +121,13 @@ WidgetNoteLines widgetLinesOf(
       while (end < blocks.length && blocks[end].type == BlockType.check) {
         end++;
       }
-      var foldFrom = end;
-      while (foldFrom > index && blocks[foldFrom - 1].done) {
-        foldFrom--;
-      }
+      final start = index;
+      final folds = findCheckedRuns([
+        for (final item in blocks.getRange(start, end))
+          (level: item.level, isChecked: item.done),
+      ]);
+      bool isFolded(int at) =>
+          folds.any((fold) => at >= start + fold.$1 && at <= start + fold.$2);
       var folded = 0;
       for (var at = index; at < end; at++) {
         final item = blocks[at];
@@ -133,7 +137,7 @@ WidgetNoteLines widgetLinesOf(
         } else {
           openCount++;
         }
-        if (at >= foldFrom) {
+        if (isFolded(at)) {
           folded++;
         } else {
           lines.add(

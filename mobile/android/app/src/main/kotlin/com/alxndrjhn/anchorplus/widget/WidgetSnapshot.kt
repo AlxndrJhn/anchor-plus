@@ -86,7 +86,7 @@ data class WidgetNote(
             return if (first < 0 || lines[first].isCheck) -1 else first
         }
 
-    /** Folded checked items at the end of the note's checklists. */
+    /** Checked items folded away in the note's checklists. */
     val foldedCount: Int get() = lines.filter { it.isFolded }.sumOf { it.count }
 }
 

@@ -1,4 +1,5 @@
 import { translate } from "@/lib/i18n";
+import { findCheckedRuns } from "../../quill-checklist";
 
 /** A run of checklist items; bullets or numbers in the same list end it. */
 export interface Checklist {
@@ -21,22 +22,28 @@ export interface CheckedFold {
   isAllChecked: boolean;
 }
 
-/** Each list's item states (`data-list`), and null for any other block. */
-type Blocks = (readonly (string | null)[] | null)[];
+export interface ListItem {
+  list: string | null;
+  indent: number;
+}
+
+/** Each list's items, and null for any other block. */
+type Blocks = (readonly ListItem[] | null)[];
+
+const isChecklistItem = ({ list }: ListItem) =>
+  list === "checked" || list === "unchecked";
 
 export function findChecklists(blocks: Blocks): Checklist[] {
   const checklists: Checklist[] = [];
-  const isChecklist = (state: string | null) =>
-    state === "checked" || state === "unchecked";
   blocks.forEach((items, blockIndex) => {
     if (!items) return;
     for (let start = 0; start < items.length; ) {
-      if (!isChecklist(items[start])) {
+      if (!isChecklistItem(items[start])) {
         start++;
         continue;
       }
       let end = start;
-      while (end + 1 < items.length && isChecklist(items[end + 1])) end++;
+      while (end + 1 < items.length && isChecklistItem(items[end + 1])) end++;
       checklists.push({ block: blockIndex, start, end });
       start = end + 1;
     }
@@ -44,25 +51,24 @@ export function findChecklists(blocks: Blocks): Checklist[] {
   return checklists;
 }
 
+/** At each nesting level, the checked items that end it fold away. */
 export function findCheckedFolds(
   blocks: Blocks,
   checklists = findChecklists(blocks),
 ): CheckedFold[] {
   return checklists.flatMap(({ block, start, end }, checklist) => {
-    const items = blocks[block] ?? [];
-    let firstChecked = end + 1;
-    while (firstChecked > start && items[firstChecked - 1] === "checked")
-      firstChecked--;
-    if (firstChecked > end) return [];
-    return [
-      {
-        checklist,
-        block: block + 1,
-        first: firstChecked + 1,
-        last: end + 1,
-        isAllChecked: firstChecked === start,
-      },
-    ];
+    const items = (blocks[block] ?? [])
+      .slice(start, end + 1)
+      .map(({ list, indent }) => ({ indent, isChecked: list === "checked" }));
+    const isAllChecked = items.every((item) => item.isChecked);
+    return findCheckedRuns(items).map(([first, last], run) => ({
+      checklist,
+      block: block + 1,
+      first: start + first + 1,
+      last: start + last + 1,
+      // One "Add item" row per list.
+      isAllChecked: isAllChecked && run === 0,
+    }));
   });
 }
 
