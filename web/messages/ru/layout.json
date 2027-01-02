@@ -1,0 +1,196 @@
+{
+  "ui": {
+    "calendar": {
+      "previousMonth": "Предыдущий месяц",
+      "nextMonth": "Следующий месяц"
+    },
+    "selectionBar": {
+      "label": "Выбранные заметки",
+      "selectAll": "Выбрать всё",
+      "selected": "Выбрано: {count}",
+      "selectNotes": "Выберите заметки",
+      "stopKey": "Закончить выделение (Esc)",
+      "stop": "Завершить выбор"
+    },
+    "toast": {
+      "dismiss": "Закрыть"
+    },
+    "emptyState": {
+      "tryingAgain": "Повторная попытка…",
+      "checkConnection": "Проверьте подключение и повторите попытку."
+    },
+    "passwordInput": {
+      "hidePassword": "Скрыть пароль",
+      "showPassword": "Показать пароль",
+      "hide": "Скрыть",
+      "show": "Показать"
+    }
+  },
+  "errors": {
+    "code": "Ошибка {id}",
+    "title": "Что-то пошло не так",
+    "text": "Произошла непредвиденная ошибка. Обычно помогает перезагрузка страницы. Ваши заметки сохранены.",
+    "reload": "Перезагрузить страницу",
+    "copyDetails": "Скопировать сведения об ошибке",
+    "detailsCopied": "Сведения об ошибке скопированы",
+    "detailsCopyFailed": "Не удалось скопировать сведения"
+  },
+  "missingPage": {
+    "title": "Страница не найдена",
+    "text": "Проверьте адрес или вернитесь к заметкам.",
+    "goToNotes": "Перейти к заметкам",
+    "searchNotes": "Поиск заметок"
+  },
+  "api": {
+    "unreachable": "Не удалось связаться с сервером",
+    "uploadFailed": "Ошибка загрузки ({status})",
+    "pictureNotLoaded": "Изображение не загрузилось"
+  },
+  "offline": {
+    "synced": "Снова в сети. Все изменения синхронизированы.",
+    "stillWaiting": "Снова в сети. Некоторые изменения ещё ждут синхронизации."
+  },
+  "localBackend": {
+    "frozen": "Эта заметка заморожена; сначала разморозьте её",
+    "noteNotFound": "Заметка не найдена",
+    "noServerToManage": "Нет сервера, которым можно управлять",
+    "needsServer": "Недоступно без сервера",
+    "sharingNeedsServer": "Для общего доступа нужен сервер Anchor+",
+    "shareLinksNeedServer": "Для ссылок общего доступа нужен сервер Anchor+",
+    "notInTrash": "Заметка не в корзине",
+    "onlyActiveFrozen": "Заморозить можно только активные заметки",
+    "noteChanged": "Заметка изменена другим пользователем",
+    "revisionNotFound": "Версия не найдена",
+    "noFile": "Нет файла",
+    "attachmentNotFound": "Вложение не найдено",
+    "wrongPin": "Неверный PIN-код",
+    "wrongPattern": "Неверный графический ключ",
+    "notFound": "Не найдено",
+    "tagNotFound": "Тег не найден",
+    "tagChanged": "Тег изменён другим пользователем",
+    "markdownNeedsServer": "Для экспорта в Markdown нужен сервер Anchor+"
+  },
+  "customTheme": {
+    "invalidJson": "Неверный JSON: {message}",
+    "mustBeObject": "Тема должна быть объектом JSON, например {example}",
+    "nameString": "name: должно быть строкой",
+    "modeObject": "{mode}: должно быть объектом с цветами",
+    "notColour": "{path}: {value} — не цвет; используйте #rgb, #rrggbb или #rrggbbaa",
+    "notLineSpacing": "lineSpacing: {value} — не \"tight\", \"default\" и не \"relaxed\"",
+    "needOne": "Укажите хотя бы одно из \"light\", \"dark\" или \"style\"",
+    "styleObject": "style: должно быть объектом с настройками",
+    "notChoice": "{path}: {value} — не одно из значений {options}",
+    "notNumber": "{path}: должно быть числом от {min} до {max}",
+    "notWeight": "{path}: должно быть кратно 100, например 400 или 700",
+    "notStyleColour": "{path}: {value} — не цвет (#rgb, #rrggbb, #rrggbbaa) и не одно из значений {keys}",
+    "shadowValue": "style.shadow: должно быть \"none\" или объектом с x, y, blur, spread и color",
+    "radiusValue": "style.radius: должно быть числом от {min} до {max} или четырьмя углами [x, y] от 0 до {cornerMax}",
+    "patternValue": "{path}: должно быть объектом с shape (dots, lines или grid) и, при желании, size, thickness, color и opacity",
+    "unknownKey": "{path}: неизвестный ключ; ожидается один из {options}",
+    "unknownKeyGuess": "{path}: неизвестный ключ (может быть, \"{guess}\"?); ожидается один из {options}"
+  },
+  "sidebar": {
+    "sidebar": "Боковая панель",
+    "newNote": "Новая заметка",
+    "newNoteKey": "Новая заметка ({keys})",
+    "pages": "Страницы",
+    "tags": "Теги",
+    "newTag": "Новый тег",
+    "tagsLoadFailed": "Не удалось загрузить теги",
+    "tagsLoadFailedRetry": "Не удалось загрузить теги. Попробуйте ещё раз",
+    "noTags": "Тегов пока нет",
+    "moveTag": "Переместить {name}",
+    "moveTagHint": "Перетащите или используйте клавиши со стрелками",
+    "tagTip": "#{name} · {count, plural, one {# заметка} few {# заметки} many {# заметок} other {# заметки}}",
+    "tagOptions": "Параметры тега «{name}»",
+    "tagMenu": "Тег «{name}»",
+    "renameTag": "Переименовать",
+    "color": "Цвет",
+    "deleteTag": "Удалить тег",
+    "offline": "Нет сети",
+    "offlineUnsaved": "Нет сети · {count, plural, one {# несохранённое изменение} few {# несохранённых изменения} many {# несохранённых изменений} other {# несохранённого изменения}}",
+    "expandKey": "Развернуть боковую панель ({keys})",
+    "collapseSidebar": "Свернуть боковую панель",
+    "keepSidebarOpen": "Закрепить боковую панель",
+    "expandSidebar": "Развернуть боковую панель",
+    "collapse": "Свернуть",
+    "keepOpen": "Закрепить",
+    "featureDemos": "Демонстрации функций",
+    "downloads": "Загрузки",
+    "deleteTagTitle": "Удалить тег «{name}»?",
+    "deleteTagDescription": "Тег будет убран из {count, plural, one {# заметки} few {# заметок} many {# заметок} other {# заметки}}. Сами заметки не удалятся.",
+    "deleteTagUnused": "Ни в одной заметке нет этого тега.",
+    "deleting": "Удаление…",
+    "connectPhoneTip": "Подключить телефон по QR-коду",
+    "connectPhone": "Подключить телефон",
+    "viaQrCode": "по QR-коду",
+    "hide": "Скрыть",
+    "hidePhoneSetup": "Скрыть настройку телефона",
+    "account": "Учётная запись",
+    "keyboardShortcuts": "Сочетания клавиш",
+    "recordBug": "Записать ошибку",
+    "admin": "Администрирование",
+    "signOut": "Выйти",
+    "theme": "Тема",
+    "themeLight": "Светлая",
+    "themeDark": "Тёмная",
+    "themeSystem": "Как в системе",
+    "colorFailed": "Не удалось изменить цвет тега #{name}",
+    "deleteFailed": "Не удалось удалить тег #{name}",
+    "moveFailed": "Не удалось переместить тег",
+    "sortTags": "Сортировать теги",
+    "tagSortCustom": "Свой порядок",
+    "tagSortName": "По названию А–Я",
+    "tagsSwitchedToCustom": "Теги переключены на свой порядок"
+  },
+  "skipLink": {
+    "label": "Перейти к содержимому"
+  },
+  "splash": {
+    "loading": "Загрузка Anchor+",
+    "connecting": "Подключение…"
+  },
+  "desktopUpdate": {
+    "restartTip": "Перезапустите Anchor+, чтобы обновиться до {version}",
+    "restarting": "Перезапуск…",
+    "update": "Обновить"
+  },
+  "legalNotice": {
+    "copyright": "© Авторы Anchor и Anchor+. Свободное ПО по лицензии GNU AGPL v3, без каких-либо гарантий.",
+    "sourceCode": "Исходный код",
+    "license": "Лицензия"
+  },
+  "serverDown": {
+    "theServer": "Сервер",
+    "title": "Нет связи с сервером",
+    "text": "Сервер {host} не отвечает. Вашим заметкам на сервере ничего не угрожает.",
+    "tryAgain": "Повторить",
+    "connecting": "Подключение…",
+    "tryingAgainIn": "Повторная попытка через {count, plural, one {# секунду} few {# секунды} many {# секунд} other {# секунды}}",
+    "whatYouCanDo": "Что можно сделать",
+    "checkConnection": "Проверьте подключение к интернету.",
+    "maybeRestarting": "Возможно, сервер перезапускается. Anchor+ продолжит попытки.",
+    "contactAdmin": "Если через несколько минут связь не восстановится, обратитесь к администратору сервера <b>{host}</b>.",
+    "noAnswer": "Сервер не ответил на <code>GET /api/auth/me</code>."
+  },
+  "shortcuts": {
+    "title": "Сочетания клавиш",
+    "or": "или",
+    "customize": "Изменить сочетания"
+  },
+  "tagJump": {
+    "title": "Перейти к тегу",
+    "tagName": "Название тега",
+    "placeholder": "Введите название тега",
+    "tags": "Теги",
+    "noMatch": "Подходящих тегов нет",
+    "noTags": "Тегов пока нет"
+  },
+  "appPage": {
+    "openMenu": "Открыть меню",
+    "clearSearch": "Очистить поиск",
+    "goTo": "Перейти",
+    "tag": "Тег",
+    "page": "Страница"
+  }
+}
