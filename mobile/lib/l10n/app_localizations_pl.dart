@@ -81,10 +81,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get densityCompact => 'Zwarta';
 
   @override
-  String get noteFontSans => 'Bezszeryfowa';
+  String get noteFontSans => 'Sans';
 
   @override
-  String get noteFontSerif => 'Szeryfowa';
+  String get noteFontSerif => 'Serif';
 
   @override
   String get noteFontMono => 'Mono';
@@ -1208,13 +1208,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get logsLevel => 'Poziom logów';
 
   @override
-  String get logsAll => 'Wszystkie';
+  String get logsAll => 'Całość';
 
   @override
   String get logsErrors => 'Błędy';
 
   @override
-  String get logsWarnings => 'Ostrzeżenia';
+  String get logsWarnings => 'Ostrz.';
 
   @override
   String get logsInfo => 'Info';

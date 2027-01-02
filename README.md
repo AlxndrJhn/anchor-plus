@@ -1180,3 +1180,5 @@ work start with "(thanks to …)", so `git log --grep "thanks to"` finds them.
   sign-in with OIDC providers (plain-http addresses, client secrets kept on the
   server).
 - **[SirBogner](https://github.com/SirBogner)**: the Danish translation.
+- **[gedeade](https://github.com/gedeade)**: the shorter Polish labels for the
+  note fonts and the log level filter.
