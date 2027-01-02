@@ -90,11 +90,12 @@ Widget? buildListMarker(
       ? cache._cached(
           cache._rows,
           line,
-          (checkedBelow, isFolded, muted, canAdd),
+          (checkedBelow, isFolded, left, muted, canAdd),
           () {
             final fold = CheckedFoldRow(
               count: checkedBelow,
               isFolded: isFolded,
+              left: left,
               color: muted,
               onTap: () => onFold(line),
             );
@@ -103,7 +104,11 @@ Widget? buildListMarker(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AddChecklistItemRow(color: muted, onTap: () => onAddItem(line)),
+                AddChecklistItemRow(
+                  left: left,
+                  color: muted,
+                  onTap: () => onAddItem(line),
+                ),
                 fold,
               ],
             );
@@ -118,12 +123,15 @@ Widget? buildListMarker(
       block is Block && !block.style.containsKey(Attribute.indent.key);
   final above = hasEnds && line.isFirst ? 0.0 : listLinePadding;
   final below = hasEnds && line.isLast ? 0.0 : listLinePadding;
+  final guide = palette.border.withValues(alpha: palette.border.a * 0.85);
 
   if (isFoldedLine(line)) {
     final top = math.max(0.0, foldGap - listLinePadding + above);
     return ListLineLeading(
       top: top,
       bottom: math.max(0.0, endGap - listLinePadding + below),
+      guides: row == null ? 0 : level,
+      guideColor: guide,
       marker: const SizedBox.shrink(),
       row: row,
       rowHeight: foldGap,
@@ -134,7 +142,6 @@ Widget? buildListMarker(
   final top = above + foldGap;
   final bottom = below + endGap;
   final rowAbove = listLinePadding + foldGap;
-  final guide = palette.border.withValues(alpha: palette.border.a * 0.85);
   if (config.attrs.isChecklist) {
     final enabled = (config.enabled ?? true) && canEdit;
     final boxLeft = left + _checkboxInset;

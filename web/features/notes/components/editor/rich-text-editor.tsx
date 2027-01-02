@@ -52,6 +52,7 @@ import type {
 import {
   dropPendingFormat,
   isInCodeBlock,
+  nearestShownIndex,
   QUILL_FORMATS,
   QUILL_MODULES,
   startTypedBlock,
@@ -90,7 +91,7 @@ import { QuillToolbar } from "./quill-toolbar";
 import { ScanTools, type ScanToolsHandle } from "./scan-tools";
 import { SlashMenu } from "./slash-menu";
 import type { UndoableEdit } from "./undoable-edit";
-import { nearestShownIndex, useCheckedFolds } from "./use-checked-folds";
+import { useCheckedFolds } from "./use-checked-folds";
 import { useChecklistBoxes } from "./use-checklist-boxes";
 import { scrollerOf, useChecklistDrag } from "./use-checklist-drag";
 import { useChecklistEdits } from "./use-checklist-edits";
@@ -331,13 +332,6 @@ export const RichTextEditor = forwardRef<
       () => (quillRef.current?.getEditor?.() as QuillInstance | null) ?? null,
       [],
     );
-    const checklistDrag = useChecklistDrag({
-      containerEl: editorContainerEl,
-      getQuill,
-      enabled: !readOnly,
-    });
-    useChecklistBoxes({ containerEl: editorContainerEl, getQuill, readOnly });
-    useCodeIndents({ containerEl: editorContainerEl });
     const checkedFolds = useCheckedFolds({
       containerEl: editorContainerEl,
       getQuill,
@@ -345,6 +339,14 @@ export const RichTextEditor = forwardRef<
       canAdd: !readOnly,
       noteId,
     });
+    const checklistDrag = useChecklistDrag({
+      containerEl: editorContainerEl,
+      getQuill,
+      enabled: !readOnly,
+      isFoldActive: checkedFolds.isActive,
+    });
+    useChecklistBoxes({ containerEl: editorContainerEl, getQuill, readOnly });
+    useCodeIndents({ containerEl: editorContainerEl });
     const checklistSort = useChecklistSort({
       containerEl: editorContainerEl,
       getQuill,
@@ -537,13 +539,12 @@ export const RichTextEditor = forwardRef<
               const isWriting =
                 changesText || document.activeElement === quill.root;
               const caret = isWriting ? quill.getSelection() : null;
-              if (
-                caret &&
-                !caret.length &&
-                (changesText ||
-                  nearestShownIndex(quill, caret.index) === caret.index)
-              )
-                checkedFolds.revealSelection(caret.index);
+              if (!caret || caret.length) return;
+              const shown = changesText
+                ? caret.index
+                : nearestShownIndex(quill, caret.index);
+              if (shown === caret.index) checkedFolds.revealSelection(shown);
+              else quill.setSelection(shown, 0, "silent");
             });
           }
           bumpToolbar();
@@ -1241,7 +1242,13 @@ export const RichTextEditor = forwardRef<
                 <button
                   type="button"
                   className="ck-fold ck-add"
-                  style={{ top: row.top, left: row.left }}
+                  style={
+                    {
+                      top: row.top,
+                      left: row.left,
+                      "--lvl": row.indent,
+                    } as CSSProperties
+                  }
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => checkedFolds.addItem(index)}
                 >
@@ -1253,12 +1260,15 @@ export const RichTextEditor = forwardRef<
                 type="button"
                 className="ck-fold"
                 aria-expanded={!row.isFolded}
-                style={{
-                  top: row.canAdd
-                    ? `calc(${row.top}px + var(--fold-row))`
-                    : row.top,
-                  left: row.left,
-                }}
+                style={
+                  {
+                    top: row.canAdd
+                      ? `calc(${row.top}px + var(--fold-row))`
+                      : row.top,
+                    left: row.left,
+                    "--lvl": row.indent,
+                  } as CSSProperties
+                }
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => checkedFolds.toggle(index)}
               >

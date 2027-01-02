@@ -1,7 +1,14 @@
 import Delta from "quill-delta";
-import { openItemAfterEnter, stepOutBelowChecked } from "./checked-item-enter";
+import {
+  openItemAfterEnter,
+  openItemBelowFolded,
+  stepOutBelowChecked,
+} from "./checked-item-enter";
 import { FLOWCHART_EMBED, flowchartText, parseFlowchart } from "./flowcharts";
-import { buildChecklistStepMove } from "./quill-checklist";
+import {
+  buildChecklistStepMove,
+  buildIndentAroundFoldsDelta,
+} from "./quill-checklist";
 import {
   type Alignment,
   buildAlignDelta,
@@ -9,6 +16,8 @@ import {
   deltaToLines,
   getLineLength,
   insertedBeforeCaret,
+  isFoldedAway,
+  LIST_FORMATS,
   textWithEmbeds,
 } from "./quill-lines";
 
@@ -152,13 +161,37 @@ export function applyListIndent(
   range: { index: number; length: number },
   direction: 1 | -1,
 ): void {
-  const delta = buildListIndentDelta(
-    quill.getContents(),
-    range.index,
-    range.length,
-    direction,
-  );
-  if (delta) quill.updateContents(delta as QuillDelta, "user");
+  const checked = quill.root.querySelectorAll('li[data-list="checked"]');
+  const contents = quill.getContents();
+  const { index, length } = range;
+  const delta = [...checked].some(isFoldedAway)
+    ? buildIndentAroundFoldsDelta(contents, index, length, direction, (at) =>
+        isLineFoldedAway(quill, at),
+      )
+    : buildListIndentDelta(contents, index, length, direction);
+  if (!delta) return;
+  quill.updateContents(delta, "user");
+  const selection = quill.getSelection();
+  const start = new Delta(delta as Delta).transformPosition(range.index);
+  if (!selection || selection.index >= start) return;
+  // Quill leaves a caret at a line start above the lines inserted there.
+  const end = selection.index + selection.length;
+  quill.setSelection(start, Math.max(0, end - start), "silent");
+}
+
+function isLineFoldedAway(quill: QuillInstance, position: number) {
+  const [line] = quill.getLine(position);
+  return !!line && isFoldedAway(line.domNode);
+}
+
+/** The end of the nearest line in view, or [index] when its line is in view. */
+export function nearestShownIndex(quill: QuillInstance, index: number) {
+  for (let at = index; at >= 0; ) {
+    const [line] = quill.getLine(at);
+    if (!line || !isFoldedAway(line.domNode)) return at;
+    at = quill.getIndex(line) - 1;
+  }
+  return index;
 }
 
 /** getFormat without code block lines, whose text never takes inline formats. */
@@ -471,19 +504,29 @@ const enterInCheckedItem: KeyHandler = function (range) {
   return !openItemAfterEnter(this.quill, range);
 };
 
+const enterAboveFolded: KeyHandler = function (range) {
+  return !openItemBelowFolded(this.quill, range.index);
+};
+
+/** Quill's own ArrowLeft goes to the line above even when it is folded. */
+const moveAboveFolded: KeyHandler = function (range) {
+  const index = nearestShownIndex(this.quill, range.index - 1);
+  if (index === range.index - 1) return true;
+  this.quill.setSelection(index, 0, "user");
+  return false;
+};
+
+const outdentListItem: KeyHandler = function (range, context) {
+  if (context.format.indent) applyListIndent(this.quill, range, -1);
+  else this.quill.formatLine(range.index, range.length, "list", false, "user");
+  // Quill scrolls to the caret when it gets the focus.
+  this.quill.focus();
+  return false;
+};
+
 const leaveEmptyListItem: KeyHandler = function (range, context) {
   if (stepOutBelowChecked(this.quill, range.index)) return false;
-  const indent = Number(context.format.indent ?? 0);
-  if (indent)
-    this.quill.formatLine(
-      range.index,
-      range.length,
-      "indent",
-      indent > 1 ? indent - 1 : false,
-      "user",
-    );
-  else this.quill.formatLine(range.index, range.length, "list", false, "user");
-  return false;
+  return outdentListItem.call(this, range, context);
 };
 
 const unwrapCodeLine: KeyHandler = function (range) {
@@ -651,7 +694,12 @@ const moveChecklistItem = (step: -1 | 1): KeyHandler =>
     const list = lines[lineIndex]?.newlineOp.attributes?.list;
     if (list !== LIST_FORMATS.CHECKED && list !== LIST_FORMATS.UNCHECKED)
       return true;
-    const move = buildChecklistStepMove(quill.getContents(), lineIndex, step);
+    const move = buildChecklistStepMove(
+      quill.getContents(),
+      lineIndex,
+      step,
+      (at) => isLineFoldedAway(quill, at),
+    );
     // Already first or last: nothing moves, and the keys do nothing else.
     if (!move) return false;
     const restoreCaret = setUndoCaret(quill, range.index);
@@ -830,6 +878,21 @@ export const QUILL_MODULES = {
         empty: true,
         handler: leaveEmptyListItem,
       },
+      "folded items enter": {
+        key: "Enter",
+        shiftKey: null,
+        collapsed: true,
+        format: ["list"],
+        handler: enterAboveFolded,
+      },
+      "outdent backspace": { handler: outdentListItem },
+      "folded items arrow left": {
+        key: "ArrowLeft",
+        collapsed: true,
+        format: ["list"],
+        offset: 0,
+        handler: moveAboveFolded,
+      },
       indent: {
         key: "Tab",
         format: ["list"],
@@ -973,13 +1036,6 @@ export function findTickedLines(
   }
   return ticked;
 }
-
-export const LIST_FORMATS = {
-  ORDERED: "ordered",
-  BULLET: "bullet",
-  CHECKED: "checked",
-  UNCHECKED: "unchecked",
-} as const;
 
 // ============================================================================
 // Delta Parsing & Serialization

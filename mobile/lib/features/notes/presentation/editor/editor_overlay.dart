@@ -181,9 +181,9 @@ class EditorOverlay extends StatelessWidget {
       case EditorTool.picture:
         onChoosePicturesInText?.call();
       case EditorTool.outdent:
-        controller.indentBy(-1);
+        controller.indentSelection(false);
       case EditorTool.indent:
-        controller.indentBy(1);
+        controller.indentSelection(true);
       case EditorTool.bold ||
           EditorTool.italic ||
           EditorTool.underline ||

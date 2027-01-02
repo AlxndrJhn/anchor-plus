@@ -11,6 +11,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/checklist_blocks.dart';
 import '../../domain/folded_checklists.dart';
 import '../../domain/note_blocks.dart';
 import 'document_lines.dart';
@@ -41,7 +42,8 @@ class ListLine {
 
   final bool endsList;
 
-  /// Set on the first of a checklist's trailing checked items, to their count.
+  /// Set on the first of the checked items that fold away together, to their
+  /// count.
   final int checkedBelow;
 
   /// Set with [checkedBelow] when every item of the checklist is checked, so
@@ -162,32 +164,43 @@ class ListLines {
     for (final (kind, start, end) in runs) {
       final isFolded =
           kind == _ListKind.checklist && checklists[checklist++].isFolded;
-      var head = end + 1;
-      if (canFold && kind == _ListKind.checklist) {
-        while (head > start && isChecked(all[head - 1])) {
-          head--;
-        }
-      }
+      final items = [
+        if (kind == _ListKind.checklist)
+          for (final line in all.getRange(start, end + 1))
+            (
+              level: line.style.attributes.indentLevel,
+              isChecked: isChecked(line),
+            ),
+      ];
+      final checkedRuns = {
+        if (canFold)
+          for (final (first, last) in findCheckedRuns(items))
+            start + first: start + last,
+      };
+      final isAllChecked = items.every((item) => item.isChecked);
+      var runEnd = -1;
       for (var k = start; k <= end; k++) {
+        final last = checkedRuns[k];
+        if (last != null) runEnd = last;
         lines[all[k]] = ListLine(
           endsList: k == end,
-          checkedBelow: k == head ? end - head + 1 : 0,
-          isAllChecked: k == head && head == start,
+          checkedBelow: last == null ? 0 : last - k + 1,
+          // One "Add item" row per list.
+          isAllChecked: k == start && last != null && isAllChecked,
           isFolded: isFolded,
           number: numbers[k],
         );
         if (kind == _ListKind.checklist) {
-          _tag(all[k], isFolded: isFolded && k >= head);
+          _tag(all[k], isFolded: isFolded && k <= runEnd);
         }
-      }
-      if (isFolded && head <= end) {
-        final last = all[end];
-        folded.add(
-          TextRange(
-            start: all[head].documentOffset,
-            end: last.documentOffset + last.length - 1,
-          ),
-        );
+        if (isFolded && last != null) {
+          folded.add(
+            TextRange(
+              start: all[k].documentOffset,
+              end: all[last].documentOffset + all[last].length - 1,
+            ),
+          );
+        }
       }
     }
     return ListLines._(lines, folded, checklists);
@@ -257,10 +270,12 @@ bool _isChecked(Line line) =>
 class AddChecklistItemRow extends StatelessWidget {
   const AddChecklistItemRow({
     super.key,
+    this.left = 0,
     required this.color,
     required this.onTap,
   });
 
+  final double left;
   final Color color;
   final VoidCallback onTap;
 
@@ -288,6 +303,7 @@ class AddChecklistItemRow extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              SizedBox(width: left),
               SizedBox(
                 width: AnchorTokens.space32,
                 child: Align(
@@ -324,12 +340,14 @@ class CheckedFoldRow extends StatelessWidget {
     super.key,
     required this.count,
     required this.isFolded,
+    this.left = 0,
     required this.color,
     required this.onTap,
   });
 
   final int count;
   final bool isFolded;
+  final double left;
   final Color color;
   final VoidCallback onTap;
 
@@ -362,6 +380,7 @@ class CheckedFoldRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                SizedBox(width: left),
                 SizedBox(
                   width: AnchorTokens.space32,
                   child: Align(

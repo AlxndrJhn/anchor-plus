@@ -34,13 +34,12 @@ import { Tip } from "@/components/ui/tooltip";
 import { useRovingFocus } from "@/lib/hooks/use-roving-focus";
 import { isMac } from "@/lib/platform";
 import type { QuillInstance } from "../../quill";
+import { applyListIndent, getTextFormat, toggleTextFormat } from "../../quill";
 import {
-  applyListIndent,
-  getTextFormat,
+  alignmentOf,
+  buildListIndentDelta,
   LIST_FORMATS,
-  toggleTextFormat,
-} from "../../quill";
-import { alignmentOf, buildListIndentDelta } from "../../quill-lines";
+} from "../../quill-lines";
 import type { UndoRedoAction } from "../../undo-shortcuts";
 import { AlignButton } from "./align-tools";
 import {

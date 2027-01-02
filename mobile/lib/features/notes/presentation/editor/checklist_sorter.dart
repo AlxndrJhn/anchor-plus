@@ -32,22 +32,31 @@ class ChecklistSorter {
 
   void handleChange(DocChange change) {
     if (_isDisposed) return;
+    final history = _controller.document.history;
+    // Undo and Redo leave each item where it was.
+    if (history.stack.redo.isNotEmpty) return cancelAll();
     for (final pending in _waiting) {
       pending.newline = change.change.transformPosition(pending.newline);
     }
     if (change.source != ChangeSource.local || !_isEnabled()) return;
 
     final newline = _toggledNewlineOffset(change);
-    if (newline == null) return;
+    // Zero after a Redo with no more to come.
+    if (newline == null || history.lastRecorded == 0) return;
 
     final waiting = _waiting.where((s) => s.newline == newline).firstOrNull;
     if (waiting != null) {
       _cancel(waiting);
       return;
     }
-    // A line that stays put isn't waiting: nothing would settle it.
-    if (_sortOf(newline) == null) return;
-    final history = _controller.document.history;
+    // A line that stays put isn't waiting: nothing would settle it. It may
+    // be folded away with the caret in it once the lists are read again.
+    if (_sortOf(newline) == null) {
+      scheduleMicrotask(() {
+        if (!_isDisposed) _compose?.call(Delta(), _controller.selection);
+      });
+      return;
+    }
     final pending = _PendingSort(
       newline,
       lastRecorded: history.lastRecorded,
@@ -176,12 +185,12 @@ class ChecklistSorter {
     return (
       change: check.compose(move),
       selection: kept,
-      lineStart: order
-          .takeWhile((index) => index != lineIndex)
-          .fold(
-            lines[groupStart].startOffset,
-            (start, index) => start + lines[index].length,
-          ),
+      lineStart: offsetInOrder(
+        lines,
+        groupStart,
+        order,
+        lines[lineIndex].startOffset,
+      ),
     );
   }
 
@@ -189,6 +198,8 @@ class ChecklistSorter {
     final sort = _sortOf(newlineOffset);
     if (sort == null) {
       _onSettled?.call();
+      // The item may now be folded away with the caret in it.
+      _compose?.call(Delta(), _controller.selection);
       return;
     }
     final selection = _controller.selection;
@@ -210,18 +221,9 @@ class ChecklistSorter {
     _Sort sort,
     TextSelection selection,
   ) {
-    final (:lines, :lineIndex, :groupStart, :order) = sort;
+    final (:lines, lineIndex: _, :groupStart, :order) = sort;
     final move = buildGroupReorderDelta(document, lines, groupStart, order);
-    int follow(int offset) {
-      final index = lineIndexAt(lines, offset);
-      final position = order.indexOf(index);
-      if (position == -1) return offset;
-      var start = lines[groupStart].startOffset;
-      for (final moved in order.take(position)) {
-        start += lines[moved].length;
-      }
-      return start + offset - lines[index].startOffset;
-    }
+    int follow(int offset) => offsetInOrder(lines, groupStart, order, offset);
 
     return (
       move,
