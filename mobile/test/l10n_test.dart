@@ -129,16 +129,19 @@ void main() {
               jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
     };
 
-    test('German, Polish, Danish and both Chinese scripts are there', () {
-      expect(
-        translations.keys,
-        containsAll(['de', 'pl', 'da', 'zh', 'zh_Hant']),
-      );
-      expect(
-        AppLocalizations.supportedLocales.map((l) => l.languageCode),
-        containsAll(['en', 'de', 'pl', 'da', 'zh']),
-      );
-    });
+    test(
+      'German, Polish, Danish, Russian and both Chinese scripts are there',
+      () {
+        expect(
+          translations.keys,
+          containsAll(['de', 'pl', 'da', 'ru', 'zh', 'zh_Hant']),
+        );
+        expect(
+          AppLocalizations.supportedLocales.map((l) => l.languageCode),
+          containsAll(['en', 'de', 'pl', 'da', 'ru', 'zh']),
+        );
+      },
+    );
 
     for (final MapEntry(key: locale, value: translated)
         in translations.entries) {

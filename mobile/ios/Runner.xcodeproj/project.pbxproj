@@ -411,6 +411,7 @@
 				de,
 				pl,
 				da,
+				ru,
 				"zh-Hans",
 				"zh-Hant",
 				Base,

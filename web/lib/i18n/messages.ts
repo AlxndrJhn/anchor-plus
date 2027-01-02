@@ -52,7 +52,9 @@ export async function loadMessages(locale: Locale): Promise<Messages> {
       ? (await import("@/messages/de")).default
       : locale === "pl"
         ? (await import("@/messages/pl")).default
-        : (await import("@/messages/da")).default;
+        : locale === "da"
+          ? (await import("@/messages/da")).default
+          : (await import("@/messages/ru")).default;
   return overEnglish(
     en as unknown as Tree,
     translated as unknown as Tree,

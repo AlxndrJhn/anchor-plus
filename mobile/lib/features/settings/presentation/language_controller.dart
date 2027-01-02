@@ -10,6 +10,7 @@ const appLanguageNames = {
   'de': 'Deutsch',
   'pl': 'Polski',
   'da': 'Dansk',
+  'ru': 'Русский',
   'zh-Hans': '简体中文',
   'zh-Hant': '繁體中文',
 };
