@@ -26,6 +26,23 @@ describe("noteToPlainText", () => {
     ).toBe("Trip\n\nPack\n☑ Socks\n  ☐ Hat\n1. One\n2. Two\n• Dot");
   });
 
+  it("numbers items as the note does, across a quote and under each item", () => {
+    const line = (text: string, attributes: Record<string, unknown>) => [
+      { insert: text },
+      { insert: "\n", attributes },
+    ];
+    const ops = [
+      ...line("a", { list: "ordered" }),
+      ...line("sub", { list: "ordered", indent: 1 }),
+      ...line("quote", { blockquote: true }),
+      ...line("b", { list: "ordered" }),
+      ...line("sub", { list: "ordered", indent: 1 }),
+    ];
+    expect(noteToPlainText("", JSON.stringify({ ops }))).toBe(
+      "1. a\n  1. sub\nquote\n2. b\n  1. sub",
+    );
+  });
+
   it("leaves out an empty title or body", () => {
     expect(noteToPlainText("", content([{ insert: "Hi\n" }]))).toBe("Hi");
     expect(noteToPlainText("Only", null)).toBe("Only");

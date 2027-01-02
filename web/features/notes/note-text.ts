@@ -1,3 +1,4 @@
+import { blockTypeOf, ListCounter } from "./note-blocks";
 import { isContentBlank, parseStoredContent } from "./quill";
 import { deltaToLines, getLineText, indentOf } from "./quill-lines";
 
@@ -7,22 +8,18 @@ import { deltaToLines, getLineText, indentOf } from "./quill-lines";
  * bullets, indented with two spaces per level.
  */
 export function noteToPlainText(title: string, content: string | null) {
+  const counter = new ListCounter();
   const body = deltaToLines(parseStoredContent(content).ops ?? [])
-    .map((line, index, lines) => {
+    .map((line) => {
       const text = getLineText(line);
       const list = line.newlineOp.attributes?.list;
       const pad = "  ".repeat(indentOf(line));
+      const attrs = line.newlineOp.attributes ?? {};
+      const number = counter.next(blockTypeOf(attrs), indentOf(line));
       if (list === "checked") return `${pad}☑ ${text}`;
       if (list === "unchecked") return `${pad}☐ ${text}`;
       if (list === "bullet") return `${pad}• ${text}`;
-      if (list === "ordered") {
-        let number = 1;
-        for (let i = index - 1; i >= 0; i--) {
-          if (lines[i].newlineOp.attributes?.list !== "ordered") break;
-          if (indentOf(lines[i]) === indentOf(line)) number++;
-        }
-        return `${pad}${number}. ${text}`;
-      }
+      if (number) return `${pad}${number}. ${text}`;
       return text;
     })
     .join("\n")
