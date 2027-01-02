@@ -85,10 +85,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("anchor:new-note", startNote);
   }, [startNote]);
 
+  // Clip, not hidden: scrolling something into view must never move the shell,
+  // which nobody could scroll back.
   return (
     <div
       data-slot="app-shell"
-      className="flex h-dvh overflow-hidden bg-background text-foreground"
+      className="flex h-dvh overflow-clip bg-background text-foreground"
     >
       <SkipLink />
       <div className="hidden min-h-0 lg:flex">
